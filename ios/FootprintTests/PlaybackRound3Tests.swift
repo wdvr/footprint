@@ -61,14 +61,20 @@ final class PlaybackRound3Tests: XCTestCase {
         assertPoint(leg.last, equals: tip)
     }
 
-    func testTrailGeometryBoundsLongJourneys() {
-        // 200 stops zig-zagging across the world: the drawn path stays bounded,
-        // so a far-zoom redraw never has to rasterize an unbounded point list.
+    func testTrailGeometryKeepsEveryStopOnLongJourneys() {
+        // 200 stops zig-zagging across the world: round 4 removed the global
+        // point budget (it resampled the whole path once crossed, dropping
+        // most stops as vertices); the per-leg cap alone bounds the cost, and
+        // every stop stays a vertex of the drawn path at any journey length.
         let trail = (0..<200).map { GeoPoint(latitude: Double($0 % 17) * 5 - 40, longitude: Double($0) * 1.7 - 170) }
         let points = JourneyTrailGeometry.points(for: trail)
-        XCTAssertLessThanOrEqual(points.count, JourneyTrailGeometry.maxTotalPoints)
+        XCTAssertGreaterThan(points.count, 900)
         XCTAssertEqual(points.first, trail.first)
         assertPoint(points.last, equals: trail.last!)
+        for stop in trail {
+            XCTAssertTrue(points.contains { abs($0.latitude - stop.latitude) < 1e-6 && abs($0.longitude - stop.longitude) < 1e-6 },
+                          "stop \(stop) missing from the drawn trail")
+        }
     }
 
     func testTrailGeometryInterpolatesLongLegsOnly() {

@@ -22,6 +22,7 @@ final class AppSettings {
         static let countryTrackingMode = "countryTrackingMode"
         static let stateTrackingCountries = "stateTrackingCountries"
         static let countiesEnabled = "countiesEnabled"
+        static let playbackTrailMode = "playbackTrailMode"
     }
 
     // MARK: - US Counties
@@ -59,6 +60,29 @@ final class AppSettings {
             case .custom: return "Choose which countries to track at state/province level"
             }
         }
+    }
+
+    /// How timeline playback draws the settled trail (FEATURE-REQUESTS item 4,
+    /// the trail keep/fade choice; default keep, the owner's ruling).
+    enum PlaybackTrailMode: String, CaseIterable {
+        case keep, fade
+
+        var displayName: String {
+            switch self {
+            case .keep: return "Keep full trail"
+            case .fade: return "Fade older legs"
+            }
+        }
+
+        var shortName: String {
+            switch self {
+            case .keep: return "Keep"
+            case .fade: return "Fade"
+            }
+        }
+
+        /// The default for new installs and unreadable stored values.
+        static let defaultMode: PlaybackTrailMode = .keep
     }
 
     /// List of countries that support state-level tracking
@@ -116,6 +140,18 @@ final class AppSettings {
         set {
             defaults.set(Array(newValue).sorted(), forKey: Keys.stateTrackingCountries)
         }
+    }
+
+    // MARK: - Playback Trail
+
+    /// How the playback trail is drawn: keep the full trail, or fade older
+    /// legs. Absent or invalid stored values fall back to keep.
+    var playbackTrailMode: PlaybackTrailMode = {
+        guard let raw = UserDefaults.standard.string(forKey: Keys.playbackTrailMode),
+              let mode = PlaybackTrailMode(rawValue: raw) else { return .defaultMode }
+        return mode
+    }() {
+        didSet { defaults.set(playbackTrailMode.rawValue, forKey: Keys.playbackTrailMode) }
     }
 
     /// Whether to track states/provinces for a specific country

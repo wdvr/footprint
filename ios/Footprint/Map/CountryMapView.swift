@@ -281,14 +281,27 @@ enum JourneyLegGeometry {
 
 /// The settled trail's drawn points: each leg of the journey replaced by its
 /// great-circle arc, with the arc resolution priced by the leg's length (about a
-/// point every 1.5 degrees, capped per leg) and the whole path thinned evenly if a
-/// very long journey would exceed the point budget. The trail used to be an
+/// point every 1.5 degrees, capped per leg). The trail used to be an
 /// `MKGeodesicPolyline`, leaving both the interpolation and the rasterization to
 /// MapKit's tile pipeline; pre-interpolating keeps the point count, and therefore
 /// the redraw cost when the trail grows, bounded and known.
+///
+/// Two guarantees the map update relies on, both pinned by tests:
+/// - Every stop is a vertex of the output (each leg ends exactly on its stop).
+/// - Append stability: the points for a prefix of the journey are a prefix of
+///   the points for the whole journey, because each leg's arc depends only on
+///   the leg itself. A new stop therefore only APPENDS points; nothing already
+///   drawn ever moves or disappears.
+/// Round 3 broke both past ~45 stops of a long journey: once the raw count
+/// crossed a global 900-point budget, the whole path was resampled by index
+/// stride at every new stop, so most stops stopped being vertices (374 of 420
+/// in the round-4 fixture), every earlier point moved, and the overlay was
+/// invalidated across its whole extent at every settle, so on the device the
+/// lines effectively stopped appearing. The per-leg cap stays (it bounds each
+/// leg's cost); the global resample is gone, so the total grows linearly with
+/// the number of legs, a few points per leg in practice.
 enum JourneyTrailGeometry {
     static let maxPointsPerLeg = 24
-    static let maxTotalPoints = 900
 
     static func points(for trail: [GeoPoint]) -> [GeoPoint] {
         guard let first = trail.first else { return [] }
@@ -300,9 +313,7 @@ enum JourneyTrailGeometry {
                 result.append(a.interpolated(to: b, fraction: Double(i) / Double(segments)))
             }
         }
-        guard result.count > maxTotalPoints else { return result }
-        let step = Double(result.count - 1) / Double(maxTotalPoints - 1)
-        return (0..<maxTotalPoints).map { result[Int((Double($0) * step).rounded())] }
+        return result
     }
 }
 
@@ -338,6 +349,27 @@ class JourneyLegOverlay: NSObject, MKOverlay {
         let old = boundingMapRect
         points = newPoints
         return old.isNull ? boundingMapRect : old.union(boundingMapRect)
+    }
+
+    /// Replaces the points of a path that only grows by appending (the settled
+    /// trail: `JourneyTrailGeometry` is append-stable). When the new points
+    /// extend the old ones, only the grown tail can have changed, so the dirty
+    /// rect covers just the segment from the previous last point onward, and
+    /// MapKit re-rasterizes a few tiles instead of the whole journey extent at
+    /// every stop. Any other change (a rewind, a seek, a different path) falls
+    /// back to the union of the old and new extents.
+    func updateGrowing(points newPoints: [CLLocationCoordinate2D]) -> MKMapRect {
+        let oldPoints = points
+        guard newPoints.count > oldPoints.count,
+              let anchor = oldPoints.last,
+              Array(newPoints.prefix(oldPoints.count)) == oldPoints
+        else { return update(points: newPoints) }
+        var rect = MKMapRect(origin: MKMapPoint(anchor), size: MKMapSize(width: 0, height: 0))
+        for point in newPoints.dropFirst(oldPoints.count - 1) {
+            rect = rect.union(MKMapRect(origin: MKMapPoint(point), size: MKMapSize(width: 0, height: 0)))
+        }
+        points = newPoints
+        return rect
     }
 }
 
@@ -378,6 +410,11 @@ final class JourneyTrailRenderer: MKOverlayRenderer {
     private static let gradientColors: [UIColor] = [.systemPink, .systemOrange, .systemYellow]
     private static let gradientLocations: [CGFloat] = [0, 0.6, 1]
 
+    /// The user's trail persistence choice (a playback setting, default keep).
+    /// Changing it only changes alphas; the coordinator invalidates the trail
+    /// when it flips so the new mode applies to the whole path at once.
+    var trailMode: AppSettings.PlaybackTrailMode = .keep
+
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         guard let trail = overlay as? JourneyTrailOverlay, trail.points.count >= 2 else { return }
         let pts = trail.points.map { point(for: MKMapPoint($0)) }
@@ -385,11 +422,27 @@ final class JourneyTrailRenderer: MKOverlayRenderer {
         context.setLineCap(.round)
         context.setLineJoin(.round)
         for i in 1..<pts.count {
-            context.setStrokeColor(Self.color(at: CGFloat(i) / CGFloat(pts.count - 1)).cgColor)
+            let t = CGFloat(i) / CGFloat(pts.count - 1)
+            context.setStrokeColor(Self.color(at: t)
+                .withAlphaComponent(Self.alpha(forPathFraction: t, mode: trailMode)).cgColor)
             context.beginPath()
             context.move(to: pts[i - 1])
             context.addLine(to: pts[i])
             context.strokePath()
+        }
+    }
+
+    /// Alpha of the trail at path fraction `t` (0 = the journey's start,
+    /// 1 = its head). Keep mode is full strength everywhere. Fade mode lets
+    /// older legs recede toward `fadeFloor` as the journey grows, but they
+    /// never vanish, and the newest part of the trail is always full strength.
+    /// The moving leg is a separate overlay and is never faded.
+    static let fadeFloor: CGFloat = 0.15
+
+    static func alpha(forPathFraction t: CGFloat, mode: AppSettings.PlaybackTrailMode) -> CGFloat {
+        switch mode {
+        case .keep: return 1
+        case .fade: return fadeFloor + (1 - fadeFloor) * pow(t, 1.5)
         }
     }
 
@@ -449,13 +502,22 @@ enum JourneyLineStyle {
 /// - Only landmarks inside the visible region (plus a small margin) are candidates.
 /// - Priority is tier first (country before subdivision before city), then
 ///   nearest the view center; a greedy spacing pass drops any icon that would
-///   land within `spacingFraction` of the span from an accepted one, and the
-///   total is capped at `maxShown`, so icons never pile up at any zoom.
+///   land within the icon's own footprint of an accepted one, and the total is
+///   capped at `maxShown`, so icons never pile up at any zoom.
 enum LandmarkDisplaySelector {
     static let countryOnlySpan = 30.0
     static let subdivisionSpan = 9.0
     static let maxShown = 40
-    static let spacingFraction = 0.07
+    /// Icon separation as fractions of the visible span, per axis. Landmark
+    /// icons are 56 pt square: on a phone-sized map (about 400 x 850 pt),
+    /// 0.15 of the width is ~60 pt and 0.075 of the height ~64 pt, so two
+    /// standing icons can never overlap. The fractions are measured in screen
+    /// space (longitude NOT compressed by latitude: the map's x axis is linear
+    /// in longitude). Round 3 used a single 0.07 fraction in degree space,
+    /// about 28 pt at any zoom, half an icon, so selected pairs still
+    /// overlapped (round 4).
+    static let spacingXFraction = 0.15
+    static let spacingYFraction = 0.075
 
     static func select(_ landmarks: [Landmark], center: GeoPoint,
                        latitudeDelta: Double, longitudeDelta: Double) -> [Landmark] {
@@ -473,14 +535,12 @@ enum LandmarkDisplaySelector {
             if a.tier != b.tier { return a.tier < b.tier }
             return a.coordinate.distanceMeters(to: center) < b.coordinate.distanceMeters(to: center)
         }
-        let minSeparation = max(latitudeDelta, longitudeDelta) * spacingFraction
         var accepted: [Landmark] = []
         for landmark in sorted {
             if accepted.count >= maxShown { break }
             let crowded = accepted.contains { other in
-                abs(other.coordinate.latitude - landmark.coordinate.latitude) < minSeparation
-                    && longitudeDistance(other.coordinate.longitude, landmark.coordinate.longitude)
-                        * cos(landmark.coordinate.latitude * .pi / 180) < minSeparation
+                abs(other.coordinate.latitude - landmark.coordinate.latitude) / latitudeDelta < spacingYFraction
+                    && longitudeDistance(other.coordinate.longitude, landmark.coordinate.longitude) / longitudeDelta < spacingXFraction
             }
             if !crowded { accepted.append(landmark) }
         }
@@ -490,6 +550,39 @@ enum LandmarkDisplaySelector {
     private static func longitudeDistance(_ a: Double, _ b: Double) -> Double {
         let d = abs(a - b)
         return min(d, 360 - d)
+    }
+}
+
+/// Which boundary overlays can change color between two snapshots of the
+/// color inputs. A boundary overlay's rendered color depends only on its own
+/// code (its membership in the visited/bucket sets, its coverage value, and
+/// whether it is the selected country), so the symmetric differences of the
+/// inputs are exactly the overlays worth refreshing. Pure, so the rule is
+/// testable without a map.
+enum OverlayColorChanges {
+    static func changedCodes(
+        oldVisitedCountries: Set<String>, newVisitedCountries: Set<String>,
+        oldBucketCountries: Set<String>, newBucketCountries: Set<String>,
+        oldVisitedStates: Set<String>, newVisitedStates: Set<String>,
+        oldBucketStates: Set<String>, newBucketStates: Set<String>,
+        oldCoverage: [String: Double], newCoverage: [String: Double],
+        oldSelected: String?, newSelected: String?
+    ) -> Set<String> {
+        var codes = oldVisitedCountries.symmetricDifference(newVisitedCountries)
+        codes.formUnion(oldBucketCountries.symmetricDifference(newBucketCountries))
+        codes.formUnion(oldVisitedStates.symmetricDifference(newVisitedStates))
+        codes.formUnion(oldBucketStates.symmetricDifference(newBucketStates))
+        for (code, value) in newCoverage where oldCoverage[code] != value {
+            codes.insert(code)
+        }
+        for code in oldCoverage.keys where newCoverage[code] == nil {
+            codes.insert(code)
+        }
+        if oldSelected != newSelected {
+            if let oldSelected { codes.insert(oldSelected) }
+            if let newSelected { codes.insert(newSelected) }
+        }
+        return codes
     }
 }
 
@@ -513,8 +606,11 @@ struct CountryMapView: UIViewRepresentable {
     var journeyTip: GeoPoint? = nil
     /// Timeline playback: landmarks to stand on the map.
     var landmarks: [Landmark] = []
-    /// Timeline playback: first-visit flag pins for the countries landed in so far.
-    var firstVisitPins: [FirstVisitPin] = []
+    /// Timeline playback: entry flags for the timeline entries revealed so far.
+    var entryFlags: [EntryFlag] = []
+    /// Timeline playback: whether the settled trail keeps full strength or
+    /// older legs fade (a user setting; defaults to keep).
+    var journeyTrailMode: AppSettings.PlaybackTrailMode = .keep
     var cityPins: [CityMapPin] = []
 
     func makeUIView(context: Context) -> MKMapView {
@@ -560,6 +656,19 @@ struct CountryMapView: UIViewRepresentable {
             || coordinator.countryCoveragePercentages != countryCoveragePercentages
             || coordinator.selectedCountryCode != selectedCountry
             || !coordinator.hasRenderedColors
+        // Exactly which overlays those changes can recolor (each overlay's
+        // color depends only on its own code). Refreshing just those, instead
+        // of every boundary on the map, is what lets the visited fills settle
+        // during playback: a stop changes one or two codes, not ~300.
+        let firstColorRender = !coordinator.hasRenderedColors
+        let changedOverlayCodes = colorsChanged ? OverlayColorChanges.changedCodes(
+            oldVisitedCountries: coordinator.visitedCountryCodes, newVisitedCountries: visitedCountryCodes,
+            oldBucketCountries: coordinator.bucketListCountryCodes, newBucketCountries: bucketListCountryCodes,
+            oldVisitedStates: coordinator.visitedStateCodes, newVisitedStates: visitedStateCodes,
+            oldBucketStates: coordinator.bucketListStateCodes, newBucketStates: bucketListStateCodes,
+            oldCoverage: coordinator.countryCoveragePercentages, newCoverage: countryCoveragePercentages,
+            oldSelected: coordinator.selectedCountryCode, newSelected: selectedCountry
+        ) : []
 
         // Update visited countries and states when they change
         context.coordinator.visitedCountryCodes = visitedCountryCodes
@@ -588,12 +697,14 @@ struct CountryMapView: UIViewRepresentable {
         context.coordinator.selectedCountryCode = selectedCountry
         if colorsChanged {
             context.coordinator.hasRenderedColors = true
-            context.coordinator.updateOverlayColors(in: mapView)
+            context.coordinator.updateOverlayColors(
+                forCodes: firstColorRender ? nil : changedOverlayCodes, in: mapView)
         }
 
+        context.coordinator.journeyTrailMode = journeyTrailMode
         context.coordinator.updateJourney(trail: journeyTrail, tip: journeyTip, in: mapView)
         context.coordinator.updateLandmarks(landmarks, in: mapView)
-        context.coordinator.updateFirstVisitPins(firstVisitPins, in: mapView)
+        context.coordinator.updateEntryFlags(entryFlags, in: mapView)
 
         // Update photo pins
         context.coordinator.updatePhotoPins(in: mapView, show: showPhotoPins)
@@ -621,6 +732,8 @@ struct CountryMapView: UIViewRepresentable {
         var shownCityPins: Set<CityMapPin> = []
         var hasSetInitialRegion: Bool = false
         var hasRenderedColors = false
+        /// The user's trail persistence choice, mirrored from the view.
+        var journeyTrailMode: AppSettings.PlaybackTrailMode = .keep
         private var journeyTrailOverlay: JourneyTrailOverlay?
         private var journeyLegOverlay: JourneyLegOverlay?
         private var journeyHead: JourneyHeadAnnotation?
@@ -631,7 +744,7 @@ struct CountryMapView: UIViewRepresentable {
         /// True once the user moves the map themselves; following resumes on a new journey.
         private var journeyFollowDisabled = false
         private var landmarkAnnotations: [String: LandmarkAnnotation] = [:]
-        private var firstVisitAnnotations: [String: FirstVisitAnnotation] = [:]
+        private var entryFlagAnnotations: [Int: EntryFlagAnnotation] = [:]
 
         init(_ parent: CountryMapView) {
             self.parent = parent
@@ -819,13 +932,26 @@ struct CountryMapView: UIViewRepresentable {
         }
 
         func updateOverlayColors(in mapView: MKMapView) {
-            // Force renderer refresh by removing and re-adding overlays
-            // This is a workaround since MKOverlayRenderer doesn't update automatically
+            updateOverlayColors(forCodes: nil, in: mapView)
+        }
+
+        /// Force renderer refresh by removing and re-adding overlays (MapKit
+        /// vends a fresh renderer, with fresh colors, for a re-added overlay).
+        /// `codes` nil refreshes every boundary overlay (the first render, a
+        /// map tap); a set refreshes only the overlays whose own code is in it.
+        /// Playback passes the changed codes: it settles a stop every fraction
+        /// of a second, and re-adding all ~300 boundary overlays at every stop
+        /// kept their rasterization permanently restarted, so the green visited
+        /// fills never settled and appeared lost on long journeys (round 4).
+        func updateOverlayColors(forCodes codes: Set<String>?, in mapView: MKMapView) {
             for overlay in mapView.overlays {
-                if let multiPolygon = overlay as? MKMultiPolygon {
-                    mapView.removeOverlay(multiPolygon)
-                    mapView.addOverlay(multiPolygon, level: .aboveRoads)
+                guard let multiPolygon = overlay as? MKMultiPolygon else { continue }
+                if let codes {
+                    let title = multiPolygon.title ?? ""
+                    guard codes.contains(title) || codes.contains(normalizedCountryCode(title)) else { continue }
                 }
+                mapView.removeOverlay(multiPolygon)
+                mapView.addOverlay(multiPolygon, level: .aboveRoads)
             }
         }
 
@@ -849,8 +975,17 @@ struct CountryMapView: UIViewRepresentable {
                     .map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
                 if coordinates.count >= 2 {
                     if let journeyTrailOverlay {
-                        let dirty = journeyTrailOverlay.update(points: coordinates)
-                        mapView.renderer(for: journeyTrailOverlay)?.setNeedsDisplay(dirty)
+                        // The trail only grows: invalidate just the grown tail
+                        // (see updateGrowing), not the whole journey extent.
+                        let dirty = journeyTrailOverlay.updateGrowing(points: coordinates)
+                        if let renderer = mapView.renderer(for: journeyTrailOverlay) as? JourneyTrailRenderer {
+                            if renderer.trailMode != journeyTrailMode {
+                                renderer.trailMode = journeyTrailMode
+                                renderer.setNeedsDisplay(journeyTrailOverlay.boundingMapRect)
+                            } else {
+                                renderer.setNeedsDisplay(dirty)
+                            }
+                        }
                     } else {
                         let overlay = JourneyTrailOverlay()
                         _ = overlay.update(points: coordinates)
@@ -963,16 +1098,16 @@ struct CountryMapView: UIViewRepresentable {
             mapView.addAnnotations(added)
         }
 
-        func updateFirstVisitPins(_ pins: [FirstVisitPin], in mapView: MKMapView) {
-            let wanted = Set(pins.map(\.countryCode))
-            let stale = firstVisitAnnotations.filter { !wanted.contains($0.key) }
+        func updateEntryFlags(_ flags: [EntryFlag], in mapView: MKMapView) {
+            let wanted = Set(flags.map(\.stopIndex))
+            let stale = entryFlagAnnotations.filter { !wanted.contains($0.key) }
             if !stale.isEmpty {
                 mapView.removeAnnotations(Array(stale.values))
-                stale.keys.forEach { firstVisitAnnotations[$0] = nil }
+                stale.keys.forEach { entryFlagAnnotations[$0] = nil }
             }
-            let added = pins.filter { firstVisitAnnotations[$0.countryCode] == nil }.map(FirstVisitAnnotation.init)
+            let added = flags.filter { entryFlagAnnotations[$0.stopIndex] == nil }.map(EntryFlagAnnotation.init)
             guard !added.isEmpty else { return }
-            added.forEach { firstVisitAnnotations[$0.pin.countryCode] = $0 }
+            added.forEach { entryFlagAnnotations[$0.flag.stopIndex] = $0 }
             mapView.addAnnotations(added)
         }
 
@@ -991,7 +1126,9 @@ struct CountryMapView: UIViewRepresentable {
             if overlay is JourneyTrailOverlay {
                 // The settled trail (checked before its base class): drawn from
                 // the overlay's current points at the zoom-mapped width.
-                return JourneyTrailRenderer(overlay: overlay)
+                let renderer = JourneyTrailRenderer(overlay: overlay)
+                renderer.trailMode = journeyTrailMode
+                return renderer
             }
 
             if overlay is JourneyLegOverlay {
@@ -1099,9 +1236,9 @@ struct CountryMapView: UIViewRepresentable {
                 return view
             }
 
-            if annotation is FirstVisitAnnotation {
-                let view = mapView.dequeueReusableAnnotationView(withIdentifier: FirstVisitAnnotationView.reuseIdentifier)
-                    ?? FirstVisitAnnotationView(annotation: annotation, reuseIdentifier: FirstVisitAnnotationView.reuseIdentifier)
+            if annotation is EntryFlagAnnotation {
+                let view = mapView.dequeueReusableAnnotationView(withIdentifier: EntryFlagAnnotationView.reuseIdentifier)
+                    ?? EntryFlagAnnotationView(annotation: annotation, reuseIdentifier: EntryFlagAnnotationView.reuseIdentifier)
                 view.annotation = annotation
                 return view
             }
@@ -1193,7 +1330,7 @@ struct CountryMapView: UIViewRepresentable {
         func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
             for view in views {
                 (view as? LandmarkAnnotationView)?.popIn()
-                (view as? FirstVisitAnnotationView)?.popIn()
+                (view as? EntryFlagAnnotationView)?.popIn()
             }
         }
 

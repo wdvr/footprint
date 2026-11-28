@@ -46,7 +46,9 @@ final class PlaybackRound4Tests: XCTestCase {
                 id: "stop-\(i)",
                 date: t0.addingTimeInterval(Double(i) * 20 * 86_400),
                 regionType: VisitedPlace.RegionType.country.rawValue,
-                regionCode: "R\(i)", regionName: "Stop \(i)",
+                // For a country stop the region code IS the country code, as in
+                // the real timeline the stops are built from.
+                regionCode: anchor.country, regionName: "Stop \(i)",
                 countryCode: anchor.country,
                 coordinate: GeoPoint(latitude: anchor.lat, longitude: anchor.lon)
             )
@@ -172,5 +174,159 @@ final class PlaybackRound4Tests: XCTestCase {
         let regional = LandmarkDisplaySelector.select(trio, center: GeoPoint(latitude: 50.5, longitude: 2),
                                                       latitudeDelta: 9, longitudeDelta: 13)
         assertSeparated(regional, latitudeDelta: 9, longitudeDelta: 13)
+    }
+
+    // MARK: - Item 1a: only the overlays whose code changed get refreshed
+
+    func testOverlayColorChangesReportsOnlyTheChangedCode() {
+        // One new country visited at a stop settle: exactly that country's
+        // overlay needs a refresh, not the ~300 boundaries on the map.
+        let changed = OverlayColorChanges.changedCodes(
+            oldVisitedCountries: ["FR"], newVisitedCountries: ["FR", "JP"],
+            oldBucketCountries: [], newBucketCountries: [],
+            oldVisitedStates: [], newVisitedStates: [],
+            oldBucketStates: [], newBucketStates: [],
+            oldCoverage: [:], newCoverage: [:],
+            oldSelected: nil, newSelected: nil)
+        XCTAssertEqual(changed, ["JP"])
+    }
+
+    func testOverlayColorChangesEmptyWhenNothingChanged() {
+        let changed = OverlayColorChanges.changedCodes(
+            oldVisitedCountries: ["FR", "JP"], newVisitedCountries: ["FR", "JP"],
+            oldBucketCountries: ["BR"], newBucketCountries: ["BR"],
+            oldVisitedStates: ["US-CA"], newVisitedStates: ["US-CA"],
+            oldBucketStates: [], newBucketStates: [],
+            oldCoverage: ["FR": 0.5], newCoverage: ["FR": 0.5],
+            oldSelected: "FR", newSelected: "FR")
+        XCTAssertTrue(changed.isEmpty)
+    }
+
+    func testOverlayColorChangesSelectionAndCoverage() {
+        let selection = OverlayColorChanges.changedCodes(
+            oldVisitedCountries: [], newVisitedCountries: [],
+            oldBucketCountries: [], newBucketCountries: [],
+            oldVisitedStates: [], newVisitedStates: [],
+            oldBucketStates: [], newBucketStates: [],
+            oldCoverage: [:], newCoverage: [:],
+            oldSelected: "FR", newSelected: "JP")
+        XCTAssertEqual(selection, ["FR", "JP"])
+
+        let coverage = OverlayColorChanges.changedCodes(
+            oldVisitedCountries: [], newVisitedCountries: [],
+            oldBucketCountries: [], newBucketCountries: [],
+            oldVisitedStates: [], newVisitedStates: [],
+            oldBucketStates: [], newBucketStates: [],
+            oldCoverage: ["FR": 0.5, "DE": 0.25], newCoverage: ["FR": 0.75],
+            oldSelected: nil, newSelected: nil)
+        XCTAssertEqual(coverage, ["FR", "DE"])
+    }
+
+    // MARK: - Item 1b: the fade option
+
+    func testTrailModeDefaultsToKeep() {
+        XCTAssertEqual(AppSettings.PlaybackTrailMode.defaultMode, .keep)
+    }
+
+    func testTrailFadeAlpha() {
+        // Keep: full strength along the whole path.
+        for t in stride(from: CGFloat(0), through: 1, by: 0.05) {
+            XCTAssertEqual(JourneyTrailRenderer.alpha(forPathFraction: t, mode: .keep), 1, accuracy: 0.0001)
+        }
+        // Fade: the oldest leg recedes to the floor but never vanishes, the
+        // head is full strength, and alpha grows monotonically toward the head.
+        XCTAssertEqual(JourneyTrailRenderer.alpha(forPathFraction: 0, mode: .fade),
+                       JourneyTrailRenderer.fadeFloor, accuracy: 0.0001)
+        XCTAssertEqual(JourneyTrailRenderer.alpha(forPathFraction: 1, mode: .fade), 1, accuracy: 0.0001)
+        var previous: CGFloat = 0
+        for t in stride(from: CGFloat(0), through: 1, by: 0.05) {
+            let alpha = JourneyTrailRenderer.alpha(forPathFraction: t, mode: .fade)
+            XCTAssertGreaterThan(alpha, 0)
+            XCTAssertGreaterThanOrEqual(alpha, previous)
+            previous = alpha
+        }
+    }
+
+    // MARK: - Item 2: entry flags
+
+    private func entryDate(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+    }
+
+    private func entryStop(_ index: Int, country: String, date: Date, at: GeoPoint?) -> TimelineStop {
+        TimelineStop(
+            id: "entry-\(index)",
+            date: date,
+            regionType: VisitedPlace.RegionType.country.rawValue,
+            regionCode: country, regionName: "Entry \(index)",
+            countryCode: country,
+            coordinate: at
+        )
+    }
+
+    func testEntryFlagMonthYearLabel() {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        XCTAssertEqual(EntryFlag.monthYearLabel(for: entryDate(2013, 3, 15), calendar: utc), "03/13")
+        XCTAssertEqual(EntryFlag.monthYearLabel(for: entryDate(2004, 12, 1), calendar: utc), "12/04")
+        XCTAssertEqual(EntryFlag.monthYearLabel(for: entryDate(2026, 1, 31), calendar: utc), "01/26")
+    }
+
+    func testEntryFlagsOnePerLocatedEntryIncludingRepeatCountries() {
+        let paris = GeoPoint(latitude: 48.85, longitude: 2.35)
+        let nyc = GeoPoint(latitude: 40.71, longitude: -74.0)
+        let lyon = GeoPoint(latitude: 45.76, longitude: 4.83)
+        var playback = TimelinePlayback(stops: [
+            entryStop(0, country: "FR", date: entryDate(2013, 3, 15), at: paris),
+            entryStop(1, country: "US", date: entryDate(2013, 6, 15), at: nyc),
+            entryStop(2, country: "FR", date: entryDate(2015, 11, 15), at: lyon),
+        ])
+        // Every entry gets a flag, the second France entry included, each with
+        // its own location and its own month/year.
+        let flags = playback.entryFlags
+        XCTAssertEqual(flags.count, 3)
+        XCTAssertEqual(flags.map(\.stopIndex), [0, 1, 2])
+        XCTAssertEqual(flags[0].flag, "🇫🇷")
+        XCTAssertEqual(flags[0].dateLabel, "03/13")
+        XCTAssertEqual(flags[0].coordinate, paris)
+        XCTAssertEqual(flags[1].flag, "🇺🇸")
+        XCTAssertEqual(flags[1].dateLabel, "06/13")
+        XCTAssertEqual(flags[2].flag, "🇫🇷")
+        XCTAssertEqual(flags[2].dateLabel, "11/15")
+        XCTAssertEqual(flags[2].coordinate, lyon)
+
+        // Drop timing: nothing before its entry, then it stays to the end.
+        XCTAssertTrue(playback.visibleEntryFlags.isEmpty)
+        playback.seek(toProgress: 0.34)
+        XCTAssertEqual(playback.visibleEntryFlags.map(\.stopIndex), [0])
+        playback.skipToEnd()
+        XCTAssertEqual(playback.visibleEntryFlags.map(\.stopIndex), [0, 1, 2])
+    }
+
+    func testEntryFlagSkipsUnlocatedEntriesButKeepsLaterOnes() {
+        let nyc = GeoPoint(latitude: 40.71, longitude: -74.0)
+        var playback = TimelinePlayback(stops: [
+            entryStop(0, country: "FR", date: entryDate(2013, 3, 15), at: nil),
+            entryStop(1, country: "US", date: entryDate(2013, 6, 15), at: nyc),
+        ])
+        XCTAssertEqual(playback.entryFlags.map(\.stopIndex), [1])
+        playback.skipToEnd()
+        XCTAssertEqual(playback.visibleEntryFlags.map(\.stopIndex), [1])
+    }
+
+    func testEntryFlagsCoverTheWholeLongJourney() {
+        var playback = TimelinePlayback(stops: longJourneyStops())
+        XCTAssertEqual(playback.entryFlags.count, 420)
+        var previousCount = 0
+        while !playback.isAtEnd {
+            playback.advance(by: 0.5, speed: 4)
+            // Every revealed stop has its flag, and dropped flags never leave.
+            XCTAssertEqual(playback.visibleEntryFlags.count, playback.revealedCount)
+            XCTAssertGreaterThanOrEqual(playback.visibleEntryFlags.count, previousCount)
+            previousCount = playback.visibleEntryFlags.count
+        }
+        XCTAssertEqual(playback.visibleEntryFlags.count, 420)
     }
 }

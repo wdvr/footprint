@@ -12,6 +12,7 @@ struct TimelinePlaybackView: View {
     @State private var playback: TimelinePlayback
     @State private var isPlaying = false
     @State private var playbackSpeed: PlaybackSpeed = .normal
+    @State private var trailMode: AppSettings.PlaybackTrailMode = AppSettings.shared.playbackTrailMode
     @State private var resumeAfterScrub = false
     @State private var selectedCountry: String? = nil
     @State private var centerOnUserLocation = false
@@ -60,7 +61,8 @@ struct TimelinePlaybackView: View {
                 journeyTrail: playback.journeyTrail,
                 journeyTip: playback.journeyTip,
                 landmarks: playback.visibleLandmarks(),
-                firstVisitPins: playback.visibleFirstVisitPins
+                entryFlags: playback.visibleEntryFlags,
+                journeyTrailMode: trailMode
             )
             .ignoresSafeArea()
 
@@ -273,7 +275,34 @@ struct TimelinePlaybackView: View {
                 }
                 .accessibilityLabel("Playback speed")
                 .accessibilityValue(playbackSpeed.label)
+
+                Menu {
+                    ForEach(AppSettings.PlaybackTrailMode.allCases, id: \.self) { mode in
+                        Button {
+                            trailMode = mode
+                        } label: {
+                            if trailMode == mode {
+                                Label(mode.displayName, systemImage: "checkmark")
+                            } else {
+                                Text(mode.displayName)
+                            }
+                        }
+                    }
+                } label: {
+                    Text("Trail: \(trailMode.shortName)")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(.white.opacity(0.2))
+                        .clipShape(Capsule())
+                }
+                .accessibilityLabel("Trail persistence")
+                .accessibilityValue(trailMode.displayName)
             }
+        }
+        .onChange(of: trailMode) { _, newValue in
+            AppSettings.shared.playbackTrailMode = newValue
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
