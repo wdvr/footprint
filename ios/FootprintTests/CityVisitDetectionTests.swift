@@ -114,6 +114,14 @@ final class CityVisitDetectionTests: XCTestCase {
         XCTAssertEqual(detect(samples).map(\.cityId), ["gn:1", "gn:1"])
     }
 
+    func testSeparateBoutsAfterLongSilenceAreSeparateVisits() {
+        // No fixes for 13 h between bouts at the same city: the second bout is its own presence
+        // (a 12-minute pass-through), not a continuation of the first stay.
+        let samples = stay(minutes: 25) + stay(from: 25 + 13 * 60, minutes: 12)
+        XCTAssertEqual(detect(samples).map(\.kind), [.visited, .transit])
+        XCTAssertEqual(detect(samples).last?.arrivedAt, t0.addingTimeInterval((25 + 13 * 60) * 60))
+    }
+
     func testLayoverBetweenFlightsIsTransit() {
         // Fly in from Faraway, wait 60 minutes at Metro, fly out to Faraway.
         let samples = stay(minutes: 3, lon: -30) + stay(from: 120, minutes: 60) + stay(from: 300, minutes: 3, lon: -30)

@@ -61,7 +61,12 @@ enum CityVisitDetector {
             start = nil
         }
         for i in track.indices {
-            if let s = start, cities[i]?.id != cities[s]?.id || fastLegBefore[i] {
+            // A silence longer than the longest possible open stay ends the bout: evidence that
+            // resumes after it is a new presence, not a continuation. Without this, a pass-through
+            // hours after a stay at the same city re-derives as that stay (one run, arrived at the
+            // stay), so a later transit can never restore a place the user removed in between.
+            let gapBreak = i > 0 && track[i].timestamp.timeIntervalSince(track[i - 1].timestamp) > config.maxLayover
+            if let s = start, cities[i]?.id != cities[s]?.id || fastLegBefore[i] || gapBreak {
                 close(i - 1)
             }
             if start == nil, cities[i] != nil {
