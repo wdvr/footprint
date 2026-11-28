@@ -97,17 +97,20 @@ enum ScratchPosterRenderer {
 
     /// Foil-covered and revealed shapes: a country with visited states/provinces is split into
     /// its states so only those are scratched. The country itself stays in the foil underneath, so
-    /// land its state boundaries leave out (e.g. the western Aleutians) still shows. With
-    /// `divideIntoStates` off, no country splits: each one is foil or revealed as a whole.
+    /// land its state boundaries leave out (e.g. the western Aleutians) still shows.
+    /// A country the subdivision scope does not allow never splits: it is foil or
+    /// revealed as a whole (a subdivision visit alone reveals it whole, which also
+    /// covers content built directly rather than through `make`).
     static func partition(_ content: ScratchPosterContent) -> (foil: [RegionShape], revealed: [RegionShape]) {
         var foil: [RegionShape] = [], revealed: [RegionShape] = []
-        let byState: Set<String> = content.divideIntoStates
-            ? Set(content.visitedStateCodes.compactMap { $0.split(separator: "-").first.map(String.init) })
-            : []
+        let byState: Set<String> = Set(content.visitedStateCodes.compactMap { $0.split(separator: "-").first.map(String.init) }
+            .filter { content.subdivides($0) })
         for country in geometry.countryShapes() {
             let states = byState.contains(country.code) ? geometry.stateShapes(for: country.code) : []
             if states.isEmpty {
-                if content.visitedCountryCodes.contains(country.code) { revealed.append(country) } else { foil.append(country) }
+                let visitedBySubdivision = !content.subdivides(country.code)
+                    && content.visitedStateCodes.contains { $0.hasPrefix("\(country.code)-") }
+                if content.visitedCountryCodes.contains(country.code) || visitedBySubdivision { revealed.append(country) } else { foil.append(country) }
             } else {
                 foil.append(country)
                 for state in states {
@@ -157,12 +160,12 @@ enum ScratchPosterRenderer {
 
     /// A focused country's shapes for its poster. A country visited with no subdivision
     /// tracked is scratched whole; a country with no bundled boundaries falls back to its
-    /// country shape alone. With `divideIntoStates` off, the country is a single region
-    /// either way, with no subdivision borders.
+    /// country shape alone. When the subdivision scope does not allow this country,
+    /// it is a single region either way, with no subdivision borders.
     static func countryPartition(_ content: ScratchPosterContent) -> CountryPartition {
         guard case .country(let code) = content.scope else { return CountryPartition() }
         let country = geometry.countryShapes().filter { $0.code == code }
-        if !content.divideIntoStates {
+        if !content.subdivides(code) {
             let visited = content.focusedCountryVisited
             return CountryPartition(base: country, foil: visited ? [] : country, revealed: visited ? country : [])
         }

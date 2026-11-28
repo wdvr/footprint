@@ -11,7 +11,7 @@ struct ScratchPosterView: View {
     /// changing the scope retitles the poster. Any manual edit breaks the link.
     @State private var autoTitle = "My Scratch Map"
     @State private var scope: ScratchPosterScope = .world
-    @State private var divideIntoStates = true
+    @State private var subdivisionScope: ScratchPosterSubdivisionScope = .world
     @State private var theme: ScratchPosterTheme = .gold
     @State private var size: ScratchPosterSize = .a2
     @State private var preview: UIImage?
@@ -25,12 +25,12 @@ struct ScratchPosterView: View {
 
     private var content: ScratchPosterContent {
         ScratchPosterContent.make(title: title.isEmpty ? "My Scratch Map" : title, places: visitedPlaces,
-                                  scope: scope, divideIntoStates: divideIntoStates)
+                                  scope: scope, subdivisionScope: subdivisionScope)
     }
 
     private var renderKey: String {
         let c = content
-        return "\(theme.rawValue)|\(size.rawValue)|\(scope.key)|\(c.divideIntoStates)|\(c.title)|\(c.visitedCountryCodes.sorted())|\(c.visitedStateCodes.sorted())"
+        return "\(theme.rawValue)|\(size.rawValue)|\(scope.key)|\(c.subdivisionScope.rawValue)|\(c.title)|\(c.visitedCountryCodes.sorted())|\(c.visitedStateCodes.sorted())"
     }
 
     private var scopeBinding: Binding<String> {
@@ -40,14 +40,23 @@ struct ScratchPosterView: View {
     private var scopeDescription: String {
         switch scope {
         case .world:
-            return divideIntoStates
-                ? "The whole world. Visited countries are scratched off, and inside countries "
+            switch subdivisionScope {
+            case .world:
+                return "The whole world. Visited countries are scratched off, and inside countries "
                     + "with states or provinces, only the ones you have visited."
-                : "The whole world. Every country you have visited is scratched off as a whole, "
+            case .us:
+                return "The whole world. Only the United States is divided into states; "
+                    + "every other country you have visited is scratched off as a whole."
+            case .usAndCanada:
+                return "The whole world. Only the United States and Canada are divided into "
+                    + "states and provinces; every other country you have visited is scratched off as a whole."
+            case .none:
+                return "The whole world. Every country you have visited is scratched off as a whole, "
                     + "states and provinces included."
+            }
         case .country(let code):
             let name = GeographicData.countries.first { $0.id == code }?.name ?? code
-            if !divideIntoStates {
+            if !subdivisionScope.allows(code) {
                 return "\(name) drawn large, scratched off as a whole once you have visited "
                     + "anywhere in it."
             }
@@ -77,7 +86,12 @@ struct ScratchPosterView: View {
                             }
                         }
                         .pickerStyle(.menu)
-                        Toggle("Divide into states", isOn: $divideIntoStates)
+                        Picker("Divide into states", selection: $subdivisionScope) {
+                            ForEach(ScratchPosterSubdivisionScope.allCases) { option in
+                                Text(option.displayName).tag(option)
+                            }
+                        }
+                        .pickerStyle(.segmented)
                         Text(scopeDescription)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
