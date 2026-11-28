@@ -150,13 +150,115 @@ final class ScratchPosterTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(properties[kCGImagePropertyPixelWidth] as? Int), 400)
     }
 
+    // MARK: - State and country scopes
+
+    func testContentCollectsSubdivisionsForEveryCountry() {
+        let places = [
+            VisitedPlace(regionType: .germanState, regionCode: "BY", regionName: "Bavaria"),
+            VisitedPlace(regionType: .frenchRegion, regionCode: "75", regionName: "Paris"),
+            VisitedPlace(regionType: .japanesePrefecture, regionCode: "13", regionName: "Tokyo"),
+            VisitedPlace(regionType: .spanishCommunity, regionCode: "BA", regionName: "Badajoz"),
+            VisitedPlace(regionType: .ukCountry, regionCode: "ABE", regionName: "Aberdeen"),
+            VisitedPlace(regionType: .usCounty, regionCode: "06075", regionName: "San Francisco County"),
+            VisitedPlace(regionType: .germanState, regionCode: "BE", regionName: "Berlin", status: .bucketList),
+        ]
+        let content = ScratchPosterContent.make(title: "All", places: places)
+        XCTAssertEqual(content.visitedStateCodes, ["DE-BY", "FR-75", "JP-13", "ES-BA", "GB-ABE"])
+        XCTAssertEqual(ScratchPosterContent.subdivisionCountry(forRegionType: "german_state"), "DE")
+        XCTAssertEqual(ScratchPosterContent.subdivisionCountry(forRegionType: "norwegian_county"), "NO")
+        XCTAssertNil(ScratchPosterContent.subdivisionCountry(forRegionType: "us_county"))
+        XCTAssertNil(ScratchPosterContent.subdivisionCountry(forRegionType: "country"))
+    }
+
+    func testWorldPosterRevealsSubdivisionsBeyondTheUSAndCanada() {
+        let parts = ScratchPosterRenderer.partition(content(countries: [], states: ["FR-75"]))
+        XCTAssertEqual(parts.revealed.map(\.code), ["FR-75"])
+        XCTAssertTrue(parts.foil.contains { $0.code == "FR" })
+        XCTAssertTrue(parts.foil.contains { $0.code == "FR-69" })
+    }
+
+    func testPosterCountriesAreTheOnesWithBundledBoundaries() {
+        let codes = Set(ScratchPosterScope.posterCountries.map(\.code))
+        XCTAssertEqual(codes, ["US", "CA", "AR", "BE", "ES", "FR", "GB", "IT", "JP", "KR", "NL", "NO", "RU"])
+        // Subdivisions are tracked for these, but no boundary polygons are bundled yet.
+        for code in ["DE", "AU", "MX", "BR"] {
+            XCTAssertFalse(GeoJSONParser.hasStateBoundaries(forCountry: code), code)
+            XCTAssertFalse(codes.contains(code), code)
+        }
+        XCTAssertTrue(GeoJSONParser.hasStateBoundaries(forCountry: "US"))
+        XCTAssertTrue(GeoJSONParser.hasStateBoundaries(forCountry: "JP"))
+    }
+
+    func testCountryScopeContentTalliesSubdivisions() {
+        let places = [
+            VisitedPlace(regionType: .country, regionCode: "US", regionName: "United States"),
+            VisitedPlace(regionType: .usState, regionCode: "CA", regionName: "California"),
+            VisitedPlace(regionType: .usState, regionCode: "TX", regionName: "Texas"),
+            VisitedPlace(regionType: .germanState, regionCode: "BY", regionName: "Bavaria"),
+        ]
+        let content = ScratchPosterContent.make(title: "USA", places: places, scope: .country("US"))
+        XCTAssertEqual(content.scope, .country("US"))
+        XCTAssertEqual(content.subdivisions.count, 51)
+        XCTAssertEqual(content.subdivisionsVisited, 2)
+        XCTAssertEqual(content.subdivisions.filter(\.visited).map(\.code), ["US-CA", "US-TX"])
+        XCTAssertEqual(content.summary, "2 of 51 states scratched · 4% of United States")
+        XCTAssertEqual(content.footerTallies, [ScratchPosterContent.Continent(name: "states", visited: 2, total: 51)])
+    }
+
+    func testCountryPartitionRevealsOnlyVisitedStates() {
+        let content = ScratchPosterContent.make(title: "USA", places: [
+            VisitedPlace(regionType: .usState, regionCode: "CA", regionName: "California"),
+        ], scope: .country("US"))
+        let parts = ScratchPosterRenderer.countryPartition(content)
+        XCTAssertEqual(parts.revealed.map(\.code), ["US-CA"])
+        XCTAssertTrue(parts.base.contains { $0.code == "US" })
+        XCTAssertTrue(parts.foil.contains { $0.code == "US-TX" })
+        XCTAssertEqual(parts.borders.count, 51)
+    }
+
+    func testCountryVisitedWithoutSubdivisionsScratchesTheWholeCountry() {
+        let content = ScratchPosterContent.make(title: "France", places: [
+            VisitedPlace(regionType: .country, regionCode: "FR", regionName: "France"),
+        ], scope: .country("FR"))
+        let parts = ScratchPosterRenderer.countryPartition(content)
+        XCTAssertEqual(parts.revealed.map(\.code), ["FR"])
+        XCTAssertTrue(parts.foil.contains { $0.code == "FR-75" })
+    }
+
+    func testCountryPosterScratchesVisitedState() throws {
+        let content = ScratchPosterContent.make(title: "USA", places: [
+            VisitedPlace(regionType: .usState, regionCode: "CA", regionName: "California"),
+        ], scope: .country("US"))
+        let california = try pixel(content, at: (36.8, -119.4))
+        let texas = try pixel(content, at: (31.0, -99.0))
+        XCTAssertLessThan(distance(california, ScratchPosterTheme.revealColor(for: "US-CA")), 0.06)
+        XCTAssertGreaterThan(distance(texas, ScratchPosterTheme.revealColor(for: "US-TX")), 0.2)
+    }
+
+    func testFittedLayoutKeepsTheCountryOnThePage() {
+        let content = ScratchPosterContent.make(title: "France", places: [], scope: .country("FR"))
+        for size in [ScratchPosterSize.a2, .in18x24] {
+            let page = size.pointSize
+            let layout = ScratchPosterRenderer.layout(for: content, pageSize: page)
+            XCTAssertTrue(CGRect(origin: .zero, size: page).contains(layout.mapRect), size.rawValue)
+            XCTAssertLessThanOrEqual(layout.titleRect.maxY, layout.mapRect.minY, size.rawValue)
+            XCTAssertLessThanOrEqual(layout.mapRect.maxY, layout.footerRect.minY, size.rawValue)
+            // Paris, Lyon, Marseille and Cayenne (French Guiana is in the bundled
+            // boundaries) all land inside the fitted map.
+            for coordinate in [(48.85, 2.35), (45.76, 4.83), (43.30, 5.37), (4.92, -52.31)] {
+                let point = layout.point(latitude: coordinate.0, longitude: coordinate.1)
+                XCTAssertTrue(layout.mapRect.contains(point), "\(size.rawValue) \(coordinate)")
+            }
+        }
+    }
+
     // MARK: - Helpers
 
     private func pixel(_ content: ScratchPosterContent, at coordinate: (Double, Double)) throws -> ScratchPosterTheme.RGB {
         let size = ScratchPosterSize.a3
         let width: CGFloat = 1600
         let image = try XCTUnwrap(ScratchPosterRenderer.renderImage(content, theme: .gold, size: size, pixelWidth: width).cgImage)
-        let layout = ScratchPosterLayout(pageSize: size.pointSize)
+        let layout = ScratchPosterRenderer.layout(for: content, pageSize: size.pointSize)
         let scale = CGFloat(image.width) / size.pointSize.width
         let point = layout.point(latitude: coordinate.0, longitude: coordinate.1)
         let x = Int(point.x * scale), y = Int(point.y * scale)

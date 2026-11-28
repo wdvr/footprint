@@ -95,7 +95,7 @@ enum ScratchPosterRenderer {
         return [ring(polygon)] + (polygon.interiorPolygons ?? []).map(ring)
     }
 
-    /// Foil-covered and revealed shapes: a country with visited US/Canadian states is split into
+    /// Foil-covered and revealed shapes: a country with visited states/provinces is split into
     /// its states so only those are scratched. The country itself stays in the foil underneath, so
     /// land its state boundaries leave out (e.g. the western Aleutians) still shows.
     static func partition(_ content: ScratchPosterContent) -> (foil: [RegionShape], revealed: [RegionShape]) {
@@ -113,6 +113,62 @@ enum ScratchPosterRenderer {
             }
         }
         return (foil, revealed)
+    }
+
+    /// The layout a poster renders with: the world fit, or a fit around the focused country.
+    static func layout(for content: ScratchPosterContent, pageSize: CGSize) -> ScratchPosterLayout {
+        switch content.scope {
+        case .world:
+            return ScratchPosterLayout(pageSize: pageSize, includeAntarctica: content.visitedCountryCodes.contains("AQ"))
+        case .country(let code):
+            let shapes = geometry.stateShapes(for: code)
+            let fitted = shapes.isEmpty ? geometry.countryShapes().filter { $0.code == code } : shapes
+            var bounds: CGRect?
+            for shape in fitted {
+                for polygon in shape.polygons {
+                    for ring in polygon {
+                        for point in ring {
+                            let projected = RobinsonProjection.project(latitude: point.x, longitude: point.y)
+                            let rect = CGRect(x: projected.x, y: projected.y, width: 0, height: 0)
+                            bounds = bounds.map { $0.union(rect) } ?? rect
+                        }
+                    }
+                }
+            }
+            guard let bounds else { return ScratchPosterLayout(pageSize: pageSize) }
+            return ScratchPosterLayout(pageSize: pageSize, projectedBounds: bounds)
+        }
+    }
+
+    struct CountryPartition {
+        /// The country shape, drawn under everything so land the state boundaries leave
+        /// out still shows.
+        var base: [RegionShape] = []
+        /// Unvisited subdivisions, filled with foil.
+        var foil: [RegionShape] = []
+        /// Visited subdivisions (or the whole country), scratched off.
+        var revealed: [RegionShape] = []
+        /// Every subdivision shape; their outlines are drawn over the fills.
+        var borders: [RegionShape] = []
+    }
+
+    /// A focused country's shapes for its poster. A country visited with no subdivision
+    /// tracked is scratched whole; a country with no bundled boundaries falls back to its
+    /// country shape alone.
+    static func countryPartition(_ content: ScratchPosterContent) -> CountryPartition {
+        guard case .country(let code) = content.scope else { return CountryPartition() }
+        let country = geometry.countryShapes().filter { $0.code == code }
+        let states = geometry.stateShapes(for: code)
+        guard !states.isEmpty else {
+            let visited = content.visitedCountryCodes.contains(code)
+            return CountryPartition(base: country, foil: visited ? [] : country, revealed: visited ? country : [])
+        }
+        let visited = states.filter { content.visitedStateCodes.contains($0.code) }
+        if visited.isEmpty, content.visitedCountryCodes.contains(code) {
+            return CountryPartition(base: country, foil: states, revealed: country, borders: states)
+        }
+        let unvisited = states.filter { !content.visitedStateCodes.contains($0.code) }
+        return CountryPartition(base: country, foil: unvisited, revealed: visited, borders: states)
     }
 
     // MARK: - Drawing
@@ -152,13 +208,27 @@ enum ScratchPosterRenderer {
     }
 
     static func draw(_ content: ScratchPosterContent, theme: ScratchPosterTheme, pageSize: CGSize, in ctx: CGContext) {
-        let layout = ScratchPosterLayout(pageSize: pageSize, includeAntarctica: content.visitedCountryCodes.contains("AQ"))
+        let layout = ScratchPosterRenderer.layout(for: content, pageSize: pageSize)
         let unit = pageSize.width / 1000
-        let foilTones = theme.foil
 
         ctx.setFillColor(color(theme.frame))
         ctx.fill(CGRect(origin: .zero, size: pageSize))
         drawFrame(ctx, pageSize: pageSize, unit: unit, theme: theme)
+
+        switch content.scope {
+        case .world: drawWorldMap(content, theme: theme, layout: layout, unit: unit, in: ctx)
+        case .country: drawCountryMap(content, theme: theme, layout: layout, unit: unit, in: ctx)
+        }
+
+        UIGraphicsPushContext(ctx)
+        drawTitle(content, layout: layout, unit: unit, theme: theme)
+        drawFooter(content, layout: layout, unit: unit, theme: theme)
+        UIGraphicsPopContext()
+    }
+
+    private static func drawWorldMap(_ content: ScratchPosterContent, theme: ScratchPosterTheme,
+                                     layout: ScratchPosterLayout, unit: CGFloat, in ctx: CGContext) {
+        let foilTones = theme.foil
 
         // Ocean inside the Robinson outline, with a faint graticule.
         let outline = mapOutline(layout)
@@ -170,9 +240,53 @@ enum ScratchPosterRenderer {
         drawGraticule(ctx, layout: layout, unit: unit)
 
         let (foil, revealed) = partition(content)
+        drawFoil(path(foil, layout), layout: layout, unit: unit, theme: theme, in: ctx)
+        drawRevealed(revealed, layout: layout, unit: unit, theme: theme, in: ctx)
+        drawCompass(ctx, center: CGPoint(x: layout.mapRect.minX + layout.mapRect.width * 0.1,
+                                         y: layout.mapRect.maxY - layout.mapRect.height * 0.2),
+                    radius: unit * 26, theme: theme)
+        ctx.restoreGState()
 
-        // The foil: a metallic sweep with fine brushed lines.
-        let foilPath = path(foil, layout)
+        ctx.addPath(outline)
+        ctx.setStrokeColor(color(foilTones.mid))
+        ctx.setLineWidth(unit * 1.4)
+        ctx.strokePath()
+    }
+
+    private static func drawCountryMap(_ content: ScratchPosterContent, theme: ScratchPosterTheme,
+                                       layout: ScratchPosterLayout, unit: CGFloat, in ctx: CGContext) {
+        let foilTones = theme.foil
+        ctx.setFillColor(color(theme.ocean))
+        ctx.fill(layout.mapRect)
+
+        let parts = countryPartition(content)
+        drawFoil(path(parts.base + parts.foil, layout), layout: layout, unit: unit, theme: theme, in: ctx)
+        drawRevealed(parts.revealed, layout: layout, unit: unit, theme: theme, in: ctx)
+
+        // Subdivision borders over foil and revealed neighbours alike, so unvisited
+        // subdivisions still read individually.
+        for shape in parts.borders {
+            ctx.addPath(path([shape], layout))
+            ctx.setStrokeColor(color(foilTones.dark, 0.4))
+            ctx.setLineWidth(unit * 0.3)
+            ctx.strokePath()
+        }
+        if !parts.base.isEmpty {
+            ctx.addPath(path(parts.base, layout))
+            ctx.setStrokeColor(color(foilTones.mid))
+            ctx.setLineWidth(unit * 1.2)
+            ctx.strokePath()
+        }
+        drawCompass(ctx, center: CGPoint(x: layout.mapRect.minX + layout.mapRect.width * 0.1,
+                                         y: layout.mapRect.maxY - layout.mapRect.height * 0.2),
+                    radius: unit * 26, theme: theme)
+    }
+
+    /// The foil: a metallic sweep with fine brushed lines, clipped to the path, then the
+    /// path's outline stroked so shapes under foil read individually.
+    private static func drawFoil(_ foilPath: CGPath, layout: ScratchPosterLayout, unit: CGFloat,
+                                 theme: ScratchPosterTheme, in ctx: CGContext) {
+        let foilTones = theme.foil
         ctx.saveGState()
         ctx.addPath(foilPath)
         ctx.clip()
@@ -198,15 +312,18 @@ enum ScratchPosterRenderer {
         ctx.setStrokeColor(color(foilTones.dark, 0.7))
         ctx.setLineWidth(unit * 0.4)
         ctx.strokePath()
+    }
 
-        // Scratched-off places on top of the foil, keeping their holes (an unvisited enclave stays foil).
+    /// Scratched-off places on top of the foil, keeping their holes (an unvisited enclave
+    /// stays foil), with white borders and flecks of foil left along their edges.
+    private static func drawRevealed(_ revealed: [RegionShape], layout: ScratchPosterLayout, unit: CGFloat,
+                                     theme: ScratchPosterTheme, in ctx: CGContext) {
+        let foilTones = theme.foil
         for shape in revealed {
             ctx.addPath(path([shape], layout))
             ctx.setFillColor(color(ScratchPosterTheme.revealColor(for: shape.code)))
             ctx.fillPath()
         }
-
-        // Scratched edges: white borders with flecks of foil left along them.
         for shape in revealed {
             let shapePath = path([shape], layout)
             ctx.addPath(shapePath)
@@ -221,20 +338,6 @@ enum ScratchPosterRenderer {
             ctx.strokePath()
             ctx.restoreGState()
         }
-        drawCompass(ctx, center: CGPoint(x: layout.mapRect.minX + layout.mapRect.width * 0.1,
-                                         y: layout.mapRect.maxY - layout.mapRect.height * 0.2),
-                    radius: unit * 26, theme: theme)
-        ctx.restoreGState()
-
-        ctx.addPath(outline)
-        ctx.setStrokeColor(color(foilTones.mid))
-        ctx.setLineWidth(unit * 1.4)
-        ctx.strokePath()
-
-        UIGraphicsPushContext(ctx)
-        drawTitle(content, layout: layout, unit: unit, theme: theme)
-        drawFooter(content, layout: layout, unit: unit, theme: theme)
-        UIGraphicsPopContext()
     }
 
     private static func mapOutline(_ layout: ScratchPosterLayout) -> CGPath {
@@ -334,12 +437,12 @@ enum ScratchPosterRenderer {
                                    theme: ScratchPosterTheme) {
         let rect = layout.footerRect
         let tones = theme.foil
-        let columns = max(content.continents.count, 1)
+        let columns = max(content.footerTallies.count, 1)
         let tallyWidth = rect.width * 0.74
         let column = tallyWidth / CGFloat(columns)
         let nameFont = UIFont.systemFont(ofSize: rect.height * 0.2, weight: .semibold)
         let countFont = UIFont.monospacedDigitSystemFont(ofSize: rect.height * 0.17, weight: .regular)
-        for (i, continent) in content.continents.enumerated() {
+        for (i, continent) in content.footerTallies.enumerated() {
             let x = rect.minX + CGFloat(i) * column
             let inner = column * 0.86
             _ = drawCentered(continent.name.uppercased(), font: nameFont, color: uiColor(tones.light), kern: unit * 0.5,

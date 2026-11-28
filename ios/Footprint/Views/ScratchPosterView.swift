@@ -7,6 +7,10 @@ struct ScratchPosterView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var title = "My Scratch Map"
+    /// The title as last set automatically for the scope; while the field still shows it,
+    /// changing the scope retitles the poster. Any manual edit breaks the link.
+    @State private var autoTitle = "My Scratch Map"
+    @State private var scope: ScratchPosterScope = .world
     @State private var theme: ScratchPosterTheme = .gold
     @State private var size: ScratchPosterSize = .a2
     @State private var preview: UIImage?
@@ -19,12 +23,36 @@ struct ScratchPosterView: View {
     private enum ExportKind { case pdf, png }
 
     private var content: ScratchPosterContent {
-        ScratchPosterContent.make(title: title.isEmpty ? "My Scratch Map" : title, places: visitedPlaces)
+        ScratchPosterContent.make(title: title.isEmpty ? "My Scratch Map" : title, places: visitedPlaces, scope: scope)
     }
 
     private var renderKey: String {
         let c = content
-        return "\(theme.rawValue)|\(size.rawValue)|\(c.title)|\(c.visitedCountryCodes.sorted())|\(c.visitedStateCodes.sorted())"
+        return "\(theme.rawValue)|\(size.rawValue)|\(scope.key)|\(c.title)|\(c.visitedCountryCodes.sorted())|\(c.visitedStateCodes.sorted())"
+    }
+
+    private var scopeBinding: Binding<String> {
+        Binding(get: { scope.key }, set: { scope = ScratchPosterScope.fromKey($0) })
+    }
+
+    private var scopeDescription: String {
+        switch scope {
+        case .world:
+            return "The whole world. Visited countries are scratched off, and inside countries "
+                + "with states or provinces, only the ones you have visited."
+        case .country(let code):
+            let name = GeographicData.countries.first { $0.id == code }?.name ?? code
+            let total = GeographicData.states(for: code).count
+            return "\(name) drawn large: \(total) \(ScratchPosterScope.subdivisionLabel(for: code)), "
+                + "the ones you have visited scratched off."
+        }
+    }
+
+    private func defaultTitle(for scope: ScratchPosterScope) -> String {
+        switch scope {
+        case .world: "My Scratch Map"
+        case .country(let code): GeographicData.countries.first { $0.id == code }?.name ?? code
+        }
     }
 
     var body: some View {
@@ -32,6 +60,18 @@ struct ScratchPosterView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     posterPreview
+                    section("Poster") {
+                        Picker("Poster", selection: scopeBinding) {
+                            Text("World").tag(ScratchPosterScope.world.key)
+                            ForEach(ScratchPosterScope.posterCountries) { country in
+                                Text(country.name).tag(ScratchPosterScope.country(country.code).key)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        Text(scopeDescription)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                     section("Title") {
                         TextField("My Scratch Map", text: $title)
                             .textFieldStyle(.roundedBorder)
@@ -62,6 +102,12 @@ struct ScratchPosterView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
             }
             .task(id: renderKey) { await renderPreview() }
+            .onChange(of: scope) { _, newScope in
+                if title == autoTitle {
+                    title = defaultTitle(for: newScope)
+                    autoTitle = title
+                }
+            }
             .sheet(isPresented: $showShareSheet) {
                 if let exportedURL { ActivityViewController(activityItems: [exportedURL]) }
             }

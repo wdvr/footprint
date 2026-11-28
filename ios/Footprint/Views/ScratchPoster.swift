@@ -111,6 +111,56 @@ enum ScratchPosterTheme: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// What a poster shows: the whole world, or one country drawn large with its
+/// states/provinces as the scratch-off regions.
+enum ScratchPosterScope: Sendable, Equatable {
+    case world
+    case country(String)
+
+    /// Stable identifier for pickers and render keys.
+    var key: String {
+        switch self {
+        case .world: "world"
+        case .country(let code): "country-\(code)"
+        }
+    }
+
+    static func fromKey(_ key: String) -> ScratchPosterScope {
+        key.hasPrefix("country-") ? .country(String(key.dropFirst("country-".count))) : .world
+    }
+
+    /// A country a country poster can draw.
+    struct PosterCountry: Sendable, Equatable, Identifiable {
+        let code: String
+        let name: String
+        var id: String { code }
+    }
+
+    /// Countries a country poster can draw: the app tracks their subdivisions
+    /// (GeographicData) and boundary polygons are bundled. AU, MX, BR and DE are tracked
+    /// but have no bundled boundaries yet; they join this list automatically once a
+    /// `XX_states.geojson` lands in the bundle.
+    static var posterCountries: [PosterCountry] {
+        GeographicData.countries
+            .filter { GeographicData.regionType(for: $0.id) != nil && GeoJSONParser.hasStateBoundaries(forCountry: $0.id) }
+            .map { PosterCountry(code: $0.id, name: $0.name) }
+            .sorted { $0.name < $1.name }
+    }
+
+    /// Plural name for a country's first-level subdivisions, as printed on its poster.
+    static func subdivisionLabel(for countryCode: String) -> String {
+        switch countryCode {
+        case "CA", "AR", "NL", "BE", "ES", "KR": "provinces"
+        case "FR", "IT": "regions"
+        case "JP": "prefectures"
+        case "NO": "counties"
+        case "GB": "council areas"
+        case "RU": "federal subjects"
+        default: "states"
+        }
+    }
+}
+
 /// Robinson projection, the classic wall-map look. Output is in units where the equator spans
 /// `-π * 0.8487 ... π * 0.8487` and the poles sit at `±1.3523`; y grows north.
 enum RobinsonProjection {
@@ -138,9 +188,13 @@ struct ScratchPosterLayout: Sendable {
     let mapRect: CGRect
     let titleRect: CGRect
     let footerRect: CGRect
+    /// Robinson-projected bounds a single-country poster fits into `mapRect`; nil on a
+    /// world poster, where the map is the whole world.
+    let fitBounds: CGRect?
 
     init(pageSize: CGSize, includeAntarctica: Bool = false) {
         self.pageSize = pageSize
+        fitBounds = nil
         latitudeRange = (includeAntarctica ? -86 : -58)...84
         let margin = pageSize.width * 0.035
         titleRect = CGRect(x: margin, y: margin, width: pageSize.width - 2 * margin, height: pageSize.height * 0.11)
@@ -157,7 +211,32 @@ struct ScratchPosterLayout: Sendable {
         mapRect = CGRect(x: available.midX - width / 2, y: available.midY - height / 2, width: width, height: height)
     }
 
+    /// A single-country layout: the country's shapes, projected with the same Robinson
+    /// projection, fitted into the map area instead of the whole world.
+    init(pageSize: CGSize, projectedBounds bounds: CGRect) {
+        self.pageSize = pageSize
+        latitudeRange = -90...90
+        var bounds = bounds
+        bounds = bounds.insetBy(dx: -max(bounds.width * 0.03, 0.005), dy: -max(bounds.height * 0.03, 0.005))
+        fitBounds = bounds
+        let margin = pageSize.width * 0.035
+        titleRect = CGRect(x: margin, y: margin, width: pageSize.width - 2 * margin, height: pageSize.height * 0.11)
+        footerRect = CGRect(x: margin, y: pageSize.height - margin - pageSize.height * 0.10,
+                            width: pageSize.width - 2 * margin, height: pageSize.height * 0.10)
+        let available = CGRect(x: margin, y: titleRect.maxY + margin * 0.3, width: pageSize.width - 2 * margin,
+                               height: footerRect.minY - titleRect.maxY - margin * 0.6)
+        let aspect = bounds.width / bounds.height
+        let width = min(available.width, available.height * aspect)
+        let height = width / aspect
+        mapRect = CGRect(x: available.midX - width / 2, y: available.midY - height / 2, width: width, height: height)
+    }
+
     func point(latitude: Double, longitude: Double) -> CGPoint {
+        if let fitBounds {
+            let p = RobinsonProjection.project(latitude: latitude, longitude: longitude)
+            return CGPoint(x: mapRect.minX + (p.x - fitBounds.minX) / fitBounds.width * mapRect.width,
+                           y: mapRect.minY + (fitBounds.maxY - p.y) / fitBounds.height * mapRect.height)
+        }
         let p = RobinsonProjection.project(latitude: latitude, longitude: longitude)
         let top = RobinsonProjection.project(latitude: latitudeRange.upperBound, longitude: 0).y
         let bottom = RobinsonProjection.project(latitude: latitudeRange.lowerBound, longitude: 0).y
@@ -171,13 +250,25 @@ struct ScratchPosterLayout: Sendable {
 struct ScratchPosterContent: Sendable, Equatable {
     var title: String
     var visitedCountryCodes: Set<String>
-    /// "US-CA" style codes; a country listed here is revealed state by state.
+    /// "US-CA" style codes for every country with subdivisions; a country listed here is
+    /// revealed state by state.
     var visitedStateCodes: Set<String>
     var continents: [Continent]
+    /// World map, or one country drawn large. See `ScratchPosterScope`.
+    var scope: ScratchPosterScope = .world
+    /// The focused country's subdivisions, in GeographicData order (country scope only).
+    var subdivisions: [Subdivision] = []
     var date: Date
     /// Visited countries among the 195 counted for world progress (territories such as Greenland
     /// are revealed on the map but not counted).
     var countryCount = 0
+
+    struct Subdivision: Sendable, Equatable {
+        /// "US-CA" style code, matching the renderer's shape codes.
+        let code: String
+        let name: String
+        let visited: Bool
+    }
 
     struct Continent: Sendable, Equatable {
         let name: String
@@ -193,28 +284,70 @@ struct ScratchPosterContent: Sendable, Equatable {
 
     var continentCount: Int { continents.filter { $0.visited > 0 }.count }
 
+    var subdivisionsVisited: Int { subdivisions.filter(\.visited).count }
+
+    /// What the footer's tallies show: continents on a world poster, the one subdivision
+    /// tally on a country poster.
+    var footerTallies: [Continent] {
+        if case .country(let code) = scope {
+            return [Continent(name: ScratchPosterScope.subdivisionLabel(for: code),
+                              visited: subdivisionsVisited, total: subdivisions.count)]
+        }
+        return continents
+    }
+
     var summary: String {
+        if case .country(let code) = scope {
+            let total = subdivisions.count
+            let percent = total > 0 ? Int((Double(subdivisionsVisited) / Double(total) * 100).rounded()) : 0
+            let name = GeographicData.countries.first { $0.id == code }?.name ?? code
+            return "\(subdivisionsVisited) of \(total) \(ScratchPosterScope.subdivisionLabel(for: code)) scratched · \(percent)% of \(name)"
+        }
         let countries = countryCount == 1 ? "1 country" : "\(countryCount) countries"
         let continentsText = continentCount == 1 ? "1 continent" : "\(continentCount) continents"
         return "\(countries) scratched · \(worldPercent)% of the world · \(continentsText)"
     }
 
-    /// Visited countries and US/Canadian states (not counties or the bucket list).
-    static func make(title: String, places: [VisitedPlace], date: Date = Date()) -> ScratchPosterContent {
+    /// Country code for a subdivision region type ("german_state" -> "DE"), from the
+    /// canonical GeographicData table. Counties, cities and other types have none.
+    static func subdivisionCountry(forRegionType regionType: String) -> String? {
+        subdivisionCountryByType[regionType]
+    }
+
+    private static let subdivisionCountryByType: [String: String] = {
+        var map: [String: String] = [:]
+        for country in GeographicData.countries {
+            if let type = GeographicData.regionType(for: country.id) { map[type.rawValue] = country.id }
+        }
+        return map
+    }()
+
+    /// Visited countries and visited first-level subdivisions of every country that has
+    /// them (not counties or the bucket list).
+    static func make(title: String, places: [VisitedPlace], scope: ScratchPosterScope = .world,
+                     date: Date = Date()) -> ScratchPosterContent {
         let visited = places.filter { !$0.isDeleted && $0.isVisited }
         let countries = Set(visited.filter { $0.regionType == VisitedPlace.RegionType.country.rawValue }.map(\.regionCode))
         var states = Set<String>()
         for place in visited {
-            if place.regionType == VisitedPlace.RegionType.usState.rawValue { states.insert("US-\(place.regionCode)") }
-            if place.regionType == VisitedPlace.RegionType.canadianProvince.rawValue { states.insert("CA-\(place.regionCode)") }
+            if let country = subdivisionCountry(forRegionType: place.regionType) {
+                states.insert("\(country)-\(place.regionCode)")
+            }
         }
         var continents = LocalContinentStats.calculateStats(visitedCountries: Array(countries))
             .map { Continent(name: $0.name, visited: $0.visited, total: $0.total) }
         let countryCount = countries.subtracting(uncountedTerritories)
             .filter { code in LocalContinentStats.continentData.contains { $0.codes.contains(code) } }.count
         if countries.contains("AQ") { continents.append(Continent(name: "Antarctica", visited: 1, total: 1)) }
+        var subdivisions: [Subdivision] = []
+        if case .country(let code) = scope {
+            subdivisions = GeographicData.states(for: code).map {
+                let fullCode = "\(code)-\($0.id)"
+                return Subdivision(code: fullCode, name: $0.name, visited: states.contains(fullCode))
+            }
+        }
         return ScratchPosterContent(title: title, visitedCountryCodes: countries, visitedStateCodes: states,
-                                    continents: continents, date: date,
+                                    continents: continents, scope: scope, subdivisions: subdivisions, date: date,
                                     countryCount: countryCount)
     }
 }
