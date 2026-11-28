@@ -54,9 +54,14 @@ final class TimelinePlaybackTests: XCTestCase {
     }
 
     func testDurationIsBounded() {
-        XCTAssertEqual(TimelinePlayback(stops: stops(2)).duration, 8)
-        XCTAssertEqual(TimelinePlayback(stops: stops(10)).duration, 12, accuracy: 1e-9)
-        XCTAssertEqual(TimelinePlayback(stops: stops(500)).duration, 60)
+        // The pacing model (PlaybackPacing): a beat per stop plus saturating gap and
+        // distance terms, the whole movie clamped to 8...240 s. The old flat model
+        // (1.2 s per stop, clamped to 8...60) made the values below 8 / 12 / 60.
+        XCTAssertEqual(TimelinePlayback(stops: stops(2)).duration, 8, accuracy: 0.001)
+        let ten = TimelinePlayback(stops: stops(10))
+        XCTAssertEqual(ten.duration, ten.pacing.totalDuration, accuracy: 0.001)
+        XCTAssertEqual(ten.duration, 15.5, accuracy: 0.5)
+        XCTAssertEqual(TimelinePlayback(stops: stops(500)).duration, 240, accuracy: 0.001)
     }
 
     func testSeekRewindAndSkip() {
@@ -94,6 +99,20 @@ final class TimelinePlaybackTests: XCTestCase {
         XCTAssertEqual(path[1].longitude, 5, accuracy: 0.01)
         playback.skipToEnd()
         XCTAssertEqual(playback.journeyPath, [a, b])
+    }
+
+    func testJourneyTrailSettlesAndTipFlies() {
+        // The map draws the trail and the moving leg as separate overlays, so the trail
+        // must contain only settled stops while the tip carries the in-flight head.
+        let a = GeoPoint(latitude: 0, longitude: 0)
+        let b = GeoPoint(latitude: 0, longitude: 10)
+        var playback = TimelinePlayback(stops: [stop("A", day: 0, at: a), stop("B", day: 1, at: b)])
+        playback.seek(toProgress: 0.75)
+        XCTAssertEqual(playback.journeyTrail, [a])
+        XCTAssertEqual(playback.journeyTip, GeoPoint(latitude: 0, longitude: 5))
+        playback.skipToEnd()
+        XCTAssertEqual(playback.journeyTrail, [a, b])
+        XCTAssertEqual(playback.journeyTip, b)
     }
 
     func testJourneyLineSkipsPlacesWithoutALocationAndRepeats() {

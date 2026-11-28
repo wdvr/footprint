@@ -124,22 +124,24 @@ struct GeoPoint: Equatable, Hashable, Sendable {
 /// Playback state for the timeline: a continuous position along the stops, so every tick moves
 /// the journey forward however few places there are.
 struct TimelinePlayback: Equatable, Sendable {
-    /// Seconds per stop at 1x, bounded so short histories still play and long ones do not drag.
-    static let secondsPerStop = 1.2
-    static let durationRange: ClosedRange<Double> = 8...60
+    var stops: [TimelineStop] {
+        didSet { pacing = PlaybackPacing(stops: stops) }
+    }
 
-    var stops: [TimelineStop]
+    /// How the stops share the playback time; recomputed whenever the stops change (the
+    /// view fills in their coordinates after creating the playback).
+    private(set) var pacing: PlaybackPacing
     /// -1 before the first stop appears; `k + f` means stops 0...k are shown and the line is `f` of
     /// the way to stop k+1.
     private(set) var position: Double = -1
 
     init(stops: [TimelineStop]) {
         self.stops = stops
+        self.pacing = PlaybackPacing(stops: stops)
     }
 
-    var duration: Double {
-        min(max(Double(stops.count) * Self.secondsPerStop, Self.durationRange.lowerBound), Self.durationRange.upperBound)
-    }
+    /// Seconds at 1x for the whole timeline, as priced by the pacing.
+    var duration: Double { pacing.totalDuration }
 
     private var endPosition: Double { Double(stops.count - 1) }
 
@@ -162,7 +164,9 @@ struct TimelinePlayback: Equatable, Sendable {
 
     mutating func advance(by seconds: Double, speed: Double = 1) {
         guard !stops.isEmpty else { return }
-        var next = position + seconds * speed * Double(stops.count) / duration
+        // Elapsed time is converted through the pacing, so a dense cluster of stops takes
+        // longer to cross than a long empty gap does.
+        var next = pacing.position(atTime: pacing.time(atPosition: position) + seconds * speed)
         // Summing frame steps drifts (240 steps of 1/240 land at -2e-15, not 0), which would hold a
         // stop back a frame and leave playback short of the end after exactly `duration` seconds.
         if abs(next - next.rounded()) < 1e-9 { next = next.rounded() }
@@ -181,18 +185,32 @@ struct TimelinePlayback: Equatable, Sendable {
         position = endPosition
     }
 
-    /// The journey drawn so far: every shown stop with a known location, then the moving head
-    /// partway (eased) to the next one.
-    var journeyPath: [GeoPoint] {
+    /// The settled part of the journey: every shown stop with a known location. It changes
+    /// only when a new stop appears, so the map can keep it as one stable overlay.
+    var journeyTrail: [GeoPoint] {
         var path: [GeoPoint] = []
         for stop in revealedStops {
             if let point = stop.coordinate, path.last != point { path.append(point) }
         }
+        return path
+    }
+
+    /// Where the journey's head is now: partway (eased) along the leg to the next stop, or
+    /// the last settled point when it is sitting on a stop. Nil before anything is shown.
+    var journeyTip: GeoPoint? {
+        let trail = journeyTrail
         let fraction = position - floor(position)
-        if let from = path.last, fraction > 0, revealedCount < stops.count, let to = stops[revealedCount].coordinate {
+        if let from = trail.last, fraction > 0, revealedCount < stops.count, let to = stops[revealedCount].coordinate {
             let eased = fraction * fraction * (3 - 2 * fraction)
-            path.append(from.interpolated(to: to, fraction: eased))
+            return from.interpolated(to: to, fraction: eased)
         }
+        return trail.last
+    }
+
+    /// The journey drawn so far: the settled trail plus the moving head.
+    var journeyPath: [GeoPoint] {
+        var path = journeyTrail
+        if let tip = journeyTip, tip != path.last { path.append(tip) }
         return path
     }
 
