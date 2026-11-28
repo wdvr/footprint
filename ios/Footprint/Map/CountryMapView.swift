@@ -273,7 +273,9 @@ enum JourneyLegGeometry {
     /// and huge legs stay bounded.
     static func subdivisions(legDegrees: Double, spanDegrees: Double) -> Int {
         guard spanDegrees > 0, legDegrees > 0 else { return subdivisions }
-        return min(48, max(4, Int(ceil(20 * legDegrees / spanDegrees))))
+        // The epsilon keeps a leg whose computed angle lands a hair above an
+        // exact segment boundary from jumping a whole segment.
+        return min(48, max(4, Int(ceil(20 * legDegrees / spanDegrees - 1e-9))))
     }
 }
 
