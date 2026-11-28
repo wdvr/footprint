@@ -44,6 +44,9 @@ struct FootprintApp: App {
         // Initialize ModelContainer with error handling
         let schema = Schema([
             VisitedPlace.self,
+            LocationSample.self,
+            Visit.self,
+            EarnedMedal.self,
         ])
 
         let modelConfiguration = ModelConfiguration(
@@ -53,6 +56,8 @@ struct FootprintApp: App {
 
         do {
             let container = try ModelContainer(for: schema, configurations: [modelConfiguration])
+            LegacyPlaceMigration.run(in: container.mainContext)
+            VisitLogBackfill.run(in: container.mainContext)
 
             // Add sample data if in sample data mode (DEBUG only)
             #if DEBUG
@@ -61,6 +66,14 @@ struct FootprintApp: App {
             }
             #endif
 
+            SubdivisionCodeMigration.run(in: container.mainContext)
+            VisitPipeline.shared.configure(container: container)
+            // Counties arrived after samples were recorded: derive county visits from them once.
+            if AppSettings.isCountiesEnabled, let countyData = CountyIndex.shared?.source {
+                Task { @MainActor in
+                    VisitPipeline.shared.reresolveIfNeeded(dataVersion: countyData)
+                }
+            }
             self.sharedModelContainer = container
             self.modelContainerError = nil
         } catch {
@@ -245,6 +258,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
 
 struct RootView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @State private var authManager = AuthManager.shared
     @State private var hasRequestedNotifications = false
     @State private var hasCompletedOnboarding = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
@@ -259,6 +273,7 @@ struct RootView: View {
                 OnboardingView(hasCompletedOnboarding: $hasCompletedOnboarding)
             } else if authManager.isAuthenticated || isUITesting {
                 ContentView()
+                    .medalAwards()
                     .task {
                         // Skip network operations in UI testing
                         if !isUITesting {
@@ -281,6 +296,11 @@ struct RootView: View {
             }
         }
         .environment(authManager)
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active, !isUITesting {
+                Task { await authManager.refreshSessionIfNeeded() }
+            }
+        }
     }
 
     /// Check if photo locations need to be rematched against updated geographic data

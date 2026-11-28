@@ -266,6 +266,13 @@ struct ContentView: View {
 // MARK: - Settings View
 
 struct SettingsView: View {
+    @State private var pipelineStatus = VisitPipeline.Status()
+
+    private var pipelineStatusText: String {
+        let lastRun = pipelineStatus.lastRunAt.map { $0.formatted(.relative(presentation: .named)) } ?? "never"
+        return "\(pipelineStatus.visits) visits · \(pipelineStatus.pendingSamples) pending · \(Int(pipelineStatus.distanceKm)) km · ran \(lastRun)"
+    }
+
     @Environment(\.modelContext) private var modelContext
     @Query(filter: #Predicate<VisitedPlace> { !$0.isDeleted })
     private var visitedPlaces: [VisitedPlace]
@@ -421,8 +428,18 @@ struct SettingsView: View {
                     if LocationManager.shared.authorizationStatus != .authorizedAlways {
                         Text("Requires 'Always' location permission. Go to Settings > Privacy > Location Services to enable.")
                     } else {
-                        Text("Uses significant location changes for battery efficiency.")
+                        Text("Records a visit after you stay or pass through a place. Raw location history stays on this iPhone.")
                     }
+                }
+
+                Section {
+                    LabeledContent("Visit pipeline", value: pipelineStatusText)
+                        .accessibilityIdentifier("visitPipelineStatus")
+                } header: {
+                    Text("Advanced")
+                }
+                .onAppear {
+                    pipelineStatus = VisitPipeline.shared.status()
                 }
 
                 // State/Province Tracking Section
@@ -458,6 +475,21 @@ struct SettingsView: View {
                     Text("Tracking Detail")
                 } footer: {
                     Text("Controls which countries show individual state/province tracking. Countries not tracked at state level will show as fully visited when marked.")
+                }
+
+                Section {
+                    Toggle("US Counties", isOn: $appSettings.countiesEnabled)
+                        .accessibilityIdentifier("countiesToggle")
+                        .onChange(of: appSettings.countiesEnabled) { _, enabled in
+                            // Fill in counties from the location history already on this iPhone.
+                            if enabled, let countyData = CountyIndex.shared?.source {
+                                VisitPipeline.shared.reresolveIfNeeded(dataVersion: countyData, force: true)
+                            }
+                        }
+                } header: {
+                    Text("Completionist")
+                } footer: {
+                    Text("Track all 3,222 US counties and Puerto Rico municipios. Adds a Counties screen to the US map. Re-scan your photos to fill in counties from past trips.")
                 }
 
                 // App Info Section
@@ -664,6 +696,11 @@ struct SettingsView: View {
 
         // Clear all photo import state (processed IDs, scan progress, photo locations)
         PhotoImportManager.shared.clearAllPersistentState()
+
+        // Earned medals carry visit dates and places; the next account must not see them
+        MedalService.shared.reset(in: modelContext)
+        // Recorded stays and distance feed medals too
+        VisitPipeline.shared.eraseAll()
 
         // Clear sync state so next login does a full sync
         SyncManager.shared.forceResetSyncState()
@@ -935,6 +972,7 @@ struct WorldMapView: View {
     @State private var showListView = false
     @State private var centerOnUserLocation = false
     @State private var showPhotoPins = false
+    @AppStorage("showCityLayer") private var showCityLayer = true
     @State private var showingPhotoGallery = false
     @State private var selectedPhotoAssetIDs: [String] = []
     @State private var showingCountryMemories = false
@@ -957,6 +995,16 @@ struct WorldMapView: View {
                 }
                 .map { $0.regionCode }
         )
+    }
+
+    /// Visited and passed-through gazetteer cities for the map's city layer.
+    private var cityMapPins: [CityMapPin] {
+        let records = visitedPlaces.map(\.cityVisitRecord)
+        let visited = CityCounting.visitedCityIDs(from: records)
+        let transit = CityCounting.transitCityIDs(from: records)
+        let gazetteer = CityGazetteer.bundledOrEmpty
+        return visited.compactMap { gazetteer.city(id: $0) }.map { CityMapPin(city: $0, isTransit: false) }
+            + transit.compactMap { gazetteer.city(id: $0) }.map { CityMapPin(city: $0, isTransit: true) }
     }
 
     private var bucketListCountryCodes: Set<String> {
@@ -1090,7 +1138,8 @@ struct WorldMapView: View {
                             showingPhotoGallery = true
                         },
                         showUserLocation: LocationManager.shared.isTracking,
-                        showPhotoPins: showPhotoPins
+                        showPhotoPins: showPhotoPins,
+                        cityPins: showCityLayer ? cityMapPins : []
                     )
                     .ignoresSafeArea(edges: .bottom)
                     .onChange(of: selectedCountry) { _, newValue in
@@ -1164,7 +1213,7 @@ struct WorldMapView: View {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         if LocationManager.shared.authorizationStatus == .notDetermined {
-                            LocationManager.shared.requestPermission()
+                            LocationManager.shared.requestWhenInUsePermission()
                         } else if LocationManager.shared.isTracking {
                             // When already tracking, center on user location
                             centerOnUserLocation = true
@@ -1200,6 +1249,9 @@ struct WorldMapView: View {
 
                             // Timeline playback button
                             Button {
+                                // Playback stops are dated by first visit; date any undated
+                                // places from on-device evidence before the stops are built.
+                                VisitedDateBackfill.run(in: modelContext)
                                 showingTimelinePlayback = true
                             } label: {
                                 Image(systemName: "play.circle")
@@ -1215,6 +1267,15 @@ struct WorldMapView: View {
                                     .foregroundStyle(showPhotoPins ? .blue : .primary)
                             }
                             .accessibilityLabel(showPhotoPins ? "Hide photo pins" : "Show photo pins")
+
+                            Button {
+                                showCityLayer.toggle()
+                            } label: {
+                                Image(systemName: showCityLayer ? "building.2.fill" : "building.2")
+                                    .foregroundStyle(showCityLayer ? .indigo : .primary)
+                            }
+                            .accessibilityLabel(showCityLayer ? "Hide visited cities" : "Show visited cities")
+                            .accessibilityIdentifier("cityLayerToggle")
                         }
 
                         // List/Map toggle
@@ -1326,13 +1387,7 @@ struct WorldMapView: View {
                 TimelinePlaybackView(visitedPlaces: visitedPlaces)
             }
             .sheet(isPresented: $showingWorldMapExport) {
-                WorldMapExportView(
-                    visitedCountryCodes: visitedCountryCodes,
-                    bucketListCountryCodes: bucketListCountryCodes,
-                    visitedStateCodes: visitedStateCodes,
-                    bucketListStateCodes: bucketListStateCodes,
-                    visitedPlaces: visitedPlaces
-                )
+                ScratchPosterView(visitedPlaces: visitedPlaces)
             }
             .sheet(isPresented: $showingPhotoGallery) {
                 PhotoGalleryView(photoAssetIDs: selectedPhotoAssetIDs)
@@ -1504,54 +1559,22 @@ struct WorldMapView: View {
         try? modelContext.save()
     }
 
+    /// The visit pipeline records places; these callbacks only announce newly recorded ones.
     private func setupLocationCallbacks() {
         LocationManager.shared.onCountryDetected = { countryCode in
-            // Check if country is not already visited
-            let isVisited = visitedPlaces.contains {
-                $0.regionType == VisitedPlace.RegionType.country.rawValue
-                    && $0.regionCode == countryCode
-                    && !$0.isDeleted
-            }
-            if !isVisited {
-                // Auto-mark country as visited
-                if let country = GeographicData.countries.first(where: { $0.id == countryCode }) {
-                    let place = VisitedPlace(
-                        regionType: .country,
-                        regionCode: country.id,
-                        regionName: country.name
-                    )
-                    modelContext.insert(place)
-                    // Notify user
-                    PushNotificationManager.shared.notifyNewLocationDetected(
-                        regionName: country.name,
-                        regionType: "country"
-                    )
-                }
-            }
+            guard let country = GeographicData.countries.first(where: { $0.id == countryCode }) else { return }
+            PushNotificationManager.shared.notifyNewLocationDetected(
+                regionName: country.name,
+                regionType: "country"
+            )
         }
 
         LocationManager.shared.onStateDetected = { countryCode, stateCode in
-            let regionType: VisitedPlace.RegionType = countryCode == "US" ? .usState : .canadianProvince
-            let isVisited = visitedPlaces.contains {
-                $0.regionType == regionType.rawValue
-                    && $0.regionCode == stateCode
-                    && !$0.isDeleted
-            }
-            if !isVisited {
-                // Auto-mark state/province as visited
-                let stateName = GeographicData.states(for: countryCode).first { $0.id == stateCode }?.name ?? stateCode
-                let place = VisitedPlace(
-                    regionType: regionType,
-                    regionCode: stateCode,
-                    regionName: stateName
-                )
-                modelContext.insert(place)
-                // Notify user
-                PushNotificationManager.shared.notifyNewLocationDetected(
-                    regionName: stateName,
-                    regionType: regionType == .usState ? "US state" : "Canadian province"
-                )
-            }
+            let stateName = GeographicData.states(for: countryCode).first { $0.id == stateCode }?.name ?? stateCode
+            PushNotificationManager.shared.notifyNewLocationDetected(
+                regionName: stateName,
+                regionType: countryCode == "US" ? "US state" : "Canadian province"
+            )
         }
     }
 }
@@ -2120,6 +2143,15 @@ struct StateMapSheet: View {
                         onDismiss()
                     }
                 }
+                if countryCode == "US" && AppSettings.shared.countiesEnabled {
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        NavigationLink {
+                            USCountiesView()
+                        } label: {
+                            Label("Counties", systemImage: "square.grid.3x3.square")
+                        }
+                    }
+                }
             }
             .sheet(isPresented: $showingStatePopup) {
                 if let state = selectedStateInfo {
@@ -2431,6 +2463,14 @@ struct CountryListView: View {
             }
             .navigationTitle("Countries")
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    NavigationLink {
+                        CitiesView()
+                    } label: {
+                        Label("Cities", systemImage: "building.2")
+                    }
+                    .accessibilityIdentifier("citiesButton")
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     HStack(spacing: 8) {
                         SyncIndicator()
@@ -2728,6 +2768,10 @@ struct StatsView: View {
         countriesVisitedCount + usStatesVisitedCount + canadianProvincesVisitedCount
     }
 
+    private var cityCollectionProgress: [CityCollectionProgress] {
+        CityCounting.progress(in: .bundledOrEmpty, records: visitedPlaces.map(\.cityVisitRecord))
+    }
+
     private var totalBucketList: Int {
         countriesBucketListCount + usStatesBucketListCount + canadianProvincesBucketListCount
     }
@@ -2775,6 +2819,25 @@ struct StatsView: View {
                                 icon: "leaf.fill",
                                 color: .red
                             )
+                        }
+                        ForEach(cityCollectionProgress) { progress in
+                            NavigationLink {
+                                if progress.collection == .allCities {
+                                    CitiesView()
+                                } else {
+                                    CityCollectionView(collection: progress.collection)
+                                }
+                            } label: {
+                                StatCard(
+                                    title: progress.collection.title,
+                                    count: progress.visited,
+                                    total: progress.total,
+                                    icon: progress.collection.icon,
+                                    color: .indigo
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("statCard_\(progress.collection.rawValue)")
                         }
                     }
                     .padding(.horizontal)
@@ -2851,6 +2914,19 @@ struct StatsView: View {
                     }
                     .padding(.horizontal)
 
+                    // Named Regions
+                    Divider()
+                        .padding(.horizontal)
+
+                    NavigationLink {
+                        RegionsView(visitedPlaces: visitedPlaces)
+                    } label: {
+                        NamedRegionsStatRow(visitedPlaces: visitedPlaces)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal)
+                    .accessibilityIdentifier("namedRegionsLink")
+
                     // Year in Review
                     Divider()
                         .padding(.horizontal)
@@ -2921,7 +2997,7 @@ struct StatsView: View {
                 ShareSheetView(visitedPlaces: visitedPlaces)
             }
             .sheet(isPresented: $showPosterGenerator) {
-                PosterGeneratorView(visitedPlaces: visitedPlaces)
+                ScratchPosterView(visitedPlaces: visitedPlaces)
             }
             .sheet(isPresented: $showingYearInReview) {
                 YearInReviewView(visitedPlaces: visitedPlaces)

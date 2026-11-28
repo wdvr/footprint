@@ -209,6 +209,33 @@ class PhotoPinAnnotation: NSObject, MKAnnotation {
     }
 }
 
+/// A visited or passed-through gazetteer city on the map's city layer.
+struct CityMapPin: Hashable {
+    let city: City
+    let isTransit: Bool
+}
+
+class CityPinAnnotation: NSObject, MKAnnotation {
+    let pin: CityMapPin
+    var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: pin.city.latitude, longitude: pin.city.longitude) }
+    var title: String? { pin.city.name }
+    var subtitle: String? {
+        if pin.city.isNationalCapital { return "Capital" }
+        if pin.city.isSubdivisionCapital { return "State capital" }
+        return pin.isTransit ? "Passed through" : nil
+    }
+
+    init(pin: CityMapPin) {
+        self.pin = pin
+        super.init()
+    }
+}
+
+/// City-radius shading drawn under a city pin, one per match area.
+final class CityCircleOverlay: MKCircle {
+    var isTransit = false
+}
+
 /// A map view that displays country boundaries with visited status highlighting
 struct CountryMapView: UIViewRepresentable {
     let visitedCountryCodes: Set<String>
@@ -222,6 +249,11 @@ struct CountryMapView: UIViewRepresentable {
     var onPhotoPinTapped: (([String]) -> Void)?  // Called with photo asset IDs
     var showUserLocation: Bool = false
     var showPhotoPins: Bool = false
+    /// Timeline playback: the journey line drawn so far (its last point is the moving tip).
+    var journeyPath: [GeoPoint] = []
+    /// Timeline playback: landmarks to stand on the map.
+    var landmarks: [Landmark] = []
+    var cityPins: [CityMapPin] = []
 
     func makeUIView(context: Context) -> MKMapView {
         let mapView = MKMapView()
@@ -256,6 +288,17 @@ struct CountryMapView: UIViewRepresentable {
                                       animated: false)
         }
 
+        // Re-render the boundary overlays only when their colors can have changed: playback
+        // updates this view every frame.
+        let coordinator = context.coordinator
+        let colorsChanged = coordinator.visitedCountryCodes != visitedCountryCodes
+            || coordinator.bucketListCountryCodes != bucketListCountryCodes
+            || coordinator.visitedStateCodes != visitedStateCodes
+            || coordinator.bucketListStateCodes != bucketListStateCodes
+            || coordinator.countryCoveragePercentages != countryCoveragePercentages
+            || coordinator.selectedCountryCode != selectedCountry
+            || !coordinator.hasRenderedColors
+
         // Update visited countries and states when they change
         context.coordinator.visitedCountryCodes = visitedCountryCodes
         context.coordinator.bucketListCountryCodes = bucketListCountryCodes
@@ -280,16 +323,18 @@ struct CountryMapView: UIViewRepresentable {
             }
         }
 
-        // Update selected country if changed externally
-        if context.coordinator.selectedCountryCode != selectedCountry {
-            context.coordinator.selectedCountryCode = selectedCountry
-            context.coordinator.updateOverlayColors(in: mapView)
-        } else {
+        context.coordinator.selectedCountryCode = selectedCountry
+        if colorsChanged {
+            context.coordinator.hasRenderedColors = true
             context.coordinator.updateOverlayColors(in: mapView)
         }
 
+        context.coordinator.updateJourney(journeyPath, in: mapView)
+        context.coordinator.updateLandmarks(landmarks, in: mapView)
+
         // Update photo pins
         context.coordinator.updatePhotoPins(in: mapView, show: showPhotoPins)
+        context.coordinator.updateCityLayer(in: mapView, pins: Set(cityPins))
     }
 
     func makeCoordinator() -> Coordinator {
@@ -310,7 +355,18 @@ struct CountryMapView: UIViewRepresentable {
         var onPhotoPinTapped: (([String]) -> Void)?
         weak var mapView: MKMapView?
         var photoPinsShown: Bool = false
+        var shownCityPins: Set<CityMapPin> = []
         var hasSetInitialRegion: Bool = false
+        var hasRenderedColors = false
+        private var journeyLine: MKGeodesicPolyline?
+        private var journeyHead: JourneyHeadAnnotation?
+        private var shownJourney: [GeoPoint] = []
+        /// The camera framing last eased toward, and the region read back after applying it.
+        private var journeyCamera: JourneyCamera?
+        private var journeyRegion: MKCoordinateRegion?
+        /// True once the user moves the map themselves; following resumes on a new journey.
+        private var journeyFollowDisabled = false
+        private var landmarkAnnotations: [String: LandmarkAnnotation] = [:]
 
         init(_ parent: CountryMapView) {
             self.parent = parent
@@ -321,6 +377,28 @@ struct CountryMapView: UIViewRepresentable {
             self.selectedCountryCode = parent.selectedCountry
             self.onCountryTapped = parent.onCountryTapped
             super.init()
+        }
+
+        // MARK: - City Layer
+
+        func updateCityLayer(in mapView: MKMapView, pins: Set<CityMapPin>) {
+            guard pins != shownCityPins else { return }
+            shownCityPins = pins
+            mapView.removeAnnotations(mapView.annotations.filter { $0 is CityPinAnnotation })
+            mapView.removeOverlays(mapView.overlays.filter { $0 is CityCircleOverlay })
+            let sorted = pins.sorted { $0.city.id < $1.city.id }
+            let circles = sorted.flatMap { pin in
+                pin.city.matchAreas.map { area in
+                    let circle = CityCircleOverlay(
+                        center: CLLocationCoordinate2D(latitude: area.latitude, longitude: area.longitude),
+                        radius: area.radiusMeters
+                    )
+                    circle.isTransit = pin.isTransit
+                    return circle
+                }
+            }
+            mapView.addOverlays(circles, level: .aboveLabels)
+            mapView.addAnnotations(sorted.map(CityPinAnnotation.init))
         }
 
         // MARK: - Photo Pins
@@ -486,9 +564,104 @@ struct CountryMapView: UIViewRepresentable {
             }
         }
 
+        // MARK: - Timeline playback
+
+        func updateJourney(_ path: [GeoPoint], in mapView: MKMapView) {
+            guard path != shownJourney else { return }
+            shownJourney = path
+            if let journeyLine { mapView.removeOverlay(journeyLine) }
+            journeyLine = nil
+            let coordinates = path.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+            if coordinates.count >= 2 {
+                let line = MKGeodesicPolyline(coordinates: coordinates, count: coordinates.count)
+                mapView.addOverlay(line, level: .aboveLabels)
+                journeyLine = line
+            }
+            if let tip = coordinates.last {
+                if let journeyHead {
+                    journeyHead.coordinate = tip
+                } else {
+                    let head = JourneyHeadAnnotation(tip)
+                    mapView.addAnnotation(head)
+                    journeyHead = head
+                }
+            } else if let journeyHead {
+                mapView.removeAnnotation(journeyHead)
+                self.journeyHead = nil
+            }
+            updateJourneyCamera(path, in: mapView)
+        }
+
+        /// Follows the journey with the camera, eased toward the planner's framing for the
+        /// path so far. If the visible region stops matching what the camera last applied,
+        /// the user has taken the map over (pan, zoom, a tap that zooms), and following
+        /// stops until the journey restarts.
+        private func updateJourneyCamera(_ path: [GeoPoint], in mapView: MKMapView) {
+            guard let target = JourneyCameraPlanner.camera(for: path) else {
+                journeyCamera = nil
+                journeyRegion = nil
+                journeyFollowDisabled = false
+                return
+            }
+            guard !journeyFollowDisabled else { return }
+            if let applied = journeyRegion {
+                let current = mapView.region
+                let centerMoved = abs(current.center.latitude - applied.center.latitude) > 0.2
+                    || Self.longitudeDistance(current.center.longitude, applied.center.longitude) > 0.2
+                let spanMoved = abs(current.span.latitudeDelta - applied.span.latitudeDelta) > applied.span.latitudeDelta * 0.05 + 0.01
+                    || abs(current.span.longitudeDelta - applied.span.longitudeDelta) > applied.span.longitudeDelta * 0.05 + 0.01
+                if centerMoved || spanMoved {
+                    journeyFollowDisabled = true
+                    return
+                }
+            }
+            let next = journeyCamera.map { $0.eased(toward: target, factor: 0.3) } ?? target
+            journeyCamera = next
+            mapView.setRegion(MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: next.center.latitude, longitude: next.center.longitude),
+                span: MKCoordinateSpan(latitudeDelta: next.latitudeDelta, longitudeDelta: next.longitudeDelta)
+            ), animated: false)
+            journeyRegion = mapView.region
+        }
+
+        private static func longitudeDistance(_ a: Double, _ b: Double) -> Double {
+            let d = abs(a - b)
+            return min(d, 360 - d)
+        }
+
+        func updateLandmarks(_ landmarks: [Landmark], in mapView: MKMapView) {
+            let wanted = Set(landmarks.map(\.id))
+            let stale = landmarkAnnotations.filter { !wanted.contains($0.key) }
+            if !stale.isEmpty {
+                mapView.removeAnnotations(Array(stale.values))
+                stale.keys.forEach { landmarkAnnotations[$0] = nil }
+            }
+            let added = landmarks.filter { landmarkAnnotations[$0.id] == nil }.map(LandmarkAnnotation.init)
+            guard !added.isEmpty else { return }
+            added.forEach { landmarkAnnotations[$0.landmark.id] = $0 }
+            mapView.addAnnotations(added)
+        }
+
         // MARK: - MKMapViewDelegate
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            if let circle = overlay as? CityCircleOverlay {
+                let renderer = MKCircleRenderer(circle: circle)
+                let color: UIColor = circle.isTransit ? .systemOrange : .systemIndigo
+                renderer.fillColor = color.withAlphaComponent(0.35)
+                renderer.strokeColor = color.withAlphaComponent(0.9)
+                renderer.lineWidth = 1.5
+                return renderer
+            }
+
+            if let line = overlay as? MKGeodesicPolyline {
+                let renderer = MKGradientPolylineRenderer(polyline: line)
+                renderer.setColors([.systemPink, .systemOrange, .systemYellow], locations: [0, 0.6, 1])
+                renderer.lineWidth = 4
+                renderer.lineCap = .round
+                renderer.lineJoin = .round
+                return renderer
+            }
             if let multiPolygon = overlay as? MKMultiPolygon {
                 let renderer = MKMultiPolygonRenderer(multiPolygon: multiPolygon)
 
@@ -582,6 +755,31 @@ struct CountryMapView: UIViewRepresentable {
                 return nil
             }
 
+            if annotation is LandmarkAnnotation {
+                let view = mapView.dequeueReusableAnnotationView(withIdentifier: LandmarkAnnotationView.reuseIdentifier)
+                    ?? LandmarkAnnotationView(annotation: annotation, reuseIdentifier: LandmarkAnnotationView.reuseIdentifier)
+                view.annotation = annotation
+                return view
+            }
+
+            if annotation is JourneyHeadAnnotation {
+                let identifier = "JourneyHead"
+                let view = mapView.dequeueReusableAnnotationView(withIdentifier: identifier)
+                    ?? MKAnnotationView(annotation: annotation, reuseIdentifier: identifier)
+                view.annotation = annotation
+                view.frame = CGRect(x: 0, y: 0, width: 16, height: 16)
+                view.backgroundColor = .white
+                view.layer.cornerRadius = 8
+                view.layer.borderColor = UIColor.systemPink.cgColor
+                view.layer.borderWidth = 4
+                view.layer.shadowColor = UIColor.systemPink.cgColor
+                view.layer.shadowOpacity = 0.8
+                view.layer.shadowRadius = 6
+                view.layer.shadowOffset = .zero
+                view.displayPriority = .required
+                return view
+            }
+
             // Handle photo pin annotations with playful bubble style
             if let photoPin = annotation as? PhotoPinAnnotation {
                 let identifier = "PhotoPinAnnotation"
@@ -598,6 +796,30 @@ struct CountryMapView: UIViewRepresentable {
                 annotationView?.configure(photoCount: photoPin.photoCount, isCluster: false)
 
                 return annotationView
+            }
+
+            if let cityPin = annotation as? CityPinAnnotation {
+                let identifier = "CityPinAnnotation"
+                let view = mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? MKMarkerAnnotationView
+                    ?? MKMarkerAnnotationView(annotation: cityPin, reuseIdentifier: identifier)
+                view.annotation = cityPin
+                view.canShowCallout = true
+                view.clusteringIdentifier = "CityPin"
+                view.markerTintColor = cityPin.pin.isTransit ? .systemOrange : .systemIndigo
+                view.glyphImage = UIImage(systemName: cityPin.pin.city.isCapital ? "star.fill" : "building.2.fill")
+                view.displayPriority = cityPin.pin.city.isCapital ? .defaultHigh : .defaultLow
+                return view
+            }
+
+            if let cluster = annotation as? MKClusterAnnotation,
+               cluster.memberAnnotations.allSatisfy({ $0 is CityPinAnnotation }) {
+                let identifier = "CityPinClusterAnnotation"
+                let view = mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? MKMarkerAnnotationView
+                    ?? MKMarkerAnnotationView(annotation: cluster, reuseIdentifier: identifier)
+                view.annotation = cluster
+                view.markerTintColor = .systemIndigo
+                view.glyphText = "\(cluster.memberAnnotations.count)"
+                return view
             }
 
             // Handle cluster annotations with playful bubble style
@@ -624,6 +846,12 @@ struct CountryMapView: UIViewRepresentable {
             return nil
         }
 
+        func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
+            for view in views {
+                (view as? LandmarkAnnotationView)?.popIn()
+            }
+        }
+
         func mapView(_ mapView: MKMapView, didSelect annotation: MKAnnotation) {
             // Handle photo pin selection
             if let photoPin = annotation as? PhotoPinAnnotation {
@@ -631,6 +859,10 @@ struct CountryMapView: UIViewRepresentable {
                 DispatchQueue.main.async {
                     self.onPhotoPinTapped?(photoPin.photoAssetIDs)
                 }
+            } else if let cluster = annotation as? MKClusterAnnotation,
+                      cluster.memberAnnotations.allSatisfy({ $0 is CityPinAnnotation }) {
+                mapView.deselectAnnotation(annotation, animated: false)
+                mapView.showAnnotations(cluster.memberAnnotations, animated: true)
             } else if let cluster = annotation as? MKClusterAnnotation {
                 // Collect all photo asset IDs from the cluster
                 let allAssetIDs = cluster.memberAnnotations

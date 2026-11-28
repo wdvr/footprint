@@ -1,0 +1,440 @@
+import CoreLocation
+import XCTest
+
+@testable import Footprint
+
+@MainActor
+final class TimelinePlaybackTests: XCTestCase {
+    private let t0 = Date(timeIntervalSince1970: 1_600_000_000)
+
+    private func stop(_ code: String, day: Int, type: VisitedPlace.RegionType = .country, country: String? = nil,
+                      at point: GeoPoint? = nil) -> TimelineStop {
+        TimelineStop(id: "\(type.rawValue):\(code)", date: t0.addingTimeInterval(Double(day) * 86_400),
+                     regionType: type.rawValue, regionCode: code, regionName: code,
+                     countryCode: country ?? code, coordinate: point)
+    }
+
+    private func stops(_ count: Int) -> [TimelineStop] {
+        (0..<count).map { stop("C\($0)", day: $0, at: GeoPoint(latitude: 0, longitude: Double($0))) }
+    }
+
+    /// Plays at 30 frames a second, like the view, for `seconds`.
+    private func play(_ playback: inout TimelinePlayback, seconds: Double, speed: Double = 1) {
+        for _ in 0..<Int(seconds * 30) { playback.advance(by: 1.0 / 30, speed: speed) }
+    }
+
+    // MARK: - Playback
+
+    /// The shipped player kept an integer index and dropped each tick's fractional advance, so with
+    /// fewer than 360 places it never got past the first one.
+    func testPlayReachesTheEndWithFewPlaces() {
+        var playback = TimelinePlayback(stops: stops(20))
+        play(&playback, seconds: 4)
+        XCTAssertGreaterThan(playback.revealedCount, 1)
+        play(&playback, seconds: playback.duration)
+        XCTAssertTrue(playback.isAtEnd)
+        XCTAssertEqual(playback.revealedCount, 20)
+        XCTAssertEqual(playback.progress, 1, accuracy: 1e-9)
+    }
+
+    func testEveryFrameMovesForward() {
+        var playback = TimelinePlayback(stops: stops(3))
+        var last = playback.progress
+        for _ in 0..<30 {
+            playback.advance(by: 1.0 / 30)
+            XCTAssertGreaterThan(playback.progress, last)
+            last = playback.progress
+        }
+    }
+
+    func testSpeedShortensPlayback() {
+        var playback = TimelinePlayback(stops: stops(20))
+        play(&playback, seconds: playback.duration / 4 + 0.1, speed: 4)
+        XCTAssertTrue(playback.isAtEnd)
+    }
+
+    func testDurationIsBounded() {
+        XCTAssertEqual(TimelinePlayback(stops: stops(2)).duration, 8)
+        XCTAssertEqual(TimelinePlayback(stops: stops(10)).duration, 12, accuracy: 1e-9)
+        XCTAssertEqual(TimelinePlayback(stops: stops(500)).duration, 60)
+    }
+
+    func testSeekRewindAndSkip() {
+        var playback = TimelinePlayback(stops: stops(4))
+        XCTAssertEqual(playback.revealedCount, 0)
+        playback.seek(toProgress: 0.5)
+        XCTAssertEqual(playback.revealedCount, 2)
+        playback.seek(toProgress: 1)
+        XCTAssertTrue(playback.isAtEnd)
+        playback.rewind()
+        XCTAssertEqual(playback.revealedCount, 0)
+        XCTAssertTrue(playback.journeyPath.isEmpty)
+        playback.skipToEnd()
+        XCTAssertEqual(playback.revealedCount, 4)
+    }
+
+    func testEmptyTimelineDoesNothing() {
+        var playback = TimelinePlayback(stops: [])
+        playback.advance(by: 10)
+        playback.seek(toProgress: 1)
+        XCTAssertEqual(playback.revealedCount, 0)
+        XCTAssertFalse(playback.isAtEnd)
+        XCTAssertTrue(playback.journeyPath.isEmpty)
+    }
+
+    // MARK: - Journey line
+
+    func testJourneyLineFliesTowardTheNextPlace() {
+        let a = GeoPoint(latitude: 0, longitude: 0), b = GeoPoint(latitude: 0, longitude: 10)
+        var playback = TimelinePlayback(stops: [stop("A", day: 0, at: a), stop("B", day: 1, at: b)])
+        playback.seek(toProgress: 0.75)  // A shown, halfway to B
+        let path = playback.journeyPath
+        XCTAssertEqual(path.count, 2)
+        XCTAssertEqual(path[0], a)
+        XCTAssertEqual(path[1].longitude, 5, accuracy: 0.01)
+        playback.skipToEnd()
+        XCTAssertEqual(playback.journeyPath, [a, b])
+    }
+
+    func testJourneyLineSkipsPlacesWithoutALocationAndRepeats() {
+        let a = GeoPoint(latitude: 10, longitude: 10)
+        var playback = TimelinePlayback(stops: [stop("A", day: 0, at: a), stop("B", day: 1), stop("C", day: 2, at: a)])
+        playback.skipToEnd()
+        XCTAssertEqual(playback.journeyPath, [a])
+    }
+
+    func testGreatCircleCrossesTheAntimeridianTheShortWay() {
+        let mid = GeoPoint(latitude: 0, longitude: 170).interpolated(to: GeoPoint(latitude: 0, longitude: -170), fraction: 0.5)
+        XCTAssertEqual(abs(mid.longitude), 180, accuracy: 0.01)
+        let start = GeoPoint(latitude: 51.5, longitude: -0.1)
+        XCTAssertEqual(start.interpolated(to: GeoPoint(latitude: 40.7, longitude: -74), fraction: 0), start)
+    }
+
+    func testInteriorPointWhenTheBoxMiddleIsOutside() {
+        // A "C": the bounding-box middle (5, 5) is in the gap.
+        let ring = [(0, 0), (0, 10), (10, 10), (10, 8), (2, 8), (2, 2), (10, 2), (10, 0)]
+            .map { GeoPoint(latitude: Double($0.0), longitude: Double($0.1)) }
+        guard let point = GeoPoint.interiorPoint(of: ring) else { return XCTFail("no interior point") }
+        XCTAssertTrue(GeoPoint.contains(point, in: ring))
+    }
+
+    func testRegionCentersFallInsideTheirCountry() {
+        let codes = ["NO", "VN", "HR", "FR", "US", "CL", "IT"]
+        let centers = RegionCenters.centers(for: codes.enumerated().map { stop($1, day: $0) })
+        GeoLocationMatcher.shared.loadBoundariesIfNeeded()
+        for code in codes {
+            let point = centers["country:\(code)"]
+            XCTAssertNotNil(point, code)
+            guard let point else { continue }
+            let match = GeoLocationMatcher.shared.matchCoordinate(
+                CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
+            XCTAssertEqual(match?.countryCode, code, code)
+        }
+    }
+
+    func testSubdivisionsWithoutBoundaryFilesGetTheirOwnPoints() {
+        let stops = [stop("DE", day: 0), stop("BE", day: 1, type: .germanState, country: "DE"),
+                     stop("BY", day: 2, type: .germanState, country: "DE")]
+        let centers = RegionCenters.centers(for: stops)
+        let germany = centers["country:DE"], berlin = centers["german_state:BE"], bavaria = centers["german_state:BY"]
+        XCTAssertNotNil(berlin)
+        XCTAssertNotNil(bavaria)
+        XCTAssertNotEqual(berlin, bavaria)
+        XCTAssertNotEqual(berlin, germany)
+    }
+
+    func testSubdivisionsNamedDifferentlyInTheListStillGetTheirOwnPoints() {
+        let stops = [stop("DE", day: 0), stop("HE", day: 1, type: .germanState, country: "DE"),
+                     stop("MX", day: 2), stop("VER", day: 3, type: .mexicanState, country: "MX"),
+                     stop("MEX", day: 4, type: .mexicanState, country: "MX")]
+        let centers = RegionCenters.centers(for: stops)
+        XCTAssertNotEqual(centers["german_state:HE"], centers["country:DE"])
+        XCTAssertNotEqual(centers["mexican_state:VER"], centers["country:MX"])
+        XCTAssertNotEqual(centers["mexican_state:MEX"], centers["country:MX"])
+        XCTAssertNotNil(centers["german_state:HE"])
+    }
+
+    // MARK: - Stops
+
+    func testStopsAreVisitedPlacesInDateOrder() {
+        let places = [
+            VisitedPlace(regionType: .country, regionCode: "FR", regionName: "France", visitedDate: t0.addingTimeInterval(86_400)),
+            VisitedPlace(regionType: .usState, regionCode: "CA", regionName: "California", visitedDate: t0),
+            VisitedPlace(regionType: .country, regionCode: "JP", regionName: "Japan", status: .bucketList, visitedDate: t0),
+            VisitedPlace(regionType: .country, regionCode: "DE", regionName: "Germany", visitedDate: t0, isDeleted: true),
+            VisitedPlace(regionType: .usCounty, regionCode: "06075", regionName: "San Francisco County", visitedDate: t0),
+            VisitedPlace(regionType: .country, regionCode: "IT", regionName: "Italy", markedAt: t0.addingTimeInterval(2 * 86_400)),
+        ]
+        let stops = TimelineStop.stops(from: places)
+        XCTAssertEqual(stops.map(\.regionCode), ["CA", "FR", "IT"])
+        XCTAssertEqual(stops.map(\.countryCode), ["US", "FR", "IT"])
+    }
+
+    /// City-layer and named-region rows are not countries or subdivisions: they never become
+    /// stops (a Quebec City row must not play next to the Quebec province row).
+    func testCityAndRegionPlacesAreNotStops() {
+        let places = [
+            VisitedPlace(regionType: .canadianProvince, regionCode: "QC", regionName: "Quebec", visitedDate: t0),
+            VisitedPlace(regionType: .city, regionCode: "gn:6325494", regionName: "Québec", visitedDate: t0),
+            VisitedPlace(regionType: .region, regionCode: "us-bay-area", regionName: "Bay Area", visitedDate: t0),
+        ]
+        let stops = TimelineStop.stops(from: places)
+        XCTAssertEqual(stops.map(\.id), ["canadian_province:QC"])
+    }
+
+    func testVisibleStateCodes() {
+        var playback = TimelinePlayback(stops: [
+            stop("CA", day: 0, type: .usState, country: "US"),
+            stop("BE", day: 1),
+            stop("FR", day: 2),
+        ])
+        playback.skipToEnd()
+        let codes = playback.visibleStateCodes(tracksStates: { $0 == "FR" }, subdivisions: { $0 == "BE" ? ["VAN", "WBR"] : ["IDF"] })
+        XCTAssertEqual(codes, ["US-CA", "BE-VAN", "BE-WBR"])
+        XCTAssertEqual(playback.visibleCountryCodes, ["BE", "FR"])
+    }
+
+    // MARK: - Landmarks
+
+    func testLandmarksAppearWithTheirPlace() {
+        var playback = TimelinePlayback(stops: [stop("FR", day: 0), stop("US", day: 1)])
+        XCTAssertTrue(playback.visibleLandmarks().isEmpty)
+        playback.seek(toProgress: 0.5)
+        XCTAssertEqual(playback.visibleLandmarks().map(\.id), ["eiffel"])
+        playback.skipToEnd()
+        XCTAssertTrue(Set(playback.visibleLandmarks().map(\.id)).isSuperset(of: ["eiffel", "liberty", "goldengate"]))
+    }
+
+    func testStateLandmarksWaitForTheirStateWhenStatesAreTracked() {
+        var playback = TimelinePlayback(stops: [stop("US", day: 0), stop("CA", day: 1, type: .usState, country: "US")])
+        playback.skipToEnd()
+        let ids = Set(playback.visibleLandmarks().map(\.id))
+        XCTAssertTrue(ids.contains("goldengate"))
+        XCTAssertFalse(ids.contains("liberty"))
+    }
+
+    func testLandmarksNeverVanishAsLaterStopsAppear() {
+        var playback = TimelinePlayback(stops: [stop("US", day: 0), stop("FR", day: 1),
+                                                stop("CA", day: 2, type: .usState, country: "US")])
+        var shown = Set<String>()
+        for step in 0...30 {
+            playback.seek(toProgress: Double(step) / 30)
+            let now = Set(playback.visibleLandmarks().map(\.id))
+            XCTAssertTrue(now.isSuperset(of: shown), "step \(step)")
+            shown = now
+        }
+        XCTAssertEqual(shown, ["eiffel", "goldengate"])
+    }
+
+    func testLandmarkCatalogIsValid() {
+        let catalog = Landmark.catalog
+        XCTAssertEqual(Set(catalog.map(\.id)).count, catalog.count)
+        let countries = Set(GeographicData.countries.map(\.id))
+        GeoLocationMatcher.shared.loadBoundariesIfNeeded()
+        for landmark in catalog {
+            XCTAssertTrue(countries.contains(landmark.countryCode), landmark.id)
+            if let sub = landmark.subdivisionCode {
+                XCTAssertTrue(GeographicData.states(for: landmark.countryCode).contains { $0.id == sub }, landmark.id)
+            }
+            let match = GeoLocationMatcher.shared.matchCoordinateWithTolerance(
+                CLLocationCoordinate2D(latitude: landmark.coordinate.latitude, longitude: landmark.coordinate.longitude),
+                toleranceMeters: 3_000
+            )
+            let code: String? = match?.countryCode == "CN-TW" ? "TW" : match?.countryCode
+            XCTAssertEqual(code, landmark.countryCode, landmark.id)
+        }
+    }
+
+    func testEveryLandmarkStyleRenders() {
+        for style in Landmark.Style.allCases {
+            XCTAssertNotNil(LandmarkAnnotationView.image(for: style), style.rawValue)
+        }
+    }
+
+    // MARK: - Movie overlays (from #130)
+
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    func testDuplicatePlacesPlayOnceAtTheirEarliestVisit() {
+        let places = [
+            VisitedPlace(regionType: .country, regionCode: "FR", regionName: "France", visitedDate: t0.addingTimeInterval(20 * 86_400)),
+            VisitedPlace(regionType: .country, regionCode: "BE", regionName: "Belgium", visitedDate: t0.addingTimeInterval(5 * 86_400)),
+            VisitedPlace(regionType: .country, regionCode: "FR", regionName: "France", visitedDate: t0.addingTimeInterval(2 * 86_400)),
+        ]
+        let stops = TimelineStop.stops(from: places)
+        XCTAssertEqual(stops.map(\.regionCode), ["FR", "BE"])
+        XCTAssertEqual(stops.first?.date, t0.addingTimeInterval(2 * 86_400))
+    }
+
+    func testSameDateTiesAreOrderedDeterministically() {
+        let nl = VisitedPlace(regionType: .country, regionCode: "NL", regionName: "Netherlands", visitedDate: t0)
+        let be = VisitedPlace(regionType: .country, regionCode: "BE", regionName: "Belgium", visitedDate: t0)
+        XCTAssertEqual(TimelineStop.stops(from: [nl, be]).map(\.id), TimelineStop.stops(from: [be, nl]).map(\.id))
+    }
+
+    func testSingleVisitPlaysFromAnEmptyMap() {
+        var playback = TimelinePlayback(stops: [stop("BE", day: 0)])
+        XCTAssertEqual(playback.revealedCount, 0)
+        XCTAssertNil(playback.latestStop)
+        play(&playback, seconds: playback.duration)
+        XCTAssertTrue(playback.isAtEnd)
+        XCTAssertEqual(playback.revealedCount, 1)
+    }
+
+    func testDateReadoutAdvancesMonotonically() {
+        var playback = TimelinePlayback(stops: stops(12))
+        var last = Date.distantPast
+        while !playback.isAtEnd {
+            playback.advance(by: 1.0 / 30)
+            if let date = playback.latestStop?.date {
+                XCTAssertGreaterThanOrEqual(date, last)
+                last = date
+            }
+        }
+    }
+
+    func testOutOfRangeSeekIsClamped() {
+        var playback = TimelinePlayback(stops: stops(4))
+        playback.seek(toProgress: 2)
+        XCTAssertTrue(playback.isAtEnd)
+        playback.seek(toProgress: -1)
+        XCTAssertEqual(playback.revealedCount, 0)
+        playback.seek(toProgress: 0.5)
+        playback.seek(toProgress: .nan)
+        XCTAssertEqual(playback.progress, 0.5, accuracy: 1e-9)
+    }
+
+    func testNegativeAdvanceStopsAtStart() {
+        var playback = TimelinePlayback(stops: stops(4))
+        playback.advance(by: -100)
+        XCTAssertEqual(playback.progress, 0, accuracy: 1e-9)
+        XCTAssertEqual(playback.revealedCount, 0)
+        XCTAssertTrue(playback.revealedStops.isEmpty)
+    }
+
+    func testCountryCountIgnoresSubdivisions() {
+        var playback = TimelinePlayback(stops: [
+            stop("US", day: 0),
+            stop("CA", day: 1, type: .usState, country: "US"),
+            stop("NY", day: 2, type: .usState, country: "US"),
+            stop("MX", day: 3),
+        ])
+        XCTAssertEqual(playback.countryCount, 0)
+        playback.seek(toProgress: 0.75)
+        XCTAssertEqual(playback.revealedStops.map(\.regionCode), ["US", "CA", "NY"])
+        XCTAssertEqual(playback.countryCount, 1)
+        playback.skipToEnd()
+        XCTAssertEqual(playback.countryCount, 2)
+    }
+
+    func testRecentArrivalsWindow() {
+        var playback = TimelinePlayback(stops: stops(5))
+        XCTAssertTrue(playback.recentStops(window: 2).isEmpty)
+
+        // Position 3.5: stop 3 appeared half a stop ago, stop 2 one and a half, stop 1 is gone.
+        playback.seek(toProgress: 4.5 / 5)
+        let recent = playback.recentStops(window: 2)
+        XCTAssertEqual(recent.map(\.stop.regionCode), ["C3", "C2"])
+        XCTAssertEqual(recent[0].age, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(recent[1].age, 0.75, accuracy: 1e-9)
+
+        playback.skipToEnd()
+        XCTAssertEqual(playback.recentStops(window: 3).first?.age, 0)
+        XCTAssertEqual(playback.recentStops(window: 3, limit: 1).map(\.stop.regionCode), ["C4"])
+        XCTAssertTrue(playback.recentStops(window: 0).isEmpty)
+    }
+
+    func testHalfSpeedTakesTwiceAsLong() {
+        var normal = TimelinePlayback(stops: stops(10))
+        var half = normal
+        play(&normal, seconds: 2)
+        play(&half, seconds: 4, speed: PlaybackSpeed.half.rawValue)
+        XCTAssertEqual(half.progress, normal.progress, accuracy: 1e-6)
+    }
+
+    func testYearMarkersFallOnTheFirstPlaceOfEachYear() {
+        // t0 is 2020-09-13; days 0, 200, 300, 800 fall in 2020, 2021, 2021, 2022.
+        var playback = TimelinePlayback(stops: [
+            stop("BE", day: 0), stop("NL", day: 200), stop("DE", day: 300), stop("FR", day: 800),
+        ])
+        let markers = playback.yearMarkers(calendar: utc)
+        XCTAssertEqual(markers.map(\.year), [2021, 2022])
+        XCTAssertEqual(markers.map(\.progress), markers.map(\.progress).sorted())
+        for marker in markers {
+            playback.seek(toProgress: marker.progress + 1e-9)
+            XCTAssertEqual(playback.latestStop.map { utc.component(.year, from: $0.date) }, marker.year)
+        }
+        XCTAssertTrue(TimelinePlayback(stops: [stop("BE", day: 0)]).yearMarkers(calendar: utc).isEmpty)
+    }
+
+    func testSpeedCyclesThroughAllOptions() {
+        XCTAssertEqual(PlaybackSpeed.half.next, .normal)
+        XCTAssertEqual(PlaybackSpeed.quadruple.next, .half)
+        XCTAssertEqual(PlaybackSpeed.allCases.map(\.rawValue), [0.5, 1, 2, 4])
+    }
+    // MARK: - Journey camera
+
+    func testJourneyCameraStartsAtTheFirstStop() {
+        let first = GeoPoint(latitude: 52.09, longitude: 5.12)
+        let camera = JourneyCameraPlanner.camera(for: [first])
+        XCTAssertEqual(camera?.center, first, "the movie opens on the first stop, not on 0,0")
+        XCTAssertEqual(camera?.latitudeDelta, JourneyCameraPlanner.minimumSpan)
+        XCTAssertNil(JourneyCameraPlanner.camera(for: []))
+    }
+
+    func testJourneyCameraFollowsSuccessiveStops() {
+        let stops = [
+            GeoPoint(latitude: 35.69, longitude: 51.42),
+            GeoPoint(latitude: 48.85, longitude: 2.29),
+            GeoPoint(latitude: 40.71, longitude: -74.01),
+        ]
+        for count in 1...stops.count {
+            let camera = JourneyCameraPlanner.camera(for: Array(stops.prefix(count)))
+            XCTAssertEqual(camera?.center, stops[count - 1],
+                           "prefix \(count) is centered on its last stop")
+        }
+    }
+
+    func testJourneyCameraFramesTheLegJustTravelled() {
+        // Reykjavik -> Vancouver: a long leg widens the frame to hold it, but the camera
+        // still sits on the destination stop, not on the mid-Atlantic.
+        let camera = JourneyCameraPlanner.camera(for: [
+            GeoPoint(latitude: 64.15, longitude: -21.94),
+            GeoPoint(latitude: 49.28, longitude: -123.12),
+        ])
+        XCTAssertEqual(camera?.center, GeoPoint(latitude: 49.28, longitude: -123.12))
+        XCTAssertGreaterThan(camera?.longitudeDelta ?? 0, 100)
+        XCTAssertLessThan(camera?.longitudeDelta ?? 999, 360)
+    }
+
+    func testJourneyCameraCrossesTheAntimeridianTheShortWay() {
+        // Fiji -> Samoa is ~11 degrees of longitude the short way, not ~349.
+        let camera = JourneyCameraPlanner.camera(for: [
+            GeoPoint(latitude: -17.61, longitude: 177.44),
+            GeoPoint(latitude: -13.83, longitude: -171.77),
+        ])
+        XCTAssertEqual(camera?.center, GeoPoint(latitude: -13.83, longitude: -171.77))
+        XCTAssertLessThan(camera?.longitudeDelta ?? 999, 60)
+    }
+
+    func testJourneyCameraEasesTowardTheTarget() {
+        let start = JourneyCamera(center: GeoPoint(latitude: 52.09, longitude: 5.12),
+                                  latitudeDelta: 10, longitudeDelta: 10)
+        let target = JourneyCamera(center: GeoPoint(latitude: 40.71, longitude: -74.01),
+                                   latitudeDelta: 60, longitudeDelta: 120)
+        let stepped = start.eased(toward: target, factor: 0.3)
+        XCTAssertGreaterThan(stepped.center.latitude, target.center.latitude)
+        XCTAssertLessThan(stepped.center.latitude, start.center.latitude)
+        XCTAssertGreaterThan(stepped.longitudeDelta, start.longitudeDelta)
+        XCTAssertLessThan(stepped.longitudeDelta, target.longitudeDelta)
+        let arrived = start.eased(toward: target, factor: 1)
+        XCTAssertEqual(arrived.center.latitude, target.center.latitude, accuracy: 1e-9)
+        XCTAssertEqual(arrived.center.longitude, target.center.longitude, accuracy: 1e-9)
+        XCTAssertEqual(arrived.latitudeDelta, target.latitudeDelta, accuracy: 1e-9)
+        XCTAssertEqual(arrived.longitudeDelta, target.longitudeDelta, accuracy: 1e-9)
+    }
+}

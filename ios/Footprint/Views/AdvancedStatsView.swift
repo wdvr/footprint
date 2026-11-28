@@ -158,109 +158,85 @@ struct TimeZoneBar: View {
     }
 }
 
-// MARK: - Badges Progress View
+// MARK: - Medals Summary
 
+/// Medals v2 summary for the Stats screen; the cabinet is one tap away.
 struct BadgesProgressView: View {
     let visitedPlaces: [VisitedPlace]
+    private let service = MedalService.shared
 
-    private var badgeProgress: [LocalBadgeProgress] {
-        LocalBadgeProgress.calculateProgress(visitedPlaces: visitedPlaces)
+    private var results: [MedalEngine.Result] { service.visibleResults(places: visitedPlaces) }
+
+    private var earned: [MedalEngine.Result] {
+        results.filter(\.isEarned).sorted { ($0.highestAward?.earnedAt ?? .distantPast) > ($1.highestAward?.earnedAt ?? .distantPast) }
     }
 
-    private var earnedBadges: [LocalBadgeProgress] {
-        badgeProgress.filter { $0.unlocked }
-    }
-
-    private var inProgressBadges: [LocalBadgeProgress] {
-        badgeProgress.filter { !$0.unlocked }
-            .sorted { $0.progressPercentage > $1.progressPercentage }
+    private var next: MedalEngine.Result? {
+        results.filter { $0.nextTier != nil && $0.value > 0 }.max { $0.progressFraction < $1.progressFraction }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Image(systemName: "trophy")
-                    .foregroundStyle(.yellow)
-                    .accessibilityHidden(true)
-                Text("Achievements")
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                Text("\(earnedBadges.count)/\(badgeProgress.count)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
+        NavigationLink {
+            MedalsView()
+        } label: {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Image(systemName: "medal")
+                        .foregroundStyle(.yellow)
+                        .accessibilityHidden(true)
+                    Text("Medals")
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Text("\(earned.count)/\(results.count)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
 
-            // Earned badges
-            if !earnedBadges.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(earnedBadges) { badge in
-                            EarnedBadgeIcon(badge: badge)
+                if !earned.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 12) {
+                            ForEach(earned.prefix(12)) { result in
+                                MedalTile(result: result).frame(width: 72)
+                            }
                         }
                     }
                 }
-            }
 
-            // Next badges to earn
-            if let nextBadge = inProgressBadges.first {
-                Divider()
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Next Achievement")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .accessibilityAddTraits(.isHeader)
-
-                    HStack {
-                        Image(systemName: nextBadge.icon)
-                            .foregroundStyle(.gray)
-                            .accessibilityHidden(true)
-                        Text(nextBadge.name)
-                            .font(.subheadline)
-                        Spacer()
-                        Text("\(nextBadge.progress)/\(nextBadge.progressTotal)")
+                if let next, let tier = next.nextTier {
+                    Divider()
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Next Medal")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        HStack {
+                            Image(systemName: next.definition.icon)
+                                .foregroundStyle(.gray)
+                                .accessibilityHidden(true)
+                            Text("\(next.definition.name) · \(MedalTierLevel(rawValue: tier.level)?.displayName ?? tier.level)")
+                                .font(.subheadline)
+                            Spacer()
+                            Text("\(Int(next.value))/\(Int(tier.threshold))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        ProgressView(value: next.progressFraction)
+                            .tint(.yellow)
+                            .accessibilityHidden(true)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(nextBadge.name), \(nextBadge.progress) of \(nextBadge.progressTotal)")
-
-                    ProgressView(value: nextBadge.progressPercentage, total: 100)
-                        .tint(.yellow)
-                        .accessibilityHidden(true)
                 }
             }
+            .padding()
+            .background(.quaternary)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
         }
-        .padding()
-        .background(.quaternary)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-    }
-}
-
-struct EarnedBadgeIcon: View {
-    let badge: LocalBadgeProgress
-
-    var body: some View {
-        VStack(spacing: 4) {
-            ZStack {
-                Circle()
-                    .fill(.yellow.gradient)
-                    .frame(width: 50, height: 50)
-
-                Image(systemName: badge.icon)
-                    .font(.title2)
-                    .foregroundStyle(.white)
-            }
-
-            Text(badge.name)
-                .font(.caption2)
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-                .frame(width: 60)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Achievement unlocked: \(badge.name)")
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("medalsSummary")
     }
 }
 
@@ -350,7 +326,7 @@ struct LocalContinentStats: Identifiable {
     }
 
     static let continentData: [(name: String, emoji: String, total: Int, codes: Set<String>)] = [
-        ("Europe", "🏰", 44, Set(["AL", "AD", "AT", "BY", "BE", "BA", "BG", "HR", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IS", "IE", "IT", "LV", "LI", "LT", "LU", "MT", "MD", "MC", "ME", "NL", "MK", "NO", "PL", "PT", "RO", "RU", "SM", "RS", "SK", "SI", "ES", "SE", "CH", "UA", "GB", "VA"])),
+        ("Europe", "🏰", 45, Set(["AL", "AD", "AT", "BY", "BE", "BA", "BG", "HR", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IS", "IE", "IT", "LV", "LI", "LT", "LU", "MT", "MD", "MC", "ME", "NL", "MK", "NO", "PL", "PT", "RO", "RU", "SM", "RS", "SK", "SI", "ES", "SE", "CH", "UA", "GB", "VA", "XS"])),
         ("Asia", "🌏", 49, Set(["AF", "AM", "AZ", "BH", "BD", "BT", "BN", "KH", "CN", "CY", "GE", "IN", "ID", "IR", "IQ", "IL", "JP", "JO", "KZ", "KW", "KG", "LA", "LB", "MY", "MV", "MN", "MM", "NP", "KP", "OM", "PK", "PS", "PH", "QA", "SA", "SG", "KR", "LK", "SY", "TW", "TJ", "TH", "TL", "TR", "TM", "AE", "UZ", "VN", "YE"])),
         ("Africa", "🌍", 54, Set(["DZ", "AO", "BJ", "BW", "BF", "BI", "CV", "CM", "CF", "TD", "KM", "CG", "CD", "CI", "DJ", "EG", "GQ", "ER", "SZ", "ET", "GA", "GM", "GH", "GN", "GW", "KE", "LS", "LR", "LY", "MG", "MW", "ML", "MR", "MU", "MA", "MZ", "NA", "NE", "NG", "RW", "ST", "SN", "SC", "SL", "SO", "ZA", "SS", "SD", "TZ", "TG", "TN", "UG", "ZM", "ZW"])),
         ("North America", "🗽", 23, Set(["AG", "BS", "BB", "BZ", "CA", "CR", "CU", "DM", "DO", "SV", "GD", "GT", "HT", "HN", "JM", "MX", "NI", "PA", "KN", "LC", "VC", "TT", "US"])),
@@ -384,7 +360,7 @@ struct TimeZoneLocalStats {
         "GB": 0, "IE": 0, "IS": 0, "PT": 0,
         "FR": 1, "DE": 1, "IT": 1, "ES": 1, "NL": 1, "BE": 1, "PL": 1, "CZ": 1, "AT": 1, "CH": 1,
         "GR": 2, "EG": 2, "ZA": 2, "IL": 2, "FI": 2, "RO": 2, "BG": 2,
-        "SA": 3, "KE": 3, "TR": 3, "IQ": 3,
+        "SA": 3, "KE": 3, "TR": 3, "IQ": 3, "XS": 3,
         "AE": 4, "OM": 4,
         "IN": 5, "PK": 5, "LK": 5,
         "BD": 6, "KZ": 6,

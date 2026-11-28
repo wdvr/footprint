@@ -209,6 +209,19 @@ struct GeoJSONParser {
         }
     }
 
+    /// Whether boundary polygons for a country's states/provinces are bundled, resolved the
+    /// same way as `parseStates(forCountry:)` but without paying the parse cost.
+    static func hasStateBoundaries(forCountry countryCode: String) -> Bool {
+        let fileName: String
+        switch countryCode {
+        case "US": fileName = "us_states"
+        case "CA": fileName = "canadian_provinces"
+        default: fileName = "\(countryCode)_states"
+        }
+        return Bundle.main.url(forResource: fileName, withExtension: "geojson", subdirectory: "GeoData") != nil
+            || Bundle.main.url(forResource: fileName, withExtension: "geojson") != nil
+    }
+
     /// Parse states/provinces for any country using the XX_states.geojson naming convention
     static func parseStates(forCountry countryCode: String) -> [StateBoundary] {
         // Map country codes to file names
