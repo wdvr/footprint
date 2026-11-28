@@ -236,12 +236,12 @@ final class CityCircleOverlay: MKCircle {
     var isTransit = false
 }
 
-/// A map view that displays country boundaries with visited status highlighting
 /// The journey's current leg (last settled stop to the moving head) as its own overlay
 /// type, so the delegate can give it a plain renderer while the settled trail keeps the
 /// gradient one.
 final class JourneyLegPolyline: MKGeodesicPolyline {}
 
+/// A map view that displays country boundaries with visited status highlighting
 struct CountryMapView: UIViewRepresentable {
     let visitedCountryCodes: Set<String>
     let bucketListCountryCodes: Set<String>
