@@ -246,6 +246,43 @@ struct ScratchPosterLayout: Sendable {
     }
 }
 
+/// Which countries split into their states/provinces as separate scratch regions
+/// on the poster: the owner's single "Divide into states" setting.
+/// - world: every country that has subdivision geometry.
+/// - us: only the United States; every other country renders whole.
+/// - usAndCanada: only the United States and Canada (the default).
+/// - none: no subdivisions anywhere; countries only.
+enum ScratchPosterSubdivisionScope: String, CaseIterable, Identifiable, Sendable {
+    case world, us, usAndCanada, none
+
+    var id: String { rawValue }
+
+    /// The owner's labels for the four choices.
+    var displayName: String {
+        switch self {
+        case .world: "World"
+        case .us: "US"
+        case .usAndCanada: "US+CA"
+        case .none: "No"
+        }
+    }
+
+    /// Countries allowed to subdivide, or nil when every country with
+    /// subdivision geometry may (the world case).
+    var allowedCountryCodes: Set<String>? {
+        switch self {
+        case .world: nil
+        case .us: ["US"]
+        case .usAndCanada: ["US", "CA"]
+        case .none: []
+        }
+    }
+
+    func allows(_ countryCode: String) -> Bool {
+        allowedCountryCodes?.contains(countryCode) ?? true
+    }
+}
+
 /// Everything printed on the poster.
 struct ScratchPosterContent: Sendable, Equatable {
     var title: String
@@ -253,10 +290,10 @@ struct ScratchPosterContent: Sendable, Equatable {
     /// "US-CA" style codes for every country with subdivisions; a country listed here is
     /// revealed state by state.
     var visitedStateCodes: Set<String>
-    /// Whether countries split into their states/provinces as separate scratch regions.
-    /// When false, every country is a single region that reveals whole when visited, and
-    /// `visitedStateCodes` is empty.
-    var divideIntoStates: Bool = true
+    /// Which countries split into their states/provinces as separate scratch regions.
+    /// Countries the scope does not allow are single regions that reveal whole when
+    /// visited, and none of their codes appear in `visitedStateCodes`.
+    var subdivisionScope: ScratchPosterSubdivisionScope = .usAndCanada
     var continents: [Continent]
     /// World map, or one country drawn large. See `ScratchPosterScope`.
     var scope: ScratchPosterScope = .world
@@ -288,6 +325,9 @@ struct ScratchPosterContent: Sendable, Equatable {
 
     var continentCount: Int { continents.filter { $0.visited > 0 }.count }
 
+    /// Whether this country may split into subdivisions under the current setting.
+    func subdivides(_ countryCode: String) -> Bool { subdivisionScope.allows(countryCode) }
+
     var subdivisionsVisited: Int { subdivisions.filter(\.visited).count }
 
     /// Whether the focused country (country scope) counts as visited: a country visit, or
@@ -301,7 +341,7 @@ struct ScratchPosterContent: Sendable, Equatable {
     /// tally on a country poster.
     var footerTallies: [Continent] {
         if case .country(let code) = scope {
-            if !divideIntoStates {
+            if !subdivisionScope.allows(code) {
                 let name = GeographicData.countries.first { $0.id == code }?.name ?? code
                 return [Continent(name: name, visited: focusedCountryVisited ? 1 : 0, total: 1)]
             }
@@ -314,7 +354,7 @@ struct ScratchPosterContent: Sendable, Equatable {
     var summary: String {
         if case .country(let code) = scope {
             let name = GeographicData.countries.first { $0.id == code }?.name ?? code
-            if !divideIntoStates {
+            if !subdivisionScope.allows(code) {
                 return focusedCountryVisited ? "\(name) scratched" : "\(name) not scratched yet"
             }
             let total = subdivisions.count
@@ -341,11 +381,11 @@ struct ScratchPosterContent: Sendable, Equatable {
     }()
 
     /// Visited countries and visited first-level subdivisions of every country that has
-    /// them (not counties or the bucket list). With `divideIntoStates` off, no subdivision
-    /// codes are kept: each country is a single scratch region, visited when the country
-    /// itself or any of its subdivisions was visited.
+    /// them (not counties or the bucket list). Subdivision codes are kept only for
+    /// countries `subdivisionScope` allows to subdivide; a subdivision visit to any
+    /// other country promotes that country to a whole-country visit instead.
     static func make(title: String, places: [VisitedPlace], scope: ScratchPosterScope = .world,
-                     divideIntoStates: Bool = true, date: Date = Date()) -> ScratchPosterContent {
+                     subdivisionScope: ScratchPosterSubdivisionScope = .usAndCanada, date: Date = Date()) -> ScratchPosterContent {
         let visited = places.filter { !$0.isDeleted && $0.isVisited }
         var countries = Set(visited.filter { $0.regionType == VisitedPlace.RegionType.country.rawValue }.map(\.regionCode))
         var states = Set<String>()
@@ -354,9 +394,8 @@ struct ScratchPosterContent: Sendable, Equatable {
                 states.insert("\(country)-\(place.regionCode)")
             }
         }
-        if !divideIntoStates {
-            countries.formUnion(states.compactMap { $0.split(separator: "-").first.map(String.init) })
-        }
+        let keptStates = states.filter { subdivisionScope.allows(String($0.split(separator: "-").first ?? "")) }
+        countries.formUnion(states.subtracting(keptStates).compactMap { $0.split(separator: "-").first.map(String.init) })
         var continents = LocalContinentStats.calculateStats(visitedCountries: Array(countries))
             .map { Continent(name: $0.name, visited: $0.visited, total: $0.total) }
         let countryCount = countries.subtracting(uncountedTerritories)
@@ -370,8 +409,8 @@ struct ScratchPosterContent: Sendable, Equatable {
             }
         }
         return ScratchPosterContent(title: title, visitedCountryCodes: countries,
-                                    visitedStateCodes: divideIntoStates ? states : [],
-                                    divideIntoStates: divideIntoStates,
+                                    visitedStateCodes: keptStates,
+                                    subdivisionScope: subdivisionScope,
                                     continents: continents, scope: scope, subdivisions: subdivisions, date: date,
                                     countryCount: countryCount)
     }
