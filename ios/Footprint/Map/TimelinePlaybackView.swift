@@ -59,7 +59,8 @@ struct TimelinePlaybackView: View {
                 centerOnUserLocation: $centerOnUserLocation,
                 journeyTrail: playback.journeyTrail,
                 journeyTip: playback.journeyTip,
-                landmarks: playback.visibleLandmarks()
+                landmarks: playback.visibleLandmarks(),
+                firstVisitPins: playback.visibleFirstVisitPins
             )
             .ignoresSafeArea()
 
@@ -84,6 +85,7 @@ struct TimelinePlaybackView: View {
             for index in playback.stops.indices {
                 playback.stops[index].coordinate = centers[playback.stops[index].id]
             }
+            playback.visitPoints = Self.visitPoints(from: visitedPlaces)
             if !reduceMotion, !isPlaying, playback.revealedCount == 0 { startPlayback() }
         }
         .onDisappear { pausePlayback() }
@@ -309,10 +311,28 @@ struct TimelinePlaybackView: View {
     }
 
     private func flagEmoji(for countryCode: String) -> String {
-        countryCode.uppercased().unicodeScalars
-            .compactMap { UnicodeScalar(127_397 + $0.value) }
-            .map(String.init)
-            .joined()
+        CountryFlag.emoji(for: countryCode)
+    }
+
+    /// The recorded visits landmarks are earned against: visited gazetteer cities
+    /// (at their real coordinates, dated by their first visit) plus the user's
+    /// geotagged photo clusters (dated by their earliest photo). Region membership
+    /// alone earns nothing: a landmark counts only when one of these points came
+    /// within about 15 km of it.
+    private static func visitPoints(from places: [VisitedPlace]) -> [VisitPoint] {
+        let records = places.map(\.cityVisitRecord)
+        let firstDates = CityCounting.firstVisitDates(from: records)
+        let gazetteer = CityGazetteer.bundledOrEmpty
+        var points: [VisitPoint] = CityCounting.visitedCityIDs(from: records).compactMap { id in
+            guard let city = gazetteer.city(id: id) else { return nil }
+            return VisitPoint(coordinate: GeoPoint(latitude: city.latitude, longitude: city.longitude),
+                              date: firstDates[id] ?? .distantPast)
+        }
+        points += PhotoLocationStore.shared.load().map {
+            VisitPoint(coordinate: GeoPoint(latitude: $0.latitude, longitude: $0.longitude),
+                       date: $0.earliestDate ?? .distantPast)
+        }
+        return points
     }
 }
 

@@ -217,8 +217,16 @@ final class TimelinePlaybackTests: XCTestCase {
 
     // MARK: - Landmarks
 
+    private func visitPoint(_ latitude: Double, _ longitude: Double, day: Int) -> VisitPoint {
+        VisitPoint(coordinate: GeoPoint(latitude: latitude, longitude: longitude),
+                   date: t0.addingTimeInterval(Double(day) * 86_400))
+    }
+
     func testLandmarksAppearWithTheirPlace() {
         var playback = TimelinePlayback(stops: [stop("FR", day: 0), stop("US", day: 1)])
+        playback.visitPoints = [visitPoint(48.8584, 2.2945, day: 0),
+                                visitPoint(40.6892, -74.0445, day: 1),
+                                visitPoint(37.8080, -122.4750, day: 1)]
         XCTAssertTrue(playback.visibleLandmarks().isEmpty)
         playback.seek(toProgress: 0.5)
         XCTAssertEqual(playback.visibleLandmarks().map(\.id), ["eiffel"])
@@ -226,17 +234,58 @@ final class TimelinePlaybackTests: XCTestCase {
         XCTAssertTrue(Set(playback.visibleLandmarks().map(\.id)).isSuperset(of: ["eiffel", "liberty", "goldengate"]))
     }
 
+    /// The owner's case (Nov 28 2026): a trip to France that never came near Paris
+    /// earns no Eiffel Tower. Region membership alone earns nothing.
+    func testFranceWithoutParisEarnsNoEiffelTower() {
+        var playback = TimelinePlayback(stops: [stop("FR", day: 0),
+                                                stop("PAC", day: 0, type: .frenchRegion, country: "FR")])
+        // Avignon, in the Vaucluse: a real recorded visit to France, ~580 km from the tower.
+        playback.visitPoints = [visitPoint(43.9493, 4.8055, day: 0)]
+        playback.skipToEnd()
+        XCTAssertTrue(playback.visibleLandmarks().isEmpty)
+    }
+
+    func testLandmarkEarningRadiusIsAbout15Km() {
+        let eiffel = Landmark.catalog.first { $0.id == "eiffel" }!
+        XCTAssertEqual(Landmark.earningRadiusMeters, 15_000)
+        // ~10 km north of the tower earns it; ~20 km away does not.
+        XCTAssertNotNil(eiffel.earnedDate(among: [visitPoint(48.9484, 2.2945, day: 0)]))
+        XCTAssertNil(eiffel.earnedDate(among: [visitPoint(49.0384, 2.2945, day: 0)]))
+        // The earliest close visit is the earning date.
+        XCTAssertEqual(eiffel.earnedDate(among: [visitPoint(48.8584, 2.2945, day: 5),
+                                                  visitPoint(48.8600, 2.2945, day: 2)]),
+                       t0.addingTimeInterval(2 * 86_400))
+    }
+
     func testStateLandmarksWaitForTheirStateWhenStatesAreTracked() {
         var playback = TimelinePlayback(stops: [stop("US", day: 0), stop("CA", day: 1, type: .usState, country: "US")])
+        playback.visitPoints = [visitPoint(37.8080, -122.4750, day: 1)]
+        playback.seek(toProgress: 0.5)
+        XCTAssertTrue(playback.visibleLandmarks().isEmpty)
         playback.skipToEnd()
         let ids = Set(playback.visibleLandmarks().map(\.id))
         XCTAssertTrue(ids.contains("goldengate"))
         XCTAssertFalse(ids.contains("liberty"))
     }
 
+    /// An earned landmark appears when playback reaches the trip that earned it,
+    /// not when its country first appears for another reason.
+    func testLandmarkAppearsWhenTheEarningTripPlays() {
+        var playback = TimelinePlayback(stops: [stop("FR", day: 0),
+                                                stop("IDF", day: 10, type: .frenchRegion, country: "FR")])
+        playback.visitPoints = [visitPoint(43.9493, 4.8055, day: 0),
+                                visitPoint(48.8584, 2.2945, day: 10)]
+        playback.seek(toProgress: 0.5)
+        XCTAssertTrue(playback.visibleLandmarks().isEmpty)
+        playback.skipToEnd()
+        XCTAssertEqual(playback.visibleLandmarks().map(\.id), ["eiffel"])
+    }
+
     func testLandmarksNeverVanishAsLaterStopsAppear() {
         var playback = TimelinePlayback(stops: [stop("US", day: 0), stop("FR", day: 1),
                                                 stop("CA", day: 2, type: .usState, country: "US")])
+        playback.visitPoints = [visitPoint(48.8584, 2.2945, day: 1),
+                                visitPoint(37.8080, -122.4750, day: 2)]
         var shown = Set<String>()
         for step in 0...30 {
             playback.seek(toProgress: Double(step) / 30)
@@ -250,10 +299,19 @@ final class TimelinePlaybackTests: XCTestCase {
     func testLandmarkCatalogIsValid() {
         let catalog = Landmark.catalog
         XCTAssertEqual(Set(catalog.map(\.id)).count, catalog.count)
+        // The catalog grew materially past the original 32 (owner, Nov 28 2026:
+        // a tiered system of landmarks per country, state and city).
+        XCTAssertGreaterThanOrEqual(catalog.count, 60)
+        for tier in [Landmark.Tier.country, .subdivision, .city] {
+            XCTAssertTrue(catalog.contains { $0.tier == tier }, "no landmark at tier \(tier)")
+        }
         let countries = Set(GeographicData.countries.map(\.id))
         GeoLocationMatcher.shared.loadBoundariesIfNeeded()
         for landmark in catalog {
             XCTAssertTrue(countries.contains(landmark.countryCode), landmark.id)
+            if landmark.tier == .city {
+                XCTAssertNotNil(landmark.cityName, landmark.id)
+            }
             if let sub = landmark.subdivisionCode {
                 XCTAssertTrue(GeographicData.states(for: landmark.countryCode).contains { $0.id == sub }, landmark.id)
             }
@@ -270,6 +328,38 @@ final class TimelinePlaybackTests: XCTestCase {
         for style in Landmark.Style.allCases {
             XCTAssertNotNil(LandmarkAnnotationView.image(for: style), style.rawValue)
         }
+    }
+
+    func testGeoPointDistance() {
+        let paris = GeoPoint(latitude: 48.8566, longitude: 2.3522)
+        let london = GeoPoint(latitude: 51.5074, longitude: -0.1278)
+        XCTAssertEqual(paris.distanceMeters(to: london), 343_000, accuracy: 6_000)
+        XCTAssertEqual(paris.distanceMeters(to: paris), 0, accuracy: 0.001)
+    }
+
+    // MARK: - First-visit flag pins
+
+    func testFirstVisitPinsDropPerCountryAtItsFirstStop() {
+        var playback = TimelinePlayback(stops: [
+            stop("FR", day: 0, at: GeoPoint(latitude: 48.85, longitude: 2.35)),
+            stop("US", day: 1, at: GeoPoint(latitude: 40.7, longitude: -74.0)),
+            stop("IDF", day: 2, type: .frenchRegion, country: "FR", at: GeoPoint(latitude: 48.85, longitude: 2.35)),
+        ])
+        XCTAssertTrue(playback.visibleFirstVisitPins.isEmpty)
+        playback.seek(toProgress: 0.34)
+        XCTAssertEqual(playback.visibleFirstVisitPins.map(\.countryCode), ["FR"])
+        XCTAssertEqual(playback.visibleFirstVisitPins.first?.flag, "🇫🇷")
+        playback.skipToEnd()
+        XCTAssertEqual(playback.visibleFirstVisitPins.map(\.countryCode), ["FR", "US"])
+    }
+
+    func testFirstVisitPinUsesFirstLocatedStopOfTheCountry() {
+        let playback = TimelinePlayback(stops: [
+            stop("FR", day: 0),
+            stop("IDF", day: 1, type: .frenchRegion, country: "FR", at: GeoPoint(latitude: 48.85, longitude: 2.35)),
+        ])
+        XCTAssertEqual(playback.firstVisitPins.map(\.stopIndex), [1])
+        XCTAssertEqual(playback.firstVisitPins.map(\.countryCode), ["FR"])
     }
 
     // MARK: - Movie overlays (from #130)
