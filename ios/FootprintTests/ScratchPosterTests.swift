@@ -496,7 +496,8 @@ final class ScratchPosterTests: XCTestCase {
         ], scope: .country("NL"))
         let image = ScratchPosterRenderer.renderImage(content, theme: .gold, size: .a2, pixelWidth: 1400)
         let data = try XCTUnwrap(ScratchPosterRenderer.pngData(image, dpi: 200))
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("nl-poster-evidence.png")
+        let documents = try XCTUnwrap(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
+        let url = documents.appendingPathComponent("nl-poster-evidence.png")
         try data.write(to: url)
         print("EVIDENCE-PNG: \(url.path)")
     }
