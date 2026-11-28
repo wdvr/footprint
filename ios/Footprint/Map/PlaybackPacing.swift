@@ -70,16 +70,17 @@ struct PlaybackPacing: Equatable, Sendable {
 
     init(stops: [TimelineStop]) {
         let clusters = Self.clusterSizes(for: stops)
-        dwellDurations = stops.enumerated().map {
+        let dwells = stops.enumerated().map {
             Self.dwellDuration(weight: $0.element.weight, clusterSize: clusters[$0.offset])
         }
+        dwellDurations = dwells
         var transits = [Double](repeating: 0, count: stops.count)
         for index in stops.indices where index > 0 {
             transits[index] = Self.transitDuration(from: stops[index - 1], to: stops[index])
         }
         transitDurations = transits
         var legs = stops.indices.map { index in
-            index == 0 ? Self.introSeconds : dwellDurations[index - 1] + transits[index]
+            index == 0 ? Self.introSeconds : dwells[index - 1] + transits[index]
         }
         let rawTotal = legs.reduce(0, +)
         if rawTotal > 0 {
