@@ -5,11 +5,14 @@ import XCTest
 final class PlaybackPacingTests: XCTestCase {
     /// 2005-01-01; only the spacing between stops matters.
     private let epoch = Date(timeIntervalSince1970: 1_104_537_600)
+    private var counter = 0
 
     private func stop(daysAfterEpoch days: Double, lat: Double = 0, lon: Double = 0) -> TimelineStop {
-        TimelineStop(
-            title: "Stop", detail: "", kind: .country, regionCode: "XX",
-            date: epoch.addingTimeInterval(days * 86_400),
+        counter += 1
+        return TimelineStop(
+            id: "country:S\(counter)", date: epoch.addingTimeInterval(days * 86_400),
+            regionType: VisitedPlace.RegionType.country.rawValue, regionCode: "S\(counter)",
+            regionName: "S\(counter)", countryCode: "XX",
             coordinate: GeoPoint(latitude: lat, longitude: lon)
         )
     }
@@ -111,8 +114,8 @@ final class PlaybackPacingTests: XCTestCase {
 
         // The old 1x total (60 s) no longer finishes the movie; the new duration does.
         playback.advance(by: 60)
-        XCTAssertLessThan(playback.position, playback.endPosition)
+        XCTAssertFalse(playback.isAtEnd)
         playback.advance(by: playback.duration)
-        XCTAssertEqual(playback.position, playback.endPosition, accuracy: 0.001)
+        XCTAssertTrue(playback.isAtEnd)
     }
 }

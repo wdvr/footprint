@@ -106,10 +106,7 @@ final class TimelinePlaybackTests: XCTestCase {
         // must contain only settled stops while the tip carries the in-flight head.
         let a = GeoPoint(latitude: 0, longitude: 0)
         let b = GeoPoint(latitude: 0, longitude: 10)
-        var playback = TimelinePlayback(stops: [
-            TimelineStop(title: "A", detail: "", kind: .country, regionCode: "A", date: Date(timeIntervalSince1970: 0), coordinate: a),
-            TimelineStop(title: "B", detail: "", kind: .country, regionCode: "B", date: Date(timeIntervalSince1970: 86_400), coordinate: b),
-        ])
+        var playback = TimelinePlayback(stops: [stop("A", day: 0, at: a), stop("B", day: 1, at: b)])
         playback.seek(toProgress: 0.75)
         XCTAssertEqual(playback.journeyTrail, [a])
         XCTAssertEqual(playback.journeyTip, GeoPoint(latitude: 0, longitude: 5))
