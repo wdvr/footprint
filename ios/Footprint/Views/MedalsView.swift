@@ -87,6 +87,8 @@ struct MedalsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var visitedPlaces: [VisitedPlace]
     @State private var filter: Filter = .all
+    @State private var showRebuildConfirm = false
+    @State private var rebuildReport: MedalDateRebuildReport?
     private let service = MedalService.shared
 
     private var results: [MedalEngine.Result] {
@@ -141,9 +143,53 @@ struct MedalsView: View {
             .padding()
         }
         .navigationTitle("Medals")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button {
+                        showRebuildConfirm = true
+                    } label: {
+                        Label("Rebuild Medal Dates", systemImage: "arrow.clockwise")
+                    }
+                    .accessibilityIdentifier("rebuildMedalDates")
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .accessibilityLabel("Medal options")
+            }
+        }
+        .confirmationDialog("Rebuild medal dates?", isPresented: $showRebuildConfirm, titleVisibility: .visible) {
+            Button("Rebuild Dates") {
+                rebuildReport = service.rebuildMedalDates(in: modelContext)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Recomputes every medal's award date from your visits and photos, replacing any date left over from a bulk import. Medals are never removed; only dates are corrected.")
+        }
+        .alert("Medal Dates", isPresented: Binding(
+            get: { rebuildReport != nil },
+            set: { if !$0 { rebuildReport = nil } }
+        )) {
+            Button("OK") { rebuildReport = nil }
+        } message: {
+            if let rebuildReport {
+                Text(rebuildMessage(rebuildReport))
+            }
+        }
         .task {
             if service.results.isEmpty { service.evaluate(in: modelContext) }
         }
+    }
+
+    private func rebuildMessage(_ report: MedalDateRebuildReport) -> String {
+        var parts: [String] = []
+        if report.datesCorrected > 0 {
+            parts.append("Corrected \(report.datesCorrected) medal date\(report.datesCorrected == 1 ? "" : "s").")
+        }
+        if report.placesDated > 0 {
+            parts.append("Dated \(report.placesDated) place\(report.placesDated == 1 ? "" : "s") from your photos and visits.")
+        }
+        return parts.isEmpty ? "Every medal date already matches your visits and photos." : parts.joined(separator: " ")
     }
 }
 
