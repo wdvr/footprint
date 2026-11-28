@@ -2,6 +2,16 @@ import Foundation
 import Observation
 import SwiftData
 
+/// Outcome of a user-triggered `MedalService.rebuildMedalDates` pass.
+struct MedalDateRebuildReport: Equatable {
+    /// Places that carried no first-visit date and received one from on-device evidence.
+    var placesDated: Int = 0
+    /// Stored medals whose dates were recomputed.
+    var medalsChecked: Int = 0
+    /// Individual stored tier dates that changed.
+    var datesCorrected: Int = 0
+}
+
 /// Glue between the pure `MedalEngine` and SwiftData (§4.1, §4.4): gathers evidence, runs the
 /// retroactive backfill once, and keeps `EarnedMedal` rows up to date after every change.
 @MainActor
@@ -105,6 +115,93 @@ final class MedalService {
         }
         try? context.save()
         return changed
+    }
+
+    // MARK: - Rebuild medal dates
+
+    /// Recomputes every stored medal's award dates from the current evidence and rewrites
+    /// the stored tier dates to match. Normal evaluation only ever moves a tier's date
+    /// earlier, so a date stamped by a bulk import (or computed from data that was later
+    /// corrected) can stay wrong forever; a rebuild replaces each tier's date and trigger
+    /// with what the evidence replay produces today, in either direction.
+    ///
+    /// Medals are never removed: a tier the current evidence no longer supports keeps its
+    /// stored date, exactly as in normal evaluation. Surfacing state is untouched, so
+    /// rebuilt medals do not re-appear as "new". Safe to run repeatedly: once the stored
+    /// dates match the evidence, further runs report zero corrections.
+    @discardableResult
+    func rebuildMedalDates(in context: ModelContext, now: Date = Date()) -> MedalDateRebuildReport {
+        guard let catalog else { return MedalDateRebuildReport() }
+        var report = MedalDateRebuildReport()
+        // Snapshot the stored dates up front: the report counts every tier whose date the
+        // whole pass changes, whether the normal merge below or the force-replace moves it.
+        let storedBefore = Dictionary(
+            ((try? context.fetch(FetchDescriptor<EarnedMedal>())) ?? []).map { row in
+                (row.medalId, Dictionary(row.tierHistory.map { ($0.level, $0.earnedAt) },
+                                         uniquingKeysWith: { first, _ in first }))
+            },
+            uniquingKeysWith: { first, _ in first })
+        // Date undated places from evidence first (evaluation below would do the same;
+        // running it here is what lets the report count them).
+        report.placesDated = VisitedDateBackfill.run(in: context, photoLocations: photoLocations(), now: now)
+        // Bring rows up to date through the normal path (adds missing tiers and medals),
+        // then force the stored dates to the replayed ones.
+        evaluate(in: context, now: now)
+
+        let places = (try? context.fetch(FetchDescriptor<VisitedPlace>())) ?? []
+        let results = MedalEngine.evaluate(makeInput(places: places, context: context, now: now), catalog: catalog)
+        let legacy = legacyAwards(places: places, catalog: catalog)
+        var rows = Dictionary(((try? context.fetch(FetchDescriptor<EarnedMedal>())) ?? []).map { ($0.medalId, $0) },
+                              uniquingKeysWith: { first, _ in first })
+
+        for result in results {
+            guard let row = rows[result.id] else { continue }
+            report.medalsChecked += 1
+            var history = row.tierHistory
+            var changed = false
+            for award in result.awards {
+                // Prefer the plain tier; a legacy-flagged entry at the same level is the
+                // same rung granted under v1 rules, and its date is corrected in place too.
+                let index = history.firstIndex { $0.level == award.level && !$0.isLegacy }
+                    ?? history.firstIndex { $0.level == award.level }
+                guard let index else { continue }
+                if history[index].earnedAt != award.earnedAt || history[index].trigger != award.trigger {
+                    history[index].earnedAt = award.earnedAt
+                    history[index].trigger = award.trigger
+                    changed = true
+                }
+            }
+            if let legacyAward = legacy[result.id],
+               let index = history.firstIndex(where: { $0.level == legacyAward.level && $0.isLegacy }),
+               history[index].earnedAt != legacyAward.earnedAt || history[index].trigger != legacyAward.trigger {
+                history[index].earnedAt = legacyAward.earnedAt
+                history[index].trigger = legacyAward.trigger
+                changed = true
+            }
+            guard changed else { continue }
+            history.sort { catalog.rank(of: $0.level) < catalog.rank(of: $1.level) }
+            row.tierHistory = history
+            let top = history.last!
+            let first = history.min { $0.earnedAt < $1.earnedAt }!
+            row.tierLevel = top.level
+            row.earnedAt = first.earnedAt
+            row.triggerName = first.trigger
+            row.lastModifiedAt = now
+        }
+        try? context.save()
+        self.results = Self.withStoredAwards(results, rows: rows, catalog: catalog)
+        lastEvaluatedAt = now
+        // Count the corrections against the up-front snapshot (tiers newly awarded by the
+        // pass are new medals, not corrections, and stay out of the count).
+        for row in rows.values {
+            guard let before = storedBefore[row.medalId] else { continue }
+            for tier in row.tierHistory {
+                if let old = before[tier.level], old != tier.earnedAt {
+                    report.datesCorrected += 1
+                }
+            }
+        }
+        return report
     }
 
     private static func withStoredAwards(
