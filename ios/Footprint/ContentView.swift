@@ -2856,6 +2856,15 @@ struct StatsView: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("Total regions visited: \(totalVisited)")
 
+                    // Medals: the cabinet (earned medals with their award dates, locked
+                    // ones with progress) sits at the top of Stats, where a user looks
+                    // for it, instead of inside the advanced section further down.
+                    Divider()
+                        .padding(.horizontal)
+
+                    BadgesProgressView(visitedPlaces: visitedPlaces)
+                        .padding(.horizontal)
+
                     // Bucket List Section
                     if totalBucketList > 0 {
                         Divider()
@@ -2908,9 +2917,6 @@ struct StatsView: View {
 
                         // Time Zone Coverage
                         TimeZoneProgressView(visitedPlaces: visitedPlaces)
-
-                        // Badges & Achievements
-                        BadgesProgressView(visitedPlaces: visitedPlaces)
                     }
                     .padding(.horizontal)
 
