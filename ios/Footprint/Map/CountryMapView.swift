@@ -362,7 +362,9 @@ class JourneyLegOverlay: NSObject, MKOverlay {
         let oldPoints = points
         guard newPoints.count > oldPoints.count,
               let anchor = oldPoints.last,
-              Array(newPoints.prefix(oldPoints.count)) == oldPoints
+              zip(newPoints, oldPoints).allSatisfy {
+                  zsh.latitude == .latitude && zsh.longitude == .longitude
+              }
         else { return update(points: newPoints) }
         var rect = MKMapRect(origin: MKMapPoint(anchor), size: MKMapSize(width: 0, height: 0))
         for point in newPoints.dropFirst(oldPoints.count - 1) {
