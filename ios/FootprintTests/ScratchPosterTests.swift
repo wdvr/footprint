@@ -483,25 +483,6 @@ final class ScratchPosterTests: XCTestCase {
         XCTAssertGreaterThan(distance(groningen, ScratchPosterTheme.revealColor(for: "NL-GR")), 0.2)
     }
 
-    /// Temporary evidence render (not part of the suite): writes the NL poster PNG to
-    /// the temp directory so a human can look at it. Removed before the PR.
-    func testNetherlandsPosterEvidenceRender() throws {
-        let content = ScratchPosterContent.make(title: "Netherlands", places: [
-            VisitedPlace(regionType: .dutchProvince, regionCode: "NH", regionName: "North Holland"),
-            VisitedPlace(regionType: .dutchProvince, regionCode: "UT", regionName: "Utrecht"),
-            VisitedPlace(regionType: .dutchProvince, regionCode: "ZH", regionName: "South Holland"),
-            VisitedPlace(regionType: .dutchProvince, regionCode: "GE", regionName: "Gelderland"),
-            VisitedPlace(regionType: .dutchProvince, regionCode: "NB", regionName: "North Brabant"),
-            VisitedPlace(regionType: .dutchProvince, regionCode: "LI", regionName: "Limburg"),
-        ], scope: .country("NL"))
-        let image = ScratchPosterRenderer.renderImage(content, theme: .gold, size: .a2, pixelWidth: 1400)
-        let data = try XCTUnwrap(ScratchPosterRenderer.pngData(image, dpi: 200))
-        let documents = try XCTUnwrap(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
-        let url = documents.appendingPathComponent("nl-poster-evidence.png")
-        try data.write(to: url)
-        print("EVIDENCE-PNG: \(url.path)")
-    }
-
     // MARK: - Helpers
 
     private func pixel(_ content: ScratchPosterContent, at coordinate: (Double, Double)) throws -> ScratchPosterTheme.RGB {
