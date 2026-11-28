@@ -92,6 +92,17 @@ struct DiscoveredLocation: Identifiable, Hashable, Codable {
     }
 }
 
+/// What one `importLocations` call actually changed, for the post-import summary screen.
+struct PhotoImportSummary: Equatable {
+    /// The places this import added, in the order they were passed in.
+    let addedLocations: [DiscoveredLocation]
+    /// Existing places that had no visit date and received one from photo metadata.
+    let datesBackfilled: Int
+
+    var addedCount: Int { addedLocations.count }
+    var totalPhotos: Int { addedLocations.reduce(0) { $0 + $1.photoCount } }
+}
+
 /// Represents a cluster of photos in a geographic grid cell
 private struct PhotoCluster: Sendable {
     let gridKey: String
@@ -1472,7 +1483,8 @@ final class PhotoImportManager: NSObject {
     }
 
     /// Import selected locations as visited places and backfill visitedDate for existing places
-    func importLocations(_ locations: [DiscoveredLocation], into modelContext: ModelContext) {
+    @discardableResult
+    func importLocations(_ locations: [DiscoveredLocation], into modelContext: ModelContext) -> PhotoImportSummary {
         // Create new places
         for location in locations {
             let place = VisitedPlace(
@@ -1485,21 +1497,21 @@ final class PhotoImportManager: NSObject {
         }
 
         // Backfill visitedDate for existing places that don't have one
+        var datesBackfilled = 0
         if !existingPlacePhotoDates.isEmpty {
             let descriptor = FetchDescriptor<VisitedPlace>()
             if let allPlaces = try? modelContext.fetch(descriptor) {
-                var updatedCount = 0
                 for place in allPlaces where !place.isDeleted && place.visitedDate == nil {
                     let key = "\(place.regionType):\(place.regionCode)"
                     if let photoDate = existingPlacePhotoDates[key] {
                         place.visitedDate = photoDate
                         place.lastModifiedAt = Date()
                         place.isSynced = false
-                        updatedCount += 1
+                        datesBackfilled += 1
                     }
                 }
-                if updatedCount > 0 {
-                    Log.photoImport.info("Backfilled visitedDate for \(updatedCount) existing places from photo metadata")
+                if datesBackfilled > 0 {
+                    Log.photoImport.info("Backfilled visitedDate for \(datesBackfilled) existing places from photo metadata")
                 }
             }
             existingPlacePhotoDates = [:]
@@ -1511,6 +1523,8 @@ final class PhotoImportManager: NSObject {
 
         // Schedule next periodic background scan
         schedulePeriodicBackgroundTask()
+
+        return PhotoImportSummary(addedLocations: locations, datesBackfilled: datesBackfilled)
     }
 
     /// Reset the import state
