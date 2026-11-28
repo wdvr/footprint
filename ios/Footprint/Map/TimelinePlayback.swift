@@ -39,7 +39,13 @@ struct TimelineStop: Identifiable, Equatable, Sendable {
     static func stops(from places: [VisitedPlace]) -> [TimelineStop] {
         var seen = Set<String>()
         return places
-            .filter { !$0.isDeleted && $0.isVisited && $0.regionType != VisitedPlace.RegionType.usCounty.rawValue }
+            .filter { place in
+                // Countries and subdivisions only: city-layer and named-region rows are not stops
+                // (a Quebec City row must not play next to the Quebec province row).
+                !place.isDeleted && place.isVisited
+                    && (place.regionType == VisitedPlace.RegionType.country.rawValue
+                        || regionTypeToCountry[place.regionType] != nil)
+            }
             .map { place in
                 TimelineStop(
                     id: "\(place.regionType):\(place.regionCode)",
