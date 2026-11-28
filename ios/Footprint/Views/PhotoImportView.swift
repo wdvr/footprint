@@ -14,10 +14,28 @@ struct PhotoImportView: View {
     private var importManager: PhotoImportManager { PhotoImportManager.shared }
     @State private var selectedLocations: Set<DiscoveredLocation> = []
     @State private var showImportConfirmation = false
+    @State private var importCompletion: ImportCompletion?
+
+    /// The post-import summary: what the import added, plus the medals it earned.
+    private struct ImportCompletion {
+        let summary: PhotoImportSummary
+        let newMedals: [EarnedMedal]
+    }
 
     var body: some View {
         NavigationStack {
             VStack {
+                if let importCompletion {
+                    ImportSummaryView(
+                        summary: importCompletion.summary,
+                        newMedals: importCompletion.newMedals,
+                        onDone: {
+                            self.importCompletion = nil
+                            importManager.reset()
+                            dismiss()
+                        }
+                    )
+                } else {
                 switch importManager.state {
                 case .idle:
                     IdleView(
@@ -69,6 +87,7 @@ struct PhotoImportView: View {
                 case .error(let message):
                     ErrorView(message: message, onRetry: startScan, onDismiss: { dismiss() })
                 }
+                }
             }
             .navigationTitle("Import from Photos")
             #if os(iOS)
@@ -80,7 +99,7 @@ struct PhotoImportView: View {
                         Button("Minimize") {
                             minimizeAndDismiss()
                         }
-                    } else {
+                    } else if importCompletion == nil {
                         Button("Cancel") {
                             importManager.reset()
                             dismiss()
@@ -149,8 +168,27 @@ struct PhotoImportView: View {
     }
 
     private func importSelectedLocations() {
-        importManager.importLocations(Array(selectedLocations), into: modelContext)
-        dismiss()
+        let tiersBefore = medalTierSnapshot()
+        let summary = importManager.importLocations(Array(selectedLocations), into: modelContext)
+        // Medals this import earned (new) or raised (tier upgrade), diffed against the
+        // stored state from before the import so older unseen medals are not re-credited.
+        let changed = MedalService.shared.evaluate(in: modelContext)
+        let catalog = MedalService.shared.catalog
+        let newMedals = changed.filter { medal in
+            guard let previousTier = tiersBefore[medal.medalId] else { return true }
+            return (catalog?.rank(of: medal.tierLevel) ?? 0) > (catalog?.rank(of: previousTier) ?? 0)
+        }
+        if !newMedals.isEmpty {
+            // The summary below is where these medals are celebrated; mark them surfaced
+            // so the app-wide new-medal sheet does not present them a second time.
+            MedalService.shared.markSurfaced(newMedals, in: modelContext)
+        }
+        importCompletion = ImportCompletion(summary: summary, newMedals: newMedals)
+    }
+
+    private func medalTierSnapshot() -> [String: String] {
+        let rows = (try? modelContext.fetch(FetchDescriptor<EarnedMedal>())) ?? []
+        return Dictionary(rows.map { ($0.medalId, $0.tierLevel) }, uniquingKeysWith: { first, _ in first })
     }
 }
 
@@ -1189,6 +1227,162 @@ private struct StatRow: View {
                 .fontWeight(.medium)
                 .foregroundStyle(color)
         }
+    }
+}
+
+// MARK: - Import Summary
+
+/// Shown after an import completes: what came in (places with photo counts and first-photo
+/// dates), how many existing places received visit dates, and the medals the import earned.
+/// Replaces the old silent dismiss at the end of `importSelectedLocations`.
+private struct ImportSummaryView: View {
+    let summary: PhotoImportSummary
+    let newMedals: [EarnedMedal]
+    let onDone: () -> Void
+    private let catalog = MedalService.shared.catalog
+
+    private var countries: [DiscoveredLocation] {
+        summary.addedLocations.filter { $0.regionType == VisitedPlace.RegionType.country.rawValue }
+    }
+
+    private var subdivisions: [DiscoveredLocation] {
+        summary.addedLocations.filter { $0.regionType != VisitedPlace.RegionType.country.rawValue }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(spacing: 12) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 52))
+                        .foregroundStyle(.green)
+                        .accessibilityHidden(true)
+                    Text("Import Complete")
+                        .font(.title2)
+                        .fontWeight(.semibold)
+                    Text(summary.addedCount == 0
+                         ? "No new places to add"
+                         : "\(summary.addedCount) place\(summary.addedCount == 1 ? "" : "s") added from \(summary.totalPhotos) photo\(summary.totalPhotos == 1 ? "" : "s")")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
+
+                if !countries.isEmpty {
+                    summarySection("Countries") {
+                        ForEach(countries) { ImportedLocationRow(location: $0) }
+                    }
+                }
+
+                if !subdivisions.isEmpty {
+                    summarySection("States & Provinces") {
+                        ForEach(subdivisions) { ImportedLocationRow(location: $0) }
+                    }
+                }
+
+                if summary.datesBackfilled > 0 {
+                    Label("Visit dates updated for \(summary.datesBackfilled) place\(summary.datesBackfilled == 1 ? "" : "s") you already had, from your photos.",
+                          systemImage: "calendar.badge.clock")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                if !newMedals.isEmpty {
+                    summarySection("New Medals") {
+                        ForEach(newMedals, id: \.medalId) { medal in
+                            HStack(spacing: 12) {
+                                MedalBadge(icon: catalog?.medals.first { $0.id == medal.medalId }?.icon ?? "medal",
+                                           tier: tierForDisplay(medal), size: 40)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(catalog?.medals.first { $0.id == medal.medalId }?.name ?? medal.medalId)
+                                    Text("\(tierForDisplay(medal)?.displayName ?? medal.tierLevel) · \(medal.earnedAt.formatted(date: .abbreviated, time: .omitted))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+
+                Button(action: onDone) {
+                    Text("Done")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(.tint)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+                .accessibilityIdentifier("importSummaryDone")
+            }
+            .padding()
+        }
+    }
+
+    private func tierForDisplay(_ medal: EarnedMedal) -> MedalTierLevel? {
+        catalog?.medals.first { $0.id == medal.medalId }?.isMilestone == true ? .platinum : medal.tier
+    }
+
+    @ViewBuilder
+    private func summarySection<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
+    }
+}
+
+private struct ImportedLocationRow: View {
+    let location: DiscoveredLocation
+
+    private var iconName: String {
+        switch location.regionType {
+        case VisitedPlace.RegionType.country.rawValue: return "flag.fill"
+        case VisitedPlace.RegionType.usState.rawValue: return "star.fill"
+        case VisitedPlace.RegionType.canadianProvince.rawValue: return "leaf.fill"
+        default: return "mappin"
+        }
+    }
+
+    private var iconColor: Color {
+        switch location.regionType {
+        case VisitedPlace.RegionType.country.rawValue: return .green
+        case VisitedPlace.RegionType.usState.rawValue: return .blue
+        case VisitedPlace.RegionType.canadianProvince.rawValue: return .red
+        default: return .gray
+        }
+    }
+
+    private var caption: String {
+        var text = "\(location.photoCount) photo\(location.photoCount == 1 ? "" : "s")"
+        if let date = location.earliestDate {
+            text += " · first photo \(date.formatted(date: .abbreviated, time: .omitted))"
+        }
+        return text
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: iconName)
+                .foregroundStyle(iconColor)
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(location.regionName)
+                Text(caption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(location.regionName), \(caption)")
     }
 }
 
