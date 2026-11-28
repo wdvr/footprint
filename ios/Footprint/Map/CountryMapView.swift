@@ -241,6 +241,16 @@ final class CityCircleOverlay: MKCircle {
 /// gradient one.
 final class JourneyLegPolyline: MKGeodesicPolyline {}
 
+/// The journey line's style: ONE constant width in screen points for both the settled
+/// trail and the moving leg, at every zoom. (The pre-#145 design rebuilt one
+/// world-spanning geodesic overlay every frame; MapKit rasterized it from coarse
+/// tiles, which is why the line showed as thick red/orange bands or not at all.
+/// #145 split trail and leg into stable overlays; this constant keeps their widths
+/// from ever drifting apart or scaling with zoom.)
+enum JourneyLineStyle {
+    static let lineWidth: CGFloat = 4
+}
+
 /// A map view that displays country boundaries with visited status highlighting
 struct CountryMapView: UIViewRepresentable {
     let visitedCountryCodes: Set<String>
@@ -693,7 +703,7 @@ struct CountryMapView: UIViewRepresentable {
                 // trail, in the gradient's middle colour.
                 let renderer = MKPolylineRenderer(polyline: line)
                 renderer.strokeColor = .systemOrange
-                renderer.lineWidth = 4
+                renderer.lineWidth = JourneyLineStyle.lineWidth
                 renderer.lineCap = .round
                 renderer.lineJoin = .round
                 return renderer
@@ -702,7 +712,7 @@ struct CountryMapView: UIViewRepresentable {
             if let line = overlay as? MKGeodesicPolyline {
                 let renderer = MKGradientPolylineRenderer(polyline: line)
                 renderer.setColors([.systemPink, .systemOrange, .systemYellow], locations: [0, 0.6, 1])
-                renderer.lineWidth = 4
+                renderer.lineWidth = JourneyLineStyle.lineWidth
                 renderer.lineCap = .round
                 renderer.lineJoin = .round
                 return renderer

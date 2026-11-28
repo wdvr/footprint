@@ -9,6 +9,10 @@ struct TimelineStop: Identifiable, Equatable, Sendable {
     let regionName: String
     /// Country the place belongs to (itself for a country).
     let countryCode: String
+    /// How much this stop matters to the story, priced into its dwell by
+    /// `PlaybackPacing` (v2): a country arrival outweighs a subdivision, repeat
+    /// visits and longer stays add weight, a transit stop weighs least. 1 is neutral.
+    var weight: Double = 1
     var coordinate: GeoPoint?
 
     var isCountry: Bool { regionType == VisitedPlace.RegionType.country.rawValue }
@@ -55,11 +59,27 @@ struct TimelineStop: Identifiable, Equatable, Sendable {
                     regionName: place.regionName,
                     countryCode: place.regionType == VisitedPlace.RegionType.country.rawValue
                         ? place.regionCode
-                        : regionTypeToCountry[place.regionType] ?? place.regionCode
+                        : regionTypeToCountry[place.regionType] ?? place.regionCode,
+                    weight: Self.stopWeight(for: place)
                 )
             }
             .sorted { ($0.date, $0.id) < ($1.date, $1.id) }
             .filter { seen.insert($0.id).inserted }
+    }
+
+    /// The pacing weight of one place, from the fields the app records today: country
+    /// arrivals count most, then subdivisions; repeat visits and multi-day stays add
+    /// weight (saturating); a transit/layover stop is a pass-through and weighs least.
+    static func stopWeight(for place: VisitedPlace) -> Double {
+        if place.isTransit { return 0.4 }
+        var weight = place.regionType == VisitedPlace.RegionType.country.rawValue ? 1.75 : 1.0
+        if place.visitCount > 1 {
+            weight += min(0.9, 0.45 * log2(Double(place.visitCount)))
+        }
+        if let days = place.visitDuration, days > 1 {
+            weight += min(0.8, Double(days - 1) * 0.08)
+        }
+        return min(3.5, weight)
     }
 }
 
@@ -201,7 +221,14 @@ struct TimelinePlayback: Equatable, Sendable {
         let trail = journeyTrail
         let fraction = position - floor(position)
         if let from = trail.last, fraction > 0, revealedCount < stops.count, let to = stops[revealedCount].coordinate {
-            let eased = fraction * fraction * (3 - 2 * fraction)
+            // The first share of the leg is the dwell on the current stop (pacing v2):
+            // the head sits still, then travels for the remaining share.
+            let dwell = pacing.dwellDurations[revealedCount - 1]
+            let transit = pacing.transitDurations[revealedCount]
+            let dwellShare = transit > 0 ? dwell / (dwell + transit) : 0
+            let travel = min(1, max(0, (fraction - dwellShare) / (1 - dwellShare)))
+            guard travel > 0 else { return from }
+            let eased = travel * travel * (3 - 2 * travel)
             return from.interpolated(to: to, fraction: eased)
         }
         return trail.last
