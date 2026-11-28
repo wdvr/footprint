@@ -130,6 +130,7 @@ enum ScratchPosterRenderer {
             let shapes = geometry.stateShapes(for: code)
             let fitted = shapes.isEmpty ? geometry.countryShapes().filter { $0.code == code } : shapes
             var shapeBounds: [CGRect] = []
+            var boundsByCode: [String: CGRect] = [:]
             var bounds: CGRect?
             for shape in fitted {
                 var shapeRect: CGRect?
@@ -143,9 +144,23 @@ enum ScratchPosterRenderer {
                         }
                     }
                 }
-                if let shapeRect { shapeBounds.append(shapeRect) }
+                if let shapeRect {
+                    shapeBounds.append(shapeRect)
+                    boundsByCode[shape.code] = shapeRect
+                }
             }
             guard let bounds else { return ScratchPosterLayout(pageSize: pageSize) }
+            // The United States is composed the way its posters conventionally
+            // are: mainland large, Alaska and Hawaii as insets below it. The
+            // cluster fit cannot do this; at true positions Alaska spans the
+            // top of the page and the mainland shrinks into a corner.
+            if code == "US", let alaska = boundsByCode["US-AK"], let hawaii = boundsByCode["US-HI"] {
+                let mainland = boundsByCode.filter { $0.key != "US-AK" && $0.key != "US-HI" }
+                    .values.reduce(CGRect.null) { $0.union($1) }
+                if !mainland.isNull {
+                    return ScratchPosterLayout.unitedStates(pageSize: pageSize, mainland: mainland, alaska: alaska, hawaii: hawaii)
+                }
+            }
             return ScratchPosterLayout(pageSize: pageSize, projectedBounds: fittedBounds(shapeBounds, total: bounds))
         }
     }
