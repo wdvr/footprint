@@ -170,6 +170,18 @@ final class TimelinePlaybackTests: XCTestCase {
         XCTAssertEqual(stops.map(\.countryCode), ["US", "FR", "IT"])
     }
 
+    /// City-layer and named-region rows are not countries or subdivisions: they never become
+    /// stops (a Quebec City row must not play next to the Quebec province row).
+    func testCityAndRegionPlacesAreNotStops() {
+        let places = [
+            VisitedPlace(regionType: .canadianProvince, regionCode: "QC", regionName: "Quebec", visitedDate: t0),
+            VisitedPlace(regionType: .city, regionCode: "gn:6325494", regionName: "Québec", visitedDate: t0),
+            VisitedPlace(regionType: .region, regionCode: "us-bay-area", regionName: "Bay Area", visitedDate: t0),
+        ]
+        let stops = TimelineStop.stops(from: places)
+        XCTAssertEqual(stops.map(\.id), ["canadian_province:QC"])
+    }
+
     func testVisibleStateCodes() {
         var playback = TimelinePlayback(stops: [
             stop("CA", day: 0, type: .usState, country: "US"),
