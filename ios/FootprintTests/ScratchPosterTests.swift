@@ -478,7 +478,7 @@ final class ScratchPosterTests: XCTestCase {
     func testNetherlandsPosterScratchesVisitedProvince() throws {
         let content = ScratchPosterContent.make(title: "Netherlands", places: [
             VisitedPlace(regionType: .dutchProvince, regionCode: "NH", regionName: "North Holland"),
-        ], scope: .country("NL"))
+        ], scope: .country("NL"), subdivisionScope: .world)
         let amsterdam = try pixel(content, at: (52.37, 4.90))
         let groningen = try pixel(content, at: (53.22, 6.57))
         XCTAssertLessThan(distance(amsterdam, ScratchPosterTheme.revealColor(for: "NL-NH")), 0.06)
