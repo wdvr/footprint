@@ -236,10 +236,85 @@ final class CityCircleOverlay: MKCircle {
     var isTransit = false
 }
 
-/// The journey's current leg (last settled stop to the moving head) as its own overlay
-/// type, so the delegate can give it a plain renderer while the settled trail keeps the
-/// gradient one.
-final class JourneyLegPolyline: MKGeodesicPolyline {}
+/// The points of the journey's current leg, as a pure value the map update and the
+/// tests share: the great-circle arc from the trail's last point to the CURRENT head
+/// position, subdivided so a plain renderer draws the same curve a geodesic polyline
+/// would. The last point is exactly the tip, every frame: the drawn line ends where
+/// the head is, not at the last revealed stop.
+enum JourneyLegGeometry {
+    static let subdivisions = 16
+
+    static func points(trail: [GeoPoint], tip: GeoPoint?) -> [GeoPoint] {
+        guard let tip, let last = trail.last, tip != last else { return [] }
+        return (0...subdivisions).map {
+            last.interpolated(to: tip, fraction: Double($0) / Double(subdivisions))
+        }
+    }
+}
+
+/// The journey's current leg as ONE persistent overlay whose points the coordinator
+/// mutates in place. FOLLOW-UP (build 2806, "lines missing / lagging"): the pre-fix
+/// design rebuilt a brand-new leg polyline overlay on EVERY frame (the tip moves
+/// every frame, so the overlay was removed and re-added every ~33 ms). MapKit
+/// rasterizes overlays asynchronously, so an overlay torn down within a frame or
+/// two routinely never appeared at all, and the only line segment near the head was
+/// exactly the one being churned: mid-leg frames showed no line near the head, and
+/// the visible line ended at the last settled stop, one leg behind the playhead.
+/// This overlay is added once per leg, updated in place, and removed only when the
+/// leg completes (its points then join the settled trail).
+final class JourneyLegOverlay: NSObject, MKOverlay {
+    private(set) var points: [CLLocationCoordinate2D] = []
+
+    var coordinate: CLLocationCoordinate2D {
+        points.last ?? CLLocationCoordinate2D(latitude: 0, longitude: 0)
+    }
+
+    var boundingMapRect: MKMapRect {
+        guard let first = points.first else { return .null }
+        var rect = MKMapRect(origin: MKMapPoint(first), size: MKMapSize(width: 0, height: 0))
+        for point in points.dropFirst() {
+            rect = rect.union(MKMapRect(origin: MKMapPoint(point), size: MKMapSize(width: 0, height: 0)))
+        }
+        return rect
+    }
+
+    /// Replaces the leg's points; returns the map rect the renderer must redraw
+    /// (the union of the old and new extents, so no stale segment survives).
+    func update(points newPoints: [CLLocationCoordinate2D]) -> MKMapRect {
+        let old = boundingMapRect
+        points = newPoints
+        return old.isNull ? boundingMapRect : old.union(boundingMapRect)
+    }
+}
+
+/// Draws a `JourneyLegOverlay`'s CURRENT points at the one constant journey line
+/// width, in screen points at any zoom (`lineWidth / zoomScale`).
+final class JourneyLegRenderer: MKOverlayRenderer {
+    override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
+        guard let leg = overlay as? JourneyLegOverlay, leg.points.count >= 2 else { return }
+        let path = CGMutablePath()
+        for (index, coordinate) in leg.points.enumerated() {
+            let point = point(for: MKMapPoint(coordinate))
+            if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        context.addPath(path)
+        context.setStrokeColor(UIColor.systemOrange.cgColor)
+        context.setLineWidth(JourneyLineStyle.lineWidth / zoomScale)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+        context.strokePath()
+    }
+}
+
+/// The journey line's style: ONE constant width in screen points for both the settled
+/// trail and the moving leg, at every zoom. (The pre-#145 design rebuilt one
+/// world-spanning geodesic overlay every frame; MapKit rasterized it from coarse
+/// tiles, which is why the line showed as thick red/orange bands or not at all.
+/// #145 split trail and leg into stable overlays; this constant keeps their widths
+/// from ever drifting apart or scaling with zoom.)
+enum JourneyLineStyle {
+    static let lineWidth: CGFloat = 4
+}
 
 /// A map view that displays country boundaries with visited status highlighting
 struct CountryMapView: UIViewRepresentable {
@@ -367,10 +442,9 @@ struct CountryMapView: UIViewRepresentable {
         var hasSetInitialRegion: Bool = false
         var hasRenderedColors = false
         private var journeyTrailLine: MKGeodesicPolyline?
-        private var journeyLegLine: JourneyLegPolyline?
+        private var journeyLegOverlay: JourneyLegOverlay?
         private var journeyHead: JourneyHeadAnnotation?
         private var shownJourneyTrail: [GeoPoint] = []
-        private var shownJourneyLeg: [GeoPoint] = []
         /// The camera framing last eased toward, and the region read back after applying it.
         private var journeyCamera: JourneyCamera?
         private var journeyRegion: MKCoordinateRegion?
@@ -594,17 +668,25 @@ struct CountryMapView: UIViewRepresentable {
                 }
             }
 
-            let leg: [GeoPoint] = if let tip, let last = trail.last, tip != last { [last, tip] } else { [] }
-            if leg != shownJourneyLeg {
-                shownJourneyLeg = leg
-                if let journeyLegLine { mapView.removeOverlay(journeyLegLine) }
-                journeyLegLine = nil
-                if leg.count == 2 {
-                    let coordinates = leg.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
-                    let line = JourneyLegPolyline(coordinates: coordinates, count: coordinates.count)
-                    mapView.addOverlay(line, level: .aboveLabels)
-                    journeyLegLine = line
+            // The current leg: ONE persistent overlay, mutated in place every
+            // frame (see JourneyLegOverlay). It is added when a leg starts and
+            // removed only when the head settles (the segment is then part of the
+            // trail), never torn down and rebuilt per frame.
+            let legPoints = JourneyLegGeometry.points(trail: trail, tip: tip)
+            if legPoints.count >= 2 {
+                let coordinates = legPoints.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+                if let journeyLegOverlay {
+                    let dirty = journeyLegOverlay.update(points: coordinates)
+                    mapView.renderer(for: journeyLegOverlay)?.setNeedsDisplay(dirty)
+                } else {
+                    let overlay = JourneyLegOverlay()
+                    _ = overlay.update(points: coordinates)
+                    journeyLegOverlay = overlay
+                    mapView.addOverlay(overlay, level: .aboveLabels)
                 }
+            } else if let journeyLegOverlay {
+                mapView.removeOverlay(journeyLegOverlay)
+                self.journeyLegOverlay = nil
             }
 
             if let head = tip ?? trail.last {
@@ -688,21 +770,16 @@ struct CountryMapView: UIViewRepresentable {
                 return renderer
             }
 
-            if let line = overlay as? JourneyLegPolyline {
-                // The moving leg: a plain renderer at the same constant screen width as the
-                // trail, in the gradient's middle colour.
-                let renderer = MKPolylineRenderer(polyline: line)
-                renderer.strokeColor = .systemOrange
-                renderer.lineWidth = 4
-                renderer.lineCap = .round
-                renderer.lineJoin = .round
-                return renderer
+            if overlay is JourneyLegOverlay {
+                // The moving leg: drawn from the overlay's current points at the
+                // same constant screen width as the trail.
+                return JourneyLegRenderer(overlay: overlay)
             }
 
             if let line = overlay as? MKGeodesicPolyline {
                 let renderer = MKGradientPolylineRenderer(polyline: line)
                 renderer.setColors([.systemPink, .systemOrange, .systemYellow], locations: [0, 0.6, 1])
-                renderer.lineWidth = 4
+                renderer.lineWidth = JourneyLineStyle.lineWidth
                 renderer.lineCap = .round
                 renderer.lineJoin = .round
                 return renderer

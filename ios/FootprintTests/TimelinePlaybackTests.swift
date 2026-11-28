@@ -54,13 +54,13 @@ final class TimelinePlaybackTests: XCTestCase {
     }
 
     func testDurationIsBounded() {
-        // The pacing model (PlaybackPacing): a beat per stop plus saturating gap and
-        // distance terms, the whole movie clamped to 8...240 s. The old flat model
-        // (1.2 s per stop, clamped to 8...60) made the values below 8 / 12 / 60.
+        // The pacing model v2 (PlaybackPacing): a dwell per stop plus a transit with
+        // saturating gap and distance terms, the whole movie clamped to 8...240 s.
+        // Ten daily stops form one trip cluster, so each dwell doubles.
         XCTAssertEqual(TimelinePlayback(stops: stops(2)).duration, 8, accuracy: 0.001)
         let ten = TimelinePlayback(stops: stops(10))
         XCTAssertEqual(ten.duration, ten.pacing.totalDuration, accuracy: 0.001)
-        XCTAssertEqual(ten.duration, 15.5, accuracy: 0.5)
+        XCTAssertEqual(ten.duration, 19.1, accuracy: 0.5)
         XCTAssertEqual(TimelinePlayback(stops: stops(500)).duration, 240, accuracy: 0.001)
     }
 
@@ -92,11 +92,13 @@ final class TimelinePlaybackTests: XCTestCase {
     func testJourneyLineFliesTowardTheNextPlace() {
         let a = GeoPoint(latitude: 0, longitude: 0), b = GeoPoint(latitude: 0, longitude: 10)
         var playback = TimelinePlayback(stops: [stop("A", day: 0, at: a), stop("B", day: 1, at: b)])
-        playback.seek(toProgress: 0.75)  // A shown, halfway to B
+        playback.seek(toProgress: 0.75)  // A shown, halfway through the leg to B
         let path = playback.journeyPath
         XCTAssertEqual(path.count, 2)
         XCTAssertEqual(path[0], a)
-        XCTAssertEqual(path[1].longitude, 5, accuracy: 0.01)
+        // Pacing v2: the first share of the leg is the dwell on A, so halfway through
+        // the leg the head has only covered about a fifth of the way to B.
+        XCTAssertEqual(path[1].longitude, 2.17, accuracy: 0.05)
         playback.skipToEnd()
         XCTAssertEqual(playback.journeyPath, [a, b])
     }
@@ -109,7 +111,7 @@ final class TimelinePlaybackTests: XCTestCase {
         var playback = TimelinePlayback(stops: [stop("A", day: 0, at: a), stop("B", day: 1, at: b)])
         playback.seek(toProgress: 0.75)
         XCTAssertEqual(playback.journeyTrail, [a])
-        XCTAssertEqual(playback.journeyTip, GeoPoint(latitude: 0, longitude: 5))
+        XCTAssertEqual(playback.journeyTip?.longitude ?? -1, 2.17, accuracy: 0.05)
         playback.skipToEnd()
         XCTAssertEqual(playback.journeyTrail, [a, b])
         XCTAssertEqual(playback.journeyTip, b)
