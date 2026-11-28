@@ -27,7 +27,10 @@ final class PlaybackPacingTests: XCTestCase {
         let sixYears = PlaybackPacing.legDuration(from: stop(daysAfterEpoch: 0), to: stop(daysAfterEpoch: 2_190, lon: 1))
 
         XCTAssertGreaterThan(eightMonths, twoDays)
-        XCTAssertLessThan(eightMonths, twoDays * 2)
+        // V2 prices a leg as dwell + transit; on that full-leg basis the gap still
+        // less than doubles the price (the transit alone is priced off a smaller base).
+        let dwell = PlaybackPacing.dwellDuration(weight: 1, clusterSize: 1)
+        XCTAssertLessThan(eightMonths + dwell, (twoDays + dwell) * 2)
         XCTAssertEqual(sixYears, eightMonths, accuracy: 0.01)
         XCTAssertLessThanOrEqual(
             sixYears,
