@@ -11,7 +11,7 @@ struct ScratchPosterView: View {
     /// changing the scope retitles the poster. Any manual edit breaks the link.
     @State private var autoTitle = "My Scratch Map"
     @State private var scope: ScratchPosterScope = .world
-    @State private var subdivisionScope: ScratchPosterSubdivisionScope = .world
+    @State private var subdivisionScope: ScratchPosterSubdivisionScope = .usAndCanada
     @State private var theme: ScratchPosterTheme = .gold
     @State private var size: ScratchPosterSize = .a2
     @State private var preview: UIImage?

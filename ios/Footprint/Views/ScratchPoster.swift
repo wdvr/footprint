@@ -248,9 +248,9 @@ struct ScratchPosterLayout: Sendable {
 
 /// Which countries split into their states/provinces as separate scratch regions
 /// on the poster: the owner's single "Divide into states" setting.
-/// - world: every country that has subdivision geometry (the default).
+/// - world: every country that has subdivision geometry.
 /// - us: only the United States; every other country renders whole.
-/// - usAndCanada: only the United States and Canada.
+/// - usAndCanada: only the United States and Canada (the default).
 /// - none: no subdivisions anywhere; countries only.
 enum ScratchPosterSubdivisionScope: String, CaseIterable, Identifiable, Sendable {
     case world, us, usAndCanada, none
@@ -293,7 +293,7 @@ struct ScratchPosterContent: Sendable, Equatable {
     /// Which countries split into their states/provinces as separate scratch regions.
     /// Countries the scope does not allow are single regions that reveal whole when
     /// visited, and none of their codes appear in `visitedStateCodes`.
-    var subdivisionScope: ScratchPosterSubdivisionScope = .world
+    var subdivisionScope: ScratchPosterSubdivisionScope = .usAndCanada
     var continents: [Continent]
     /// World map, or one country drawn large. See `ScratchPosterScope`.
     var scope: ScratchPosterScope = .world
@@ -385,7 +385,7 @@ struct ScratchPosterContent: Sendable, Equatable {
     /// countries `subdivisionScope` allows to subdivide; a subdivision visit to any
     /// other country promotes that country to a whole-country visit instead.
     static func make(title: String, places: [VisitedPlace], scope: ScratchPosterScope = .world,
-                     subdivisionScope: ScratchPosterSubdivisionScope = .world, date: Date = Date()) -> ScratchPosterContent {
+                     subdivisionScope: ScratchPosterSubdivisionScope = .usAndCanada, date: Date = Date()) -> ScratchPosterContent {
         let visited = places.filter { !$0.isDeleted && $0.isVisited }
         var countries = Set(visited.filter { $0.regionType == VisitedPlace.RegionType.country.rawValue }.map(\.regionCode))
         var states = Set<String>()
