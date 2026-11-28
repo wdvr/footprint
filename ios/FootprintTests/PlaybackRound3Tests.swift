@@ -53,7 +53,11 @@ final class PlaybackRound3Tests: XCTestCase {
         let trail = [GeoPoint(latitude: 0, longitude: 0)]
         let tip = GeoPoint(latitude: 0, longitude: 5)
         let leg = JourneyLegGeometry.points(trail: trail, tip: tip, latitudeDelta: 10)
-        XCTAssertEqual(leg.count, JourneyLegGeometry.subdivisions(legDegrees: 5, spanDegrees: 10) + 1)
+        // The expectation goes through the same mapping with the leg's computed
+        // angle (haversine rounding puts it a hair off exactly 5 degrees).
+        let expected = JourneyLegGeometry.subdivisions(
+            legDegrees: trail[0].angularDistanceDegrees(to: tip), spanDegrees: 10) + 1
+        XCTAssertEqual(leg.count, expected)
         assertPoint(leg.last, equals: tip)
     }
 
