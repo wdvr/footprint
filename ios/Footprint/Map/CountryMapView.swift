@@ -563,7 +563,7 @@ struct CountryMapView: UIViewRepresentable {
                     return
                 }
             }
-            let next = journeyCamera.map { /bin/bash.eased(toward: target, factor: 0.3) } ?? target
+            let next = journeyCamera.map { $0.eased(toward: target, factor: 0.3) } ?? target
             journeyCamera = next
             mapView.setRegion(MKCoordinateRegion(
                 center: CLLocationCoordinate2D(latitude: next.center.latitude, longitude: next.center.longitude),
