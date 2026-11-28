@@ -129,21 +129,68 @@ enum ScratchPosterRenderer {
         case .country(let code):
             let shapes = geometry.stateShapes(for: code)
             let fitted = shapes.isEmpty ? geometry.countryShapes().filter { $0.code == code } : shapes
+            var shapeBounds: [CGRect] = []
             var bounds: CGRect?
             for shape in fitted {
+                var shapeRect: CGRect?
                 for polygon in shape.polygons {
                     for ring in polygon {
                         for point in ring {
                             let projected = RobinsonProjection.project(latitude: point.x, longitude: point.y)
                             let rect = CGRect(x: projected.x, y: projected.y, width: 0, height: 0)
+                            shapeRect = shapeRect.map { $0.union(rect) } ?? rect
                             bounds = bounds.map { $0.union(rect) } ?? rect
                         }
                     }
                 }
+                if let shapeRect { shapeBounds.append(shapeRect) }
             }
             guard let bounds else { return ScratchPosterLayout(pageSize: pageSize) }
-            return ScratchPosterLayout(pageSize: pageSize, projectedBounds: bounds)
+            return ScratchPosterLayout(pageSize: pageSize, projectedBounds: fittedBounds(shapeBounds, total: bounds))
         }
+    }
+
+    /// The bounds a country poster fits to. A country's bundled subdivisions can include
+    /// far-flung territories: the Netherlands file also holds Bonaire, Saba and Sint
+    /// Eustatius, so fitting to every shape stretches the map across the Atlantic and
+    /// shrinks the mainland to a speck, which reads as an empty poster. Cluster the
+    /// shapes by proximity and, when the cluster carrying the most land would fill
+    /// under 8% of the full fit in width or height, fit to that cluster instead.
+    /// Countries whose mainland already fills the fit are unchanged (France keeps
+    /// French Guiana on the page).
+    private static func fittedBounds(_ shapeBounds: [CGRect], total: CGRect) -> CGRect {
+        guard shapeBounds.count > 1 else { return total }
+        var parent = Array(shapeBounds.indices)
+        func root(_ index: Int) -> Int {
+            var index = index
+            while parent[index] != index {
+                parent[index] = parent[parent[index]]
+                index = parent[index]
+            }
+            return index
+        }
+        for i in shapeBounds.indices {
+            for j in (i + 1)..<shapeBounds.count
+            where shapeBounds[i].insetBy(dx: -0.03, dy: -0.03).intersects(shapeBounds[j]) {
+                let (a, b) = (root(i), root(j))
+                if a != b { parent[b] = a }
+            }
+        }
+        var clusters: [Int: (bounds: CGRect, area: CGFloat)] = [:]
+        for (index, rect) in shapeBounds.enumerated() {
+            let key = root(index)
+            let area = rect.width * rect.height
+            if let existing = clusters[key] {
+                clusters[key] = (existing.bounds.union(rect), existing.area + area)
+            } else {
+                clusters[key] = (rect, area)
+            }
+        }
+        guard let main = clusters.values.max(by: { $0.area < $1.area }) else { return total }
+        if main.bounds.width < total.width * 0.08 || main.bounds.height < total.height * 0.08 {
+            return main.bounds
+        }
+        return total
     }
 
     struct CountryPartition {

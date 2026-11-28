@@ -426,6 +426,65 @@ final class ScratchPosterTests: XCTestCase {
         XCTAssertFalse(revealed.contains("CA-ON"))
     }
 
+    // MARK: - Country fit legibility
+
+    /// West and east anchors on each poster country's main landmass. A country poster
+    /// whose fit is stretched by far-flung territories shrinks the mainland between the
+    /// anchors to a speck; the span must stay a legible share of the map width.
+    func testCountryPosterMainlandSpansStayLegible() {
+        let anchors: [(code: String, west: (Double, Double), east: (Double, Double))] = [
+            ("US", (37.77, -122.42), (40.71, -74.01)),
+            ("CA", (49.28, -123.12), (44.65, -63.57)),
+            ("AR", (-32.89, -68.85), (-34.60, -58.38)),
+            ("BE", (51.23, 2.92), (49.68, 5.81)),
+            ("ES", (43.36, -8.40), (41.98, 2.82)),
+            ("FR", (48.39, -4.49), (48.57, 7.75)),
+            ("GB", (50.12, -5.54), (52.48, 1.75)),
+            ("IT", (44.11, 7.68), (45.63, 13.78)),
+            ("JP", (31.59, 130.56), (45.40, 141.67)),
+            ("KR", (35.18, 126.85), (35.18, 129.08)),
+            ("NL", (51.35, 3.36), (52.25, 7.03)),
+            ("NO", (58.97, 5.73), (70.98, 25.97)),
+            ("RU", (59.93, 30.34), (43.12, 131.89)),
+        ]
+        for anchor in anchors {
+            let content = ScratchPosterContent.make(title: anchor.code, places: [], scope: .country(anchor.code))
+            let layout = ScratchPosterRenderer.layout(for: content, pageSize: ScratchPosterSize.a2.pointSize)
+            let west = layout.point(latitude: anchor.west.0, longitude: anchor.west.1)
+            let east = layout.point(latitude: anchor.east.0, longitude: anchor.east.1)
+            XCTAssertGreaterThan(east.x - west.x, layout.mapRect.width * 0.07,
+                                 "\(anchor.code) mainland span is a speck on its poster")
+        }
+    }
+
+    func testNetherlandsPosterFitsTheMainlandNotTheCaribbean() {
+        let content = ScratchPosterContent.make(title: "Netherlands", places: [], scope: .country("NL"))
+        let layout = ScratchPosterRenderer.layout(for: content, pageSize: ScratchPosterSize.a2.pointSize)
+        // Mainland cities land inside the fitted map: Amsterdam, Groningen,
+        // Maastricht, Rotterdam.
+        for coordinate in [(52.37, 4.90), (53.22, 6.57), (50.85, 5.69), (51.92, 4.47)] {
+            let point = layout.point(latitude: coordinate.0, longitude: coordinate.1)
+            XCTAssertTrue(layout.mapRect.contains(point), "\(coordinate)")
+        }
+        // And the mainland fills it: Vlissingen to Enschede covers most of the width.
+        let west = layout.point(latitude: 51.35, longitude: 3.36)
+        let east = layout.point(latitude: 52.25, longitude: 7.03)
+        XCTAssertGreaterThan(east.x - west.x, layout.mapRect.width * 0.5)
+        // Bonaire, whose inclusion in the fit caused the bug, falls off the page.
+        let bonaire = layout.point(latitude: 12.20, longitude: -68.27)
+        XCTAssertFalse(layout.mapRect.contains(bonaire))
+    }
+
+    func testNetherlandsPosterScratchesVisitedProvince() throws {
+        let content = ScratchPosterContent.make(title: "Netherlands", places: [
+            VisitedPlace(regionType: .dutchProvince, regionCode: "NH", regionName: "North Holland"),
+        ], scope: .country("NL"), subdivisionScope: .world)
+        let amsterdam = try pixel(content, at: (52.37, 4.90))
+        let groningen = try pixel(content, at: (53.22, 6.57))
+        XCTAssertLessThan(distance(amsterdam, ScratchPosterTheme.revealColor(for: "NL-NH")), 0.06)
+        XCTAssertGreaterThan(distance(groningen, ScratchPosterTheme.revealColor(for: "NL-GR")), 0.2)
+    }
+
     // MARK: - Helpers
 
     private func pixel(_ content: ScratchPosterContent, at coordinate: (Double, Double)) throws -> ScratchPosterTheme.RGB {
