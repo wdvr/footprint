@@ -256,6 +256,12 @@ final class ScratchPosterTests: XCTestCase {
 
     // MARK: - Divide into states setting
 
+    /// The segmented subdivision control never shows its picker title on screen,
+    /// so the setting's visible label is a separate Text pinned to this constant.
+    func testSubdivisionSettingHasATitle() {
+        XCTAssertEqual(ScratchPosterView.subdivisionSettingTitle, "Subdivisions")
+    }
+
     func testSubdivisionScopeDefaultsToUSAndCanadaAndKeepsSubdivisions() {
         let content = ScratchPosterContent.make(title: "On", places: [
             VisitedPlace(regionType: .country, regionCode: "US", regionName: "United States"),

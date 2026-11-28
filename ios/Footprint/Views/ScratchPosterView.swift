@@ -23,6 +23,11 @@ struct ScratchPosterView: View {
 
     private enum ExportKind { case pdf, png }
 
+    /// Title of the four-way subdivision setting. A segmented picker never renders
+    /// its own title, so the Poster section shows this as a visible label above the
+    /// control; the picker itself carries the same title for VoiceOver.
+    static let subdivisionSettingTitle = "Subdivisions"
+
     private var content: ScratchPosterContent {
         ScratchPosterContent.make(title: title.isEmpty ? "My Scratch Map" : title, places: visitedPlaces,
                                   scope: scope, subdivisionScope: subdivisionScope)
@@ -86,7 +91,9 @@ struct ScratchPosterView: View {
                             }
                         }
                         .pickerStyle(.menu)
-                        Picker("Divide into states", selection: $subdivisionScope) {
+                        Text(Self.subdivisionSettingTitle)
+                            .font(.subheadline.weight(.semibold))
+                        Picker(Self.subdivisionSettingTitle, selection: $subdivisionScope) {
                             ForEach(ScratchPosterSubdivisionScope.allCases) { option in
                                 Text(option.displayName).tag(option)
                             }
