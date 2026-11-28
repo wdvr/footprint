@@ -245,10 +245,64 @@ enum JourneyLegGeometry {
     static let subdivisions = 16
 
     static func points(trail: [GeoPoint], tip: GeoPoint?) -> [GeoPoint] {
+        points(trail: trail, tip: tip, subdivisions: subdivisions)
+    }
+
+    /// The same arc with its resolution priced by the leg's length against the
+    /// visible span: a segment should span a small, roughly constant share of the
+    /// screen, so a world-crossing leg at world zoom needs few points (the arc is
+    /// nearly straight on screen) while a short hop under a tight camera gets the
+    /// full curve. Rebuilding a fixed dense arc every frame at far zoom was pure
+    /// waste; this keeps the per-frame cost proportional to what is visible.
+    static func points(trail: [GeoPoint], tip: GeoPoint?, latitudeDelta: Double) -> [GeoPoint] {
         guard let tip, let last = trail.last, tip != last else { return [] }
-        return (0...subdivisions).map {
-            last.interpolated(to: tip, fraction: Double($0) / Double(subdivisions))
+        return points(trail: trail, tip: tip,
+                      subdivisions: subdivisions(legDegrees: last.angularDistanceDegrees(to: tip),
+                                                 spanDegrees: latitudeDelta))
+    }
+
+    static func points(trail: [GeoPoint], tip: GeoPoint?, subdivisions count: Int) -> [GeoPoint] {
+        guard let tip, let last = trail.last, tip != last else { return [] }
+        return (0...count).map {
+            last.interpolated(to: tip, fraction: Double($0) / Double(count))
         }
+    }
+
+    /// Segments for a leg of `legDegrees` seen across a `spanDegrees` window: about
+    /// one segment per twentieth of the window, clamped so tiny hops stay cheap
+    /// and huge legs stay bounded.
+    static func subdivisions(legDegrees: Double, spanDegrees: Double) -> Int {
+        guard spanDegrees > 0, legDegrees > 0 else { return subdivisions }
+        // The epsilon keeps a leg whose computed angle lands a hair above an
+        // exact segment boundary from jumping a whole segment.
+        return min(48, max(4, Int(ceil(20 * legDegrees / spanDegrees - 1e-9))))
+    }
+}
+
+/// The settled trail's drawn points: each leg of the journey replaced by its
+/// great-circle arc, with the arc resolution priced by the leg's length (about a
+/// point every 1.5 degrees, capped per leg) and the whole path thinned evenly if a
+/// very long journey would exceed the point budget. The trail used to be an
+/// `MKGeodesicPolyline`, leaving both the interpolation and the rasterization to
+/// MapKit's tile pipeline; pre-interpolating keeps the point count, and therefore
+/// the redraw cost when the trail grows, bounded and known.
+enum JourneyTrailGeometry {
+    static let maxPointsPerLeg = 24
+    static let maxTotalPoints = 900
+
+    static func points(for trail: [GeoPoint]) -> [GeoPoint] {
+        guard let first = trail.first else { return [] }
+        var result = [first]
+        for (a, b) in zip(trail, trail.dropFirst()) where a != b {
+            let degrees = a.angularDistanceDegrees(to: b)
+            let segments = min(maxPointsPerLeg, max(1, Int(ceil(degrees / 1.5))))
+            for i in 1...segments {
+                result.append(a.interpolated(to: b, fraction: Double(i) / Double(segments)))
+            }
+        }
+        guard result.count > maxTotalPoints else { return result }
+        let step = Double(result.count - 1) / Double(maxTotalPoints - 1)
+        return (0..<maxTotalPoints).map { result[Int((Double($0) * step).rounded())] }
     }
 }
 
@@ -262,7 +316,7 @@ enum JourneyLegGeometry {
 /// the visible line ended at the last settled stop, one leg behind the playhead.
 /// This overlay is added once per leg, updated in place, and removed only when the
 /// leg completes (its points then join the settled trail).
-final class JourneyLegOverlay: NSObject, MKOverlay {
+class JourneyLegOverlay: NSObject, MKOverlay {
     private(set) var points: [CLLocationCoordinate2D] = []
 
     var coordinate: CLLocationCoordinate2D {
@@ -299,21 +353,144 @@ final class JourneyLegRenderer: MKOverlayRenderer {
         }
         context.addPath(path)
         context.setStrokeColor(UIColor.systemOrange.cgColor)
-        context.setLineWidth(JourneyLineStyle.lineWidth / zoomScale)
+        context.setLineWidth(JourneyLineStyle.width(forZoomScale: zoomScale) / zoomScale)
         context.setLineCap(.round)
         context.setLineJoin(.round)
         context.strokePath()
     }
 }
 
-/// The journey line's style: ONE constant width in screen points for both the settled
-/// trail and the moving leg, at every zoom. (The pre-#145 design rebuilt one
-/// world-spanning geodesic overlay every frame; MapKit rasterized it from coarse
-/// tiles, which is why the line showed as thick red/orange bands or not at all.
-/// #145 split trail and leg into stable overlays; this constant keeps their widths
-/// from ever drifting apart or scaling with zoom.)
+/// The settled trail as a persistent overlay, sharing the leg overlay's
+/// mutate-in-place machinery: when a new stop settles, only the grown end of the
+/// trail changes, and the renderer redraws just the dirty rect instead of
+/// re-rasterizing a world-spanning overlay.
+final class JourneyTrailOverlay: JourneyLegOverlay {}
+
+/// Draws the trail's CURRENT points with the pink-to-orange-to-yellow gradient
+/// along the path, at the same zoom-mapped width as the leg. This replaces
+/// `MKGradientPolylineRenderer`, whose stroke is rasterized into MapKit's zoom
+/// tiles: while the follow camera zooms, stale tiles are scaled rather than
+/// redrawn, so the width the line had when the camera was in close persisted,
+/// magnified, when it pulled far out (owner report, Nov 28 2026: lines "remain
+/// thick from zooming in and not resizing"). A custom renderer computes its
+/// width from the live zoom scale on every draw, so it cannot drift.
+final class JourneyTrailRenderer: MKOverlayRenderer {
+    private static let gradientColors: [UIColor] = [.systemPink, .systemOrange, .systemYellow]
+    private static let gradientLocations: [CGFloat] = [0, 0.6, 1]
+
+    override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
+        guard let trail = overlay as? JourneyTrailOverlay, trail.points.count >= 2 else { return }
+        let pts = trail.points.map { point(for: MKMapPoint($0)) }
+        context.setLineWidth(JourneyLineStyle.width(forZoomScale: zoomScale) / zoomScale)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+        for i in 1..<pts.count {
+            context.setStrokeColor(Self.color(at: CGFloat(i) / CGFloat(pts.count - 1)).cgColor)
+            context.beginPath()
+            context.move(to: pts[i - 1])
+            context.addLine(to: pts[i])
+            context.strokePath()
+        }
+    }
+
+    /// The gradient color at path fraction `t` (0 = journey start, 1 = the head).
+    static func color(at t: CGFloat) -> UIColor {
+        let stops = zip(gradientLocations, gradientColors).map { ($0, $1) }
+        guard t > 0 else { return gradientColors[0] }
+        guard t < 1 else { return gradientColors[gradientColors.count - 1] }
+        for i in 1..<stops.count where t <= stops[i].0 {
+            let (t0, c0) = stops[i - 1]
+            let (t1, c1) = stops[i]
+            let f = (t - t0) / (t1 - t0)
+            var r0: CGFloat = 0, g0: CGFloat = 0, b0: CGFloat = 0, a0: CGFloat = 0
+            var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+            c0.getRed(&r0, green: &g0, blue: &b0, alpha: &a0)
+            c1.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
+            return UIColor(red: r0 + (r1 - r0) * f, green: g0 + (g1 - g0) * f,
+                           blue: b0 + (b1 - b0) * f, alpha: a0 + (a1 - a0) * f)
+        }
+        return gradientColors[gradientColors.count - 1]
+    }
+}
+
+/// The journey line's style: one width mapping shared by the settled trail and
+/// the moving leg, so the two can never drift apart. The width is in SCREEN
+/// points and tracks the map's scale: full weight (`lineWidth`) when zoomed in,
+/// a hairline (`farWidth`) at world view, log-linear between. (The pre-#145
+/// design rebuilt one world-spanning geodesic overlay every frame; MapKit
+/// rasterized it from coarse tiles, which is why the line showed as thick
+/// red/orange bands or not at all. #145 split trail and leg into stable
+/// overlays; the leg got a custom renderer in the 2806 follow-up, and this
+/// mapping keeps both lines proportional at every zoom.)
 enum JourneyLineStyle {
     static let lineWidth: CGFloat = 4
+    static let farWidth: CGFloat = 1.75
+    /// Zoom scales (screen points per map point) bracketing the mapping: at or
+    /// above the close scale the line is full width, at or below the far scale
+    /// it is `farWidth`. A world view sits near 2e-6; playback's tightest
+    /// framing (a 10-degree span) near 1e-4.
+    static let closeZoomScale: CGFloat = 2e-4
+    static let farZoomScale: CGFloat = 4e-6
+
+    static func width(forZoomScale zoomScale: MKZoomScale) -> CGFloat {
+        let z = CGFloat(zoomScale)
+        guard z.isFinite, z > 0 else { return lineWidth }
+        if z >= closeZoomScale { return lineWidth }
+        if z <= farZoomScale { return farWidth }
+        let t = (log(z) - log(farZoomScale)) / (log(closeZoomScale) - log(farZoomScale))
+        return farWidth + (lineWidth - farWidth) * t
+    }
+}
+
+/// Which of the earned, revealed landmarks stand on the map at a given framing.
+/// Pure, so the density rules are testable without a map:
+/// - Tier gate by span: past `countryOnlySpan` degrees only country icons show;
+///   past `subdivisionSpan`, country + subdivision; closer in, all tiers.
+/// - Only landmarks inside the visible region (plus a small margin) are candidates.
+/// - Priority is tier first (country before subdivision before city), then
+///   nearest the view center; a greedy spacing pass drops any icon that would
+///   land within `spacingFraction` of the span from an accepted one, and the
+///   total is capped at `maxShown`, so icons never pile up at any zoom.
+enum LandmarkDisplaySelector {
+    static let countryOnlySpan = 30.0
+    static let subdivisionSpan = 9.0
+    static let maxShown = 40
+    static let spacingFraction = 0.07
+
+    static func select(_ landmarks: [Landmark], center: GeoPoint,
+                       latitudeDelta: Double, longitudeDelta: Double) -> [Landmark] {
+        guard latitudeDelta > 0, longitudeDelta > 0 else { return [] }
+        let maxTier: Landmark.Tier = latitudeDelta > countryOnlySpan ? .country
+            : (latitudeDelta > subdivisionSpan ? .subdivision : .city)
+        let halfLat = latitudeDelta * 0.6
+        let halfLon = longitudeDelta * 0.6
+        let candidates = landmarks.filter { landmark in
+            landmark.tier <= maxTier
+                && abs(landmark.coordinate.latitude - center.latitude) <= halfLat
+                && longitudeDistance(landmark.coordinate.longitude, center.longitude) <= halfLon
+        }
+        let sorted = candidates.sorted { a, b in
+            if a.tier != b.tier { return a.tier < b.tier }
+            return a.coordinate.distanceMeters(to: center) < b.coordinate.distanceMeters(to: center)
+        }
+        let minSeparation = max(latitudeDelta, longitudeDelta) * spacingFraction
+        var accepted: [Landmark] = []
+        for landmark in sorted {
+            if accepted.count >= maxShown { break }
+            let crowded = accepted.contains { other in
+                abs(other.coordinate.latitude - landmark.coordinate.latitude) < minSeparation
+                    && longitudeDistance(other.coordinate.longitude, landmark.coordinate.longitude)
+                        * cos(landmark.coordinate.latitude * .pi / 180) < minSeparation
+            }
+            if !crowded { accepted.append(landmark) }
+        }
+        return accepted
+    }
+
+    private static func longitudeDistance(_ a: Double, _ b: Double) -> Double {
+        let d = abs(a - b)
+        return min(d, 360 - d)
+    }
 }
 
 /// A map view that displays country boundaries with visited status highlighting
@@ -336,6 +513,8 @@ struct CountryMapView: UIViewRepresentable {
     var journeyTip: GeoPoint? = nil
     /// Timeline playback: landmarks to stand on the map.
     var landmarks: [Landmark] = []
+    /// Timeline playback: first-visit flag pins for the countries landed in so far.
+    var firstVisitPins: [FirstVisitPin] = []
     var cityPins: [CityMapPin] = []
 
     func makeUIView(context: Context) -> MKMapView {
@@ -414,6 +593,7 @@ struct CountryMapView: UIViewRepresentable {
 
         context.coordinator.updateJourney(trail: journeyTrail, tip: journeyTip, in: mapView)
         context.coordinator.updateLandmarks(landmarks, in: mapView)
+        context.coordinator.updateFirstVisitPins(firstVisitPins, in: mapView)
 
         // Update photo pins
         context.coordinator.updatePhotoPins(in: mapView, show: showPhotoPins)
@@ -441,7 +621,7 @@ struct CountryMapView: UIViewRepresentable {
         var shownCityPins: Set<CityMapPin> = []
         var hasSetInitialRegion: Bool = false
         var hasRenderedColors = false
-        private var journeyTrailLine: MKGeodesicPolyline?
+        private var journeyTrailOverlay: JourneyTrailOverlay?
         private var journeyLegOverlay: JourneyLegOverlay?
         private var journeyHead: JourneyHeadAnnotation?
         private var shownJourneyTrail: [GeoPoint] = []
@@ -451,6 +631,7 @@ struct CountryMapView: UIViewRepresentable {
         /// True once the user moves the map themselves; following resumes on a new journey.
         private var journeyFollowDisabled = false
         private var landmarkAnnotations: [String: LandmarkAnnotation] = [:]
+        private var firstVisitAnnotations: [String: FirstVisitAnnotation] = [:]
 
         init(_ parent: CountryMapView) {
             self.parent = parent
@@ -658,13 +839,27 @@ struct CountryMapView: UIViewRepresentable {
         func updateJourney(trail: [GeoPoint], tip: GeoPoint?, in mapView: MKMapView) {
             if trail != shownJourneyTrail {
                 shownJourneyTrail = trail
-                if let journeyTrailLine { mapView.removeOverlay(journeyTrailLine) }
-                journeyTrailLine = nil
-                if trail.count >= 2 {
-                    let coordinates = trail.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
-                    let line = MKGeodesicPolyline(coordinates: coordinates, count: coordinates.count)
-                    mapView.addOverlay(line, level: .aboveLabels)
-                    journeyTrailLine = line
+                // The settled trail: ONE persistent overlay of pre-interpolated
+                // arc points, mutated in place when a stop settles (the same
+                // pattern as the leg). The geodesic polyline it replaces was
+                // torn down and rebuilt whole at every new stop, and its
+                // tile-rasterized gradient stroke is what stayed thick and
+                // lagged when the camera pulled far out.
+                let coordinates = JourneyTrailGeometry.points(for: trail)
+                    .map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+                if coordinates.count >= 2 {
+                    if let journeyTrailOverlay {
+                        let dirty = journeyTrailOverlay.update(points: coordinates)
+                        mapView.renderer(for: journeyTrailOverlay)?.setNeedsDisplay(dirty)
+                    } else {
+                        let overlay = JourneyTrailOverlay()
+                        _ = overlay.update(points: coordinates)
+                        journeyTrailOverlay = overlay
+                        mapView.addOverlay(overlay, level: .aboveLabels)
+                    }
+                } else if let journeyTrailOverlay {
+                    mapView.removeOverlay(journeyTrailOverlay)
+                    self.journeyTrailOverlay = nil
                 }
             }
 
@@ -672,7 +867,8 @@ struct CountryMapView: UIViewRepresentable {
             // frame (see JourneyLegOverlay). It is added when a leg starts and
             // removed only when the head settles (the segment is then part of the
             // trail), never torn down and rebuilt per frame.
-            let legPoints = JourneyLegGeometry.points(trail: trail, tip: tip)
+            let legPoints = JourneyLegGeometry.points(trail: trail, tip: tip,
+                                                      latitudeDelta: mapView.region.span.latitudeDelta)
             if legPoints.count >= 2 {
                 let coordinates = legPoints.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
                 if let journeyLegOverlay {
@@ -746,6 +942,15 @@ struct CountryMapView: UIViewRepresentable {
         }
 
         func updateLandmarks(_ landmarks: [Landmark], in mapView: MKMapView) {
+            // Density gate: which of the earned landmarks stand at the current
+            // framing (tier by zoom, spacing, cap), so the map never piles up.
+            let region = mapView.region
+            let landmarks = LandmarkDisplaySelector.select(
+                landmarks,
+                center: GeoPoint(latitude: region.center.latitude, longitude: region.center.longitude),
+                latitudeDelta: region.span.latitudeDelta,
+                longitudeDelta: region.span.longitudeDelta
+            )
             let wanted = Set(landmarks.map(\.id))
             let stale = landmarkAnnotations.filter { !wanted.contains($0.key) }
             if !stale.isEmpty {
@@ -755,6 +960,19 @@ struct CountryMapView: UIViewRepresentable {
             let added = landmarks.filter { landmarkAnnotations[$0.id] == nil }.map(LandmarkAnnotation.init)
             guard !added.isEmpty else { return }
             added.forEach { landmarkAnnotations[$0.landmark.id] = $0 }
+            mapView.addAnnotations(added)
+        }
+
+        func updateFirstVisitPins(_ pins: [FirstVisitPin], in mapView: MKMapView) {
+            let wanted = Set(pins.map(\.countryCode))
+            let stale = firstVisitAnnotations.filter { !wanted.contains($0.key) }
+            if !stale.isEmpty {
+                mapView.removeAnnotations(Array(stale.values))
+                stale.keys.forEach { firstVisitAnnotations[$0] = nil }
+            }
+            let added = pins.filter { firstVisitAnnotations[$0.countryCode] == nil }.map(FirstVisitAnnotation.init)
+            guard !added.isEmpty else { return }
+            added.forEach { firstVisitAnnotations[$0.pin.countryCode] = $0 }
             mapView.addAnnotations(added)
         }
 
@@ -770,19 +988,16 @@ struct CountryMapView: UIViewRepresentable {
                 return renderer
             }
 
-            if overlay is JourneyLegOverlay {
-                // The moving leg: drawn from the overlay's current points at the
-                // same constant screen width as the trail.
-                return JourneyLegRenderer(overlay: overlay)
+            if overlay is JourneyTrailOverlay {
+                // The settled trail (checked before its base class): drawn from
+                // the overlay's current points at the zoom-mapped width.
+                return JourneyTrailRenderer(overlay: overlay)
             }
 
-            if let line = overlay as? MKGeodesicPolyline {
-                let renderer = MKGradientPolylineRenderer(polyline: line)
-                renderer.setColors([.systemPink, .systemOrange, .systemYellow], locations: [0, 0.6, 1])
-                renderer.lineWidth = JourneyLineStyle.lineWidth
-                renderer.lineCap = .round
-                renderer.lineJoin = .round
-                return renderer
+            if overlay is JourneyLegOverlay {
+                // The moving leg: drawn from the overlay's current points at the
+                // same zoom-mapped width as the trail.
+                return JourneyLegRenderer(overlay: overlay)
             }
             if let multiPolygon = overlay as? MKMultiPolygon {
                 let renderer = MKMultiPolygonRenderer(multiPolygon: multiPolygon)
@@ -884,6 +1099,13 @@ struct CountryMapView: UIViewRepresentable {
                 return view
             }
 
+            if annotation is FirstVisitAnnotation {
+                let view = mapView.dequeueReusableAnnotationView(withIdentifier: FirstVisitAnnotationView.reuseIdentifier)
+                    ?? FirstVisitAnnotationView(annotation: annotation, reuseIdentifier: FirstVisitAnnotationView.reuseIdentifier)
+                view.annotation = annotation
+                return view
+            }
+
             if annotation is JourneyHeadAnnotation {
                 let identifier = "JourneyHead"
                 let view = mapView.dequeueReusableAnnotationView(withIdentifier: identifier)
@@ -971,6 +1193,7 @@ struct CountryMapView: UIViewRepresentable {
         func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
             for view in views {
                 (view as? LandmarkAnnotationView)?.popIn()
+                (view as? FirstVisitAnnotationView)?.popIn()
             }
         }
 

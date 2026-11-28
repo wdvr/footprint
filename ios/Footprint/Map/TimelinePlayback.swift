@@ -130,6 +130,21 @@ struct GeoPoint: Equatable, Hashable, Sendable {
         return ring.indices.map { (ring[$0], ring[($0 + 1) % ring.count]) }
     }
 
+    /// Great-circle distance in meters (haversine).
+    func distanceMeters(to other: GeoPoint) -> Double {
+        let earthRadius = 6_371_000.0
+        let dLat = (other.latitude - latitude) * .pi / 180
+        let dLon = (other.longitude - longitude) * .pi / 180
+        let a = sin(dLat / 2) * sin(dLat / 2)
+            + cos(latitude * .pi / 180) * cos(other.latitude * .pi / 180) * sin(dLon / 2) * sin(dLon / 2)
+        return 2 * earthRadius * asin(min(1, sqrt(a)))
+    }
+
+    /// Great-circle central angle in degrees.
+    func angularDistanceDegrees(to other: GeoPoint) -> Double {
+        distanceMeters(to: other) / 111_194.9266
+    }
+
     /// Point `fraction` of the way along the great circle to `other`, so legs bend like flight paths
     /// and cross the antimeridian the short way.
     func interpolated(to other: GeoPoint, fraction: Double) -> GeoPoint {
@@ -147,6 +162,25 @@ struct GeoPoint: Equatable, Hashable, Sendable {
     }
 }
 
+/// One recorded visit with a real location: a visited gazetteer city or a cluster of
+/// geotagged photos. Landmark earning is judged against these points, never against
+/// region membership: being somewhere in France is not being at the Eiffel Tower.
+struct VisitPoint: Equatable, Sendable {
+    let coordinate: GeoPoint
+    /// When the visit happened; `distantPast` when the evidence carries no date.
+    let date: Date
+}
+
+/// Flag emoji for an ISO country code (regional indicator pair).
+enum CountryFlag {
+    static func emoji(for countryCode: String) -> String {
+        countryCode.uppercased().unicodeScalars
+            .compactMap { UnicodeScalar(127_397 + $0.value) }
+            .map(String.init)
+            .joined()
+    }
+}
+
 /// Playback state for the timeline: a continuous position along the stops, so every tick moves
 /// the journey forward however few places there are.
 struct TimelinePlayback: Equatable, Sendable {
@@ -157,6 +191,9 @@ struct TimelinePlayback: Equatable, Sendable {
     /// How the stops share the playback time; recomputed whenever the stops change (the
     /// view fills in their coordinates after creating the playback).
     private(set) var pacing: PlaybackPacing
+    /// Recorded visits with real coordinates, filled in by the view after creation
+    /// (like the stops' coordinates). Landmarks are earned against these points.
+    var visitPoints: [VisitPoint] = []
     /// -1 before the first stop appears; `k + f` means stops 0...k are shown and the line is `f` of
     /// the way to stop k+1.
     private(set) var position: Double = -1
@@ -289,19 +326,33 @@ struct TimelinePlayback: Equatable, Sendable {
         return codes
     }
 
-    /// Landmarks whose place has appeared: a landmark tied to a subdivision waits for that
-    /// subdivision when the country's subdivisions are being revealed, otherwise the country suffices.
+    /// Landmarks the journey has earned AND reached. Earning is spatial (the 15 km rule in
+    /// `Landmark.earnedDate`): a landmark counts only when a recorded visit actually came
+    /// within about 15 km of it, so a trip to Provence never earns the Eiffel Tower.
+    /// The reveal moment is the first stop of the landmark's own place (its subdivision
+    /// when the timeline tracks it, else its country) dated on or after the earning visit;
+    /// failing that, the place's last stop, so an earned landmark always shows by the end
+    /// and never vanishes as later stops appear.
     func visibleLandmarks(from catalog: [Landmark] = Landmark.catalog) -> [Landmark] {
-        let shown = revealedStops
-        let countries = Set(shown.map(\.countryCode))
-        let subdivisions = Set(shown.filter { !$0.isCountry }.map { "\($0.countryCode)-\($0.regionCode)" })
-        // Judged over the whole timeline, so a landmark never vanishes as later stops appear.
-        let countriesWithSubdivisions = Set(stops.filter { !$0.isCountry }.map(\.countryCode))
-        return catalog.filter { landmark in
-            guard countries.contains(landmark.countryCode) else { return false }
-            guard let sub = landmark.subdivisionCode, countriesWithSubdivisions.contains(landmark.countryCode) else { return true }
-            return subdivisions.contains("\(landmark.countryCode)-\(sub)")
+        catalog.filter { landmark in
+            guard let earned = landmark.earnedDate(among: visitPoints) else { return false }
+            let scoped = scopedStopIndices(for: landmark)
+            guard let last = scoped.last else { return false }
+            let reveal = scoped.first { stops[$0].date >= earned } ?? last
+            return revealedCount > reveal
         }
+    }
+
+    /// Indices of the stops that stand for a landmark's place: its subdivision's stops
+    /// when the timeline has them, otherwise its country's stops.
+    private func scopedStopIndices(for landmark: Landmark) -> [Int] {
+        if let sub = landmark.subdivisionCode {
+            let subStops = stops.indices.filter {
+                !stops[$0].isCountry && stops[$0].countryCode == landmark.countryCode && stops[$0].regionCode == sub
+            }
+            if !subStops.isEmpty { return subStops }
+        }
+        return stops.indices.filter { stops[$0].countryCode == landmark.countryCode }
     }
 }
 
@@ -369,62 +420,184 @@ extension TimelinePlayback {
     }
 }
 
-/// A famous sight drawn on the playback map as a 2.5D cartoon once its place has been visited.
+/// A famous sight drawn on the playback map as a 2.5D cartoon once a recorded visit
+/// has actually come within about 15 km of it (see `earnedDate(among:)`).
 struct Landmark: Identifiable, Hashable, Sendable {
     enum Style: String, CaseIterable, Sendable {
         case latticeTower, clockTower, statue, pyramid, dome, pagoda, sails, arena, gate, peak, wall, bridge,
              temple, windmill, spire, atomium
     }
 
+    /// Display tier, finest place the landmark belongs to. The map reveals tiers by
+    /// zoom (see `LandmarkDisplaySelector`): country icons carry the far view,
+    /// subdivision icons the regional view, city icons the close view, so the map
+    /// never piles up.
+    enum Tier: Int, Comparable, Sendable {
+        case country = 0
+        case subdivision = 1
+        case city = 2
+
+        static func < (lhs: Tier, rhs: Tier) -> Bool { lhs.rawValue < rhs.rawValue }
+    }
+
     let id: String
     let name: String
     let countryCode: String
     let subdivisionCode: String?
+    /// The city the landmark stands in, when it is a city sight. A landmark with a
+    /// city is city tier even when its subdivision is also recorded.
+    let cityName: String?
     let coordinate: GeoPoint
     let style: Style
 
     init(_ id: String, _ name: String, _ countryCode: String, _ subdivisionCode: String? = nil,
-         _ latitude: Double, _ longitude: Double, _ style: Style) {
+         _ latitude: Double, _ longitude: Double, _ style: Style, city: String? = nil) {
         self.id = id
         self.name = name
         self.countryCode = countryCode
         self.subdivisionCode = subdivisionCode
+        self.cityName = city
         self.coordinate = GeoPoint(latitude: latitude, longitude: longitude)
         self.style = style
     }
 
+    var tier: Tier {
+        if cityName != nil { return .city }
+        return subdivisionCode == nil ? .country : .subdivision
+    }
+
+    /// How close a recorded visit must come for the landmark to count as visited:
+    /// about 15 km (owner's rule, Nov 28 2026: "visiting France is not Eiffel Tower").
+    static let earningRadiusMeters: Double = 15_000
+
+    /// The date of the earliest recorded visit within `earningRadiusMeters` of this
+    /// landmark, or nil when no recorded visit ever came that close.
+    func earnedDate(among points: [VisitPoint]) -> Date? {
+        var earliest: Date?
+        for point in points where point.coordinate.distanceMeters(to: coordinate) <= Self.earningRadiusMeters {
+            if earliest == nil || point.date < earliest! { earliest = point.date }
+        }
+        return earliest
+    }
+
     static let catalog: [Landmark] = [
-        Landmark("eiffel", "Eiffel Tower", "FR", nil, 48.8584, 2.2945, .latticeTower),
-        Landmark("bigben", "Big Ben", "GB", nil, 51.5007, -0.1246, .clockTower),
-        Landmark("liberty", "Statue of Liberty", "US", "NY", 40.6892, -74.0445, .statue),
-        Landmark("goldengate", "Golden Gate Bridge", "US", "CA", 37.8080, -122.4750, .bridge),
-        Landmark("gatewayarch", "Gateway Arch", "US", "MO", 38.6247, -90.1848, .gate),
-        Landmark("cntower", "CN Tower", "CA", "ON", 43.6426, -79.3871, .spire),
+        // France / Benelux / Britain & Ireland
+        Landmark("eiffel", "Eiffel Tower", "FR", nil, 48.8584, 2.2945, .latticeTower, city: "Paris"),
+        Landmark("montsaintmichel", "Mont Saint-Michel", "FR", nil, 48.6361, -1.5115, .spire),
+        Landmark("kinderdijk", "Kinderdijk Windmills", "NL", nil, 51.8838, 4.6394, .windmill),
+        Landmark("atomium", "Atomium", "BE", nil, 50.8949, 4.3415, .atomium, city: "Brussels"),
+        Landmark("bigben", "Big Ben", "GB", nil, 51.5007, -0.1246, .clockTower, city: "London"),
+        Landmark("edinburghcastle", "Edinburgh Castle", "GB", nil, 55.9486, -3.1999, .temple, city: "Edinburgh"),
+        Landmark("cliffsofmoher", "Cliffs of Moher", "IE", nil, 52.9362, -9.4708, .peak),
+        // Iberia & Italy
+        Landmark("belem", "Belém Tower", "PT", nil, 38.6916, -9.2160, .spire),
+        Landmark("sagrada", "Sagrada Família", "ES", nil, 41.4036, 2.1744, .spire, city: "Barcelona"),
+        Landmark("alhambra", "Alhambra", "ES", nil, 37.1760, -3.5881, .temple, city: "Granada"),
+        Landmark("colosseum", "Colosseum", "IT", nil, 41.8902, 12.4922, .arena, city: "Rome"),
+        Landmark("leaningtower", "Leaning Tower of Pisa", "IT", nil, 43.7230, 10.3966, .spire, city: "Pisa"),
+        Landmark("rialto", "Rialto Bridge", "IT", nil, 45.4379, 12.3359, .bridge, city: "Venice"),
+        // Central & Eastern Europe, Nordics
+        Landmark("brandenburg", "Brandenburg Gate", "DE", nil, 52.5163, 13.3777, .gate, city: "Berlin"),
+        Landmark("neuschwanstein", "Neuschwanstein Castle", "DE", "BY", 47.5576, 10.7498, .dome),
+        Landmark("stephansdom", "St Stephen's Cathedral", "AT", nil, 48.2085, 16.3731, .spire),
+        Landmark("hallstatt", "Hallstatt", "AT", nil, 47.5622, 13.6493, .peak),
+        Landmark("matterhorn", "Matterhorn", "CH", nil, 45.9817, 7.6778, .peak),
+        Landmark("wawel", "Wawel Castle", "PL", nil, 50.0540, 19.9354, .dome),
+        Landmark("charlesbridge", "Charles Bridge", "CZ", nil, 50.0865, 14.4114, .bridge),
+        Landmark("parliamentbudapest", "Hungarian Parliament", "HU", nil, 47.5069, 19.0456, .dome),
+        Landmark("dubrovnik", "Dubrovnik Old Town", "HR", nil, 42.6407, 18.1100, .wall),
+        Landmark("parthenon", "Parthenon", "GR", nil, 37.9715, 23.7267, .temple, city: "Athens"),
+        Landmark("santorini", "Santorini", "GR", nil, 36.4618, 25.3753, .dome, city: "Oia"),
+        Landmark("littlemermaid", "The Little Mermaid", "DK", nil, 55.6929, 12.5993, .statue),
+        Landmark("stockholmstadshus", "Stockholm City Hall", "SE", nil, 59.3275, 18.0550, .spire),
+        Landmark("helsinkicathedral", "Helsinki Cathedral", "FI", nil, 60.1704, 24.9522, .dome),
+        Landmark("geiranger", "Geirangerfjord", "NO", nil, 62.0950, 7.0050, .peak),
+        Landmark("kirkjufell", "Kirkjufell", "IS", nil, 64.9417, -23.3069, .peak),
+        Landmark("stbasil", "St Basil's Cathedral", "RU", nil, 55.7525, 37.6231, .dome, city: "Moscow"),
+        Landmark("hagiasophia", "Hagia Sophia", "TR", nil, 41.0086, 28.9802, .dome, city: "Istanbul"),
+        // North America
+        Landmark("washingtonmonument", "Washington Monument", "US", nil, 38.8895, -77.0353, .spire),
+        Landmark("liberty", "Statue of Liberty", "US", "NY", 40.6892, -74.0445, .statue, city: "New York"),
+        Landmark("goldengate", "Golden Gate Bridge", "US", "CA", 37.8080, -122.4750, .bridge, city: "San Francisco"),
+        Landmark("gatewayarch", "Gateway Arch", "US", "MO", 38.6247, -90.1848, .gate, city: "St. Louis"),
+        Landmark("spaceneedle", "Space Needle", "US", "WA", 47.6205, -122.3493, .spire, city: "Seattle"),
+        Landmark("cloudgate", "Cloud Gate", "US", "IL", 41.8827, -87.6233, .dome, city: "Chicago"),
+        Landmark("vegassign", "Welcome to Las Vegas Sign", "US", "NV", 36.0820, -115.1728, .gate, city: "Las Vegas"),
+        Landmark("grandcanyon", "Grand Canyon", "US", "AZ", 36.1069, -112.1129, .peak),
+        Landmark("rushmore", "Mount Rushmore", "US", "SD", 43.8791, -103.4591, .peak),
+        Landmark("yellowstone", "Old Faithful", "US", "WY", 44.4605, -110.8281, .peak),
+        Landmark("denali", "Denali", "US", "AK", 63.0695, -151.0070, .peak),
+        Landmark("diamondhead", "Diamond Head", "US", "HI", 21.2610, -157.8030, .peak),
+        Landmark("cntower", "CN Tower", "CA", "ON", 43.6426, -79.3871, .spire, city: "Toronto"),
+        Landmark("niagara", "Niagara Falls", "CA", "ON", 43.0896, -79.0849, .sails),
+        Landmark("whistler", "Whistler", "CA", "BC", 50.1163, -122.9574, .peak),
+        Landmark("lakelouise", "Lake Louise", "CA", "AB", 51.4254, -116.1773, .peak),
         Landmark("chichenitza", "Chichén Itzá", "MX", "YUC", 20.6843, -88.5678, .pyramid),
-        Landmark("christ", "Christ the Redeemer", "BR", "RJ", -22.9519, -43.2105, .statue),
+        Landmark("angel", "Ángel de la Independencia", "MX", nil, 19.4270, -99.1677, .statue, city: "Mexico City"),
+        // South America
+        Landmark("christ", "Christ the Redeemer", "BR", "RJ", -22.9519, -43.2105, .statue, city: "Rio de Janeiro"),
         Landmark("machupicchu", "Machu Picchu", "PE", nil, -13.1631, -72.5450, .peak),
         Landmark("obelisco", "Obelisco", "AR", nil, -34.6037, -58.3816, .spire),
-        Landmark("giza", "Pyramids of Giza", "EG", nil, 29.9792, 31.1342, .pyramid),
+        Landmark("iguazu", "Iguazú Falls", "AR", nil, -25.6953, -54.4367, .peak, city: "Puerto Iguazú"),
+        Landmark("torresdelpaine", "Torres del Paine", "CL", nil, -50.9423, -72.9489, .peak),
+        // Africa & Middle East
+        Landmark("giza", "Pyramids of Giza", "EG", nil, 29.9792, 31.1342, .pyramid, city: "Giza"),
         Landmark("tablemountain", "Table Mountain", "ZA", nil, -33.9628, 18.4098, .peak),
         Landmark("kilimanjaro", "Kilimanjaro", "TZ", nil, -3.0674, 37.3556, .peak),
+        Landmark("mountkenya", "Mount Kenya", "KE", nil, -0.1521, 37.3084, .peak),
         Landmark("petra", "Petra", "JO", nil, 30.3285, 35.4444, .temple),
-        Landmark("burj", "Burj Khalifa", "AE", nil, 25.1972, 55.2744, .spire),
-        Landmark("tajmahal", "Taj Mahal", "IN", nil, 27.1751, 78.0421, .dome),
+        Landmark("burj", "Burj Khalifa", "AE", nil, 25.1972, 55.2744, .spire, city: "Dubai"),
+        // Asia
+        Landmark("tajmahal", "Taj Mahal", "IN", nil, 27.1751, 78.0421, .dome, city: "Agra"),
         Landmark("greatwall", "Great Wall", "CN", nil, 40.4319, 116.5704, .wall),
         Landmark("fuji", "Mount Fuji", "JP", nil, 35.3606, 138.7274, .peak),
-        Landmark("gyeongbokgung", "Gyeongbokgung", "KR", nil, 37.5796, 126.9770, .pagoda),
-        Landmark("taipei101", "Taipei 101", "TW", nil, 25.0340, 121.5645, .pagoda),
+        Landmark("fushimiinari", "Fushimi Inari Shrine", "JP", nil, 34.9671, 135.7727, .gate, city: "Kyoto"),
+        Landmark("sensoji", "Sensō-ji", "JP", nil, 35.7148, 139.7967, .pagoda, city: "Tokyo"),
+        Landmark("itsukushima", "Itsukushima Shrine", "JP", nil, 34.2955, 132.3193, .gate, city: "Hatsukaichi"),
+        Landmark("gyeongbokgung", "Gyeongbokgung", "KR", nil, 37.5796, 126.9770, .pagoda, city: "Seoul"),
+        Landmark("taipei101", "Taipei 101", "TW", nil, 25.0340, 121.5645, .pagoda, city: "Taipei"),
         Landmark("angkor", "Angkor Wat", "KH", nil, 13.4125, 103.8670, .pagoda),
+        Landmark("grandpalace", "Grand Palace", "TH", nil, 13.7500, 100.4913, .pagoda, city: "Bangkok"),
+        Landmark("halongbay", "Ha Long Bay", "VN", nil, 20.9513, 107.0766, .peak),
         Landmark("borobudur", "Borobudur", "ID", nil, -7.6079, 110.2038, .pagoda),
-        Landmark("petronas", "Petronas Towers", "MY", nil, 3.1579, 101.7116, .spire),
-        Landmark("operahouse", "Sydney Opera House", "AU", "NSW", -33.8568, 151.2153, .sails),
-        Landmark("colosseum", "Colosseum", "IT", nil, 41.8902, 12.4922, .arena),
-        Landmark("parthenon", "Parthenon", "GR", nil, 37.9715, 23.7267, .temple),
-        Landmark("sagrada", "Sagrada Família", "ES", nil, 41.4036, 2.1744, .spire),
-        Landmark("brandenburg", "Brandenburg Gate", "DE", nil, 52.5163, 13.3777, .gate),
-        Landmark("kinderdijk", "Kinderdijk Windmills", "NL", nil, 51.8838, 4.6394, .windmill),
-        Landmark("atomium", "Atomium", "BE", nil, 50.8949, 4.3415, .atomium),
-        Landmark("stbasil", "St Basil's Cathedral", "RU", nil, 55.7525, 37.6231, .dome),
-        Landmark("hagiasophia", "Hagia Sophia", "TR", nil, 41.0086, 28.9802, .dome),
+        Landmark("petronas", "Petronas Towers", "MY", nil, 3.1579, 101.7116, .spire, city: "Kuala Lumpur"),
+        Landmark("marinabaysands", "Marina Bay Sands", "SG", nil, 1.2836, 103.8607, .sails, city: "Singapore"),
+        Landmark("chocolatehills", "Chocolate Hills", "PH", nil, 9.8300, 124.1700, .peak),
+        // Oceania
+        Landmark("operahouse", "Sydney Opera House", "AU", "NSW", -33.8568, 151.2153, .sails, city: "Sydney"),
+        Landmark("twelveapostles", "Twelve Apostles", "AU", "VIC", -38.6619, 143.1051, .peak),
+        Landmark("cradlemountain", "Cradle Mountain", "AU", "TAS", -41.6848, 145.9514, .peak),
+        Landmark("milfordsound", "Milford Sound", "NZ", nil, -44.6414, 167.8974, .peak),
     ]
+}
+
+/// A country's first landing in the journey: a flag pin dropped on the map at the
+/// first stop of each country, at the moment that stop appears.
+struct FirstVisitPin: Identifiable, Equatable, Sendable {
+    let countryCode: String
+    let coordinate: GeoPoint
+    /// Index into `TimelinePlayback.stops` of the stop the pin drops with.
+    let stopIndex: Int
+
+    var id: String { countryCode }
+    var flag: String { CountryFlag.emoji(for: countryCode) }
+}
+
+extension TimelinePlayback {
+    /// One pin per country, at the first of its stops that has a location.
+    var firstVisitPins: [FirstVisitPin] {
+        var seen = Set<String>()
+        var pins: [FirstVisitPin] = []
+        for (index, stop) in stops.enumerated() {
+            guard let coordinate = stop.coordinate, !seen.contains(stop.countryCode) else { continue }
+            seen.insert(stop.countryCode)
+            pins.append(FirstVisitPin(countryCode: stop.countryCode, coordinate: coordinate, stopIndex: index))
+        }
+        return pins
+    }
+
+    /// Pins whose stop has appeared; grows monotonically as playback advances.
+    var visibleFirstVisitPins: [FirstVisitPin] {
+        firstVisitPins.filter { revealedCount > $0.stopIndex }
+    }
 }

@@ -266,6 +266,92 @@ final class LandmarkAnnotationView: MKAnnotationView {
     }
 }
 
+/// The flag pin's artwork: a white badge holding the country's flag, on a small
+/// pin tail whose tip sits on the coordinate.
+struct FirstVisitPinArt: View {
+    let flag: String
+
+    var body: some View {
+        VStack(spacing: -1) {
+            ZStack {
+                Circle().fill(.white)
+                Text(flag).font(.system(size: 19))
+            }
+            .frame(width: 32, height: 32)
+            .shadow(color: .black.opacity(0.35), radius: 2.5, y: 1.5)
+
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: 0))
+                path.addLine(to: CGPoint(x: 12, y: 0))
+                path.addLine(to: CGPoint(x: 6, y: 9))
+                path.closeSubpath()
+            }
+            .fill(.white)
+            .frame(width: 12, height: 9)
+        }
+    }
+}
+
+/// Map pin for a country's first landing during timeline playback.
+final class FirstVisitAnnotation: NSObject, MKAnnotation {
+    let pin: FirstVisitPin
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: pin.coordinate.latitude, longitude: pin.coordinate.longitude)
+    }
+    var title: String? { pin.countryCode }
+
+    init(_ pin: FirstVisitPin) {
+        self.pin = pin
+    }
+}
+
+final class FirstVisitAnnotationView: MKAnnotationView {
+    static let reuseIdentifier = "FirstVisitPin"
+    static let size = CGSize(width: 36, height: 44)
+    private static var images: [String: UIImage] = [:]
+
+    override var annotation: MKAnnotation? {
+        didSet { configure() }
+    }
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        frame = CGRect(origin: .zero, size: Self.size)
+        // The tail's tip, not the badge's middle, sits on the coordinate.
+        centerOffset = CGPoint(x: 0, y: -Self.size.height * 0.44)
+        canShowCallout = false
+        displayPriority = .defaultHigh
+        collisionMode = .none
+        configure()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    private func configure() {
+        guard let pin = (annotation as? FirstVisitAnnotation)?.pin else { return }
+        image = Self.image(for: pin)
+        accessibilityLabel = "First visit: \(pin.countryCode)"
+    }
+
+    static func image(for pin: FirstVisitPin) -> UIImage? {
+        if let cached = images[pin.countryCode] { return cached }
+        let renderer = ImageRenderer(content: FirstVisitPinArt(flag: pin.flag).frame(width: size.width, height: size.height))
+        renderer.scale = 3
+        let image = renderer.uiImage
+        images[pin.countryCode] = image
+        return image
+    }
+
+    /// The same springy pop-in landmarks use when they first appear.
+    func popIn() {
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
+        transform = CGAffineTransform(scaleX: 0.05, y: 0.05).translatedBy(x: 0, y: 40)
+        UIView.animate(withDuration: 0.55, delay: 0, usingSpringWithDamping: 0.5, initialSpringVelocity: 0.8) {
+            self.transform = .identity
+        }
+    }
+}
+
 /// The moving tip of the journey line.
 final class JourneyHeadAnnotation: NSObject, MKAnnotation {
     @objc dynamic var coordinate: CLLocationCoordinate2D
