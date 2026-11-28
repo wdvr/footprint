@@ -424,6 +424,8 @@ final class ScratchPosterTests: XCTestCase {
         XCTAssertTrue(revealed.isSuperset(of: ["US-CA", "FR", "CA"]))
         XCTAssertFalse(revealed.contains("FR-75"))
         XCTAssertFalse(revealed.contains("CA-ON"))
+    }
+
     // MARK: - Country fit legibility
 
     /// West and east anchors on each poster country's main landmass. A country poster
