@@ -397,6 +397,53 @@ enum RegionCenters {
     }
 }
 
+/// Where the playback camera should look: a center and a span, in degrees.
+struct JourneyCamera: Equatable, Sendable {
+    var center: GeoPoint
+    var latitudeDelta: Double
+    var longitudeDelta: Double
+
+    /// A step toward the target, so per-frame camera updates glide instead of jumping when
+    /// a new leg starts. Longitude goes the short way around.
+    func eased(toward target: JourneyCamera, factor: Double) -> JourneyCamera {
+        var dLon = target.center.longitude - center.longitude
+        if dLon > 180 { dLon -= 360 } else if dLon < -180 { dLon += 360 }
+        var lon = center.longitude + dLon * factor
+        if lon > 180 { lon -= 360 } else if lon < -180 { lon += 360 }
+        return JourneyCamera(
+            center: GeoPoint(latitude: center.latitude + (target.center.latitude - center.latitude) * factor,
+                             longitude: lon),
+            latitudeDelta: latitudeDelta + (target.latitudeDelta - latitudeDelta) * factor,
+            longitudeDelta: longitudeDelta + (target.longitudeDelta - longitudeDelta) * factor
+        )
+    }
+}
+
+/// The camera framing for the journey revealed so far. Pure, so the follow behavior is
+/// testable without a map: centered on the head of the path (the first stop at the start,
+/// never on 0,0) and wide enough to hold the leg just travelled.
+enum JourneyCameraPlanner {
+    /// The narrowest framing: the first stop, and short hops.
+    static let minimumSpan = 10.0
+    /// How much wider than the last leg the frame is, so both ends of the leg sit inside it.
+    static let legPadding = 2.4
+
+    static func camera(for path: [GeoPoint]) -> JourneyCamera? {
+        guard let head = path.last else { return nil }
+        var latitudeDelta = minimumSpan
+        var longitudeDelta = minimumSpan
+        if path.count >= 2 {
+            let previous = path[path.count - 2]
+            let dLat = abs(head.latitude - previous.latitude)
+            let rawDLon = abs(head.longitude - previous.longitude)
+            let dLon = min(rawDLon, 360 - rawDLon)
+            latitudeDelta = min(120, max(minimumSpan, dLat * legPadding))
+            longitudeDelta = min(240, max(minimumSpan, dLon * legPadding))
+        }
+        return JourneyCamera(center: head, latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta)
+    }
+}
+
 #Preview {
     TimelinePlaybackView(visitedPlaces: [])
 }
