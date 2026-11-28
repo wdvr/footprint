@@ -57,7 +57,8 @@ struct TimelinePlaybackView: View {
                 bucketListStateCodes: [],
                 selectedCountry: $selectedCountry,
                 centerOnUserLocation: $centerOnUserLocation,
-                journeyPath: playback.journeyPath,
+                journeyTrail: playback.journeyTrail,
+                journeyTip: playback.journeyTip,
                 landmarks: playback.visibleLandmarks()
             )
             .ignoresSafeArea()

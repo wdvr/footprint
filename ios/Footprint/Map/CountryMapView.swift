@@ -237,6 +237,11 @@ final class CityCircleOverlay: MKCircle {
 }
 
 /// A map view that displays country boundaries with visited status highlighting
+/// The journey's current leg (last settled stop to the moving head) as its own overlay
+/// type, so the delegate can give it a plain renderer while the settled trail keeps the
+/// gradient one.
+final class JourneyLegPolyline: MKGeodesicPolyline {}
+
 struct CountryMapView: UIViewRepresentable {
     let visitedCountryCodes: Set<String>
     let bucketListCountryCodes: Set<String>
@@ -249,8 +254,11 @@ struct CountryMapView: UIViewRepresentable {
     var onPhotoPinTapped: (([String]) -> Void)?  // Called with photo asset IDs
     var showUserLocation: Bool = false
     var showPhotoPins: Bool = false
-    /// Timeline playback: the journey line drawn so far (its last point is the moving tip).
-    var journeyPath: [GeoPoint] = []
+    /// Timeline playback: the settled journey line (revealed stops only). It changes only
+    /// when a new stop appears, unlike the tip, which moves every frame.
+    var journeyTrail: [GeoPoint] = []
+    /// Timeline playback: the moving head of the journey, partway to the next stop.
+    var journeyTip: GeoPoint? = nil
     /// Timeline playback: landmarks to stand on the map.
     var landmarks: [Landmark] = []
     var cityPins: [CityMapPin] = []
@@ -329,7 +337,7 @@ struct CountryMapView: UIViewRepresentable {
             context.coordinator.updateOverlayColors(in: mapView)
         }
 
-        context.coordinator.updateJourney(journeyPath, in: mapView)
+        context.coordinator.updateJourney(trail: journeyTrail, tip: journeyTip, in: mapView)
         context.coordinator.updateLandmarks(landmarks, in: mapView)
 
         // Update photo pins
@@ -358,9 +366,11 @@ struct CountryMapView: UIViewRepresentable {
         var shownCityPins: Set<CityMapPin> = []
         var hasSetInitialRegion: Bool = false
         var hasRenderedColors = false
-        private var journeyLine: MKGeodesicPolyline?
+        private var journeyTrailLine: MKGeodesicPolyline?
+        private var journeyLegLine: JourneyLegPolyline?
         private var journeyHead: JourneyHeadAnnotation?
-        private var shownJourney: [GeoPoint] = []
+        private var shownJourneyTrail: [GeoPoint] = []
+        private var shownJourneyLeg: [GeoPoint] = []
         /// The camera framing last eased toward, and the region read back after applying it.
         private var journeyCamera: JourneyCamera?
         private var journeyRegion: MKCoordinateRegion?
@@ -566,29 +576,53 @@ struct CountryMapView: UIViewRepresentable {
 
         // MARK: - Timeline playback
 
-        func updateJourney(_ path: [GeoPoint], in mapView: MKMapView) {
-            guard path != shownJourney else { return }
-            shownJourney = path
-            if let journeyLine { mapView.removeOverlay(journeyLine) }
-            journeyLine = nil
-            let coordinates = path.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
-            if coordinates.count >= 2 {
-                let line = MKGeodesicPolyline(coordinates: coordinates, count: coordinates.count)
-                mapView.addOverlay(line, level: .aboveLabels)
-                journeyLine = line
+        /// Draws the journey as two overlays. The settled trail is replaced only when a new
+        /// stop appears; the head's current leg is a two-point overlay of its own. Rebuilding
+        /// one world-spanning overlay every frame (the old design) never let MapKit finish
+        /// rasterizing it at the current zoom, so the line trailed behind playback and was
+        /// shown from coarser tiles, tens of kilometres wide.
+        func updateJourney(trail: [GeoPoint], tip: GeoPoint?, in mapView: MKMapView) {
+            if trail != shownJourneyTrail {
+                shownJourneyTrail = trail
+                if let journeyTrailLine { mapView.removeOverlay(journeyTrailLine) }
+                journeyTrailLine = nil
+                if trail.count >= 2 {
+                    let coordinates = trail.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+                    let line = MKGeodesicPolyline(coordinates: coordinates, count: coordinates.count)
+                    mapView.addOverlay(line, level: .aboveLabels)
+                    journeyTrailLine = line
+                }
             }
-            if let tip = coordinates.last {
+
+            let leg: [GeoPoint] = if let tip, let last = trail.last, tip != last { [last, tip] } else { [] }
+            if leg != shownJourneyLeg {
+                shownJourneyLeg = leg
+                if let journeyLegLine { mapView.removeOverlay(journeyLegLine) }
+                journeyLegLine = nil
+                if leg.count == 2 {
+                    let coordinates = leg.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+                    let line = JourneyLegPolyline(coordinates: coordinates, count: coordinates.count)
+                    mapView.addOverlay(line, level: .aboveLabels)
+                    journeyLegLine = line
+                }
+            }
+
+            if let head = tip ?? trail.last {
+                let coordinate = CLLocationCoordinate2D(latitude: head.latitude, longitude: head.longitude)
                 if let journeyHead {
-                    journeyHead.coordinate = tip
+                    journeyHead.coordinate = coordinate
                 } else {
-                    let head = JourneyHeadAnnotation(tip)
-                    mapView.addAnnotation(head)
-                    journeyHead = head
+                    let annotation = JourneyHeadAnnotation(coordinate)
+                    mapView.addAnnotation(annotation)
+                    journeyHead = annotation
                 }
             } else if let journeyHead {
                 mapView.removeAnnotation(journeyHead)
                 self.journeyHead = nil
             }
+
+            var path = trail
+            if let tip, tip != trail.last { path.append(tip) }
             updateJourneyCamera(path, in: mapView)
         }
 
@@ -651,6 +685,17 @@ struct CountryMapView: UIViewRepresentable {
                 renderer.fillColor = color.withAlphaComponent(0.35)
                 renderer.strokeColor = color.withAlphaComponent(0.9)
                 renderer.lineWidth = 1.5
+                return renderer
+            }
+
+            if let line = overlay as? JourneyLegPolyline {
+                // The moving leg: a plain renderer at the same constant screen width as the
+                // trail, in the gradient's middle colour.
+                let renderer = MKPolylineRenderer(polyline: line)
+                renderer.strokeColor = .systemOrange
+                renderer.lineWidth = 4
+                renderer.lineCap = .round
+                renderer.lineJoin = .round
                 return renderer
             }
 
