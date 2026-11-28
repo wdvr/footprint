@@ -55,6 +55,19 @@ struct PlaybackPacing: Equatable, Sendable {
     static let maxTransitSeconds = 8.0
     /// The whole movie at 1x never runs shorter or longer than this.
     static let totalRange: ClosedRange<Double> = 8...240
+    /// FOLLOW-UP (build 2806): the guaranteed minimum EFFECTIVE dwell of a major
+    /// stop, in seconds at 1x, measured AFTER the total clamp scaling. A major stop
+    /// (see `isMajor`) is sat on for at least this long however the movie is scaled
+    /// and however little spatial extent the stop has: the guarantee is priced from
+    /// the stop's days and weight, never from distance, so a stop whose every photo
+    /// and place shares one coordinate (the owner's Australia report) still gets it.
+    static let majorDwellFloorSeconds = 2.5
+    /// A country stop spanning at least this many days is major.
+    static let majorSpanDays = 7
+    /// A country stop weighing at least this (repeat visits, long stays) is major.
+    static let majorWeight = 2.0
+    /// A stop of any kind spanning at least this many days is major on span alone.
+    static let majorSpanAloneDays = 14
 
     /// Seconds at 1x for each leg: leg 0 is the lead-in to the first stop, leg i the
     /// dwell on stop i-1 plus the transit from stop i-1 to stop i. Scaled together so
@@ -67,6 +80,25 @@ struct PlaybackPacing: Equatable, Sendable {
     /// Cumulative leg start times: `legStartTimes[i]` is when leg i begins; the last
     /// element is the total duration.
     let legStartTimes: [Double]
+    /// Effective dwell portion of each leg, in leg order (element 0 is 0): the share
+    /// of `legDurations[i]` the head spends sitting on stop i-1, AFTER the total
+    /// clamp scaling and the major-stop guarantee. This (not the raw dwell) is what
+    /// `TimelinePlayback.journeyTip` times the head's departure by, and what the
+    /// guarantee is asserted on in tests.
+    let legDwellDurations: [Double]
+    /// Effective transit portion of each leg, in leg order (element 0 is 0): the
+    /// share of `legDurations[i]` spent travelling to stop i, after clamp scaling.
+    let legTransitDurations: [Double]
+
+    /// Whether a stop is major: a country arrival that spanned a real stay
+    /// (`majorSpanDays`), carries real weight (`majorWeight`: repeat visits and
+    /// long stays already feed the weight), or any stop spanning
+    /// `majorSpanAloneDays`. Deliberately independent of coordinates and leg
+    /// distances, so a collapsed-point stop qualifies exactly like a spread-out one.
+    static func isMajor(_ stop: TimelineStop) -> Bool {
+        if stop.spanDays >= majorSpanAloneDays { return true }
+        return stop.isCountry && (stop.spanDays >= majorSpanDays || stop.weight >= majorWeight)
+    }
 
     init(stops: [TimelineStop]) {
         let clusters = Self.clusterSizes(for: stops)
@@ -87,6 +119,32 @@ struct PlaybackPacing: Equatable, Sendable {
             let clamped = min(max(rawTotal, Self.totalRange.lowerBound), Self.totalRange.upperBound)
             if clamped != rawTotal { legs = legs.map { $0 * clamped / rawTotal } }
         }
+        // Effective dwell/transit split of each leg, from the raw shares of the
+        // scaled leg (scaling preserves shares).
+        var legDwells = [Double](repeating: 0, count: legs.count)
+        var legTransits = [Double](repeating: 0, count: legs.count)
+        for index in legs.indices where index > 0 {
+            let raw = dwells[index - 1] + transits[index]
+            if raw > 0 {
+                legDwells[index] = legs[index] * dwells[index - 1] / raw
+                legTransits[index] = legs[index] - legDwells[index]
+            }
+        }
+        // The major-stop guarantee, applied AFTER the clamp: a major stop whose
+        // effective dwell the scaling squeezed below the floor gets its leg
+        // extended by the shortfall, credited to the dwell. The total can exceed
+        // `totalRange.upperBound` by at most one floor per major stop; the
+        // guarantee wins over the budget, because the budget was exactly what
+        // squeezed Australia to a fraction of a second on a long timeline.
+        for index in legs.indices where index > 0 {
+            if Self.isMajor(stops[index - 1]), legDwells[index] < Self.majorDwellFloorSeconds {
+                let shortfall = Self.majorDwellFloorSeconds - legDwells[index]
+                legs[index] += shortfall
+                legDwells[index] += shortfall
+            }
+        }
+        legDwellDurations = legDwells
+        legTransitDurations = legTransits
         legDurations = legs
         var starts: [Double] = [0]
         starts.reserveCapacity(legs.count + 1)
