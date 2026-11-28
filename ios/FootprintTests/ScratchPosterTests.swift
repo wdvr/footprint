@@ -252,6 +252,81 @@ final class ScratchPosterTests: XCTestCase {
         }
     }
 
+    // MARK: - Divide into states setting
+
+    func testDivideIntoStatesDefaultsOnAndKeepsSubdivisions() {
+        let content = ScratchPosterContent.make(title: "On", places: [
+            VisitedPlace(regionType: .country, regionCode: "US", regionName: "United States"),
+            VisitedPlace(regionType: .usState, regionCode: "CA", regionName: "California"),
+        ])
+        XCTAssertTrue(content.divideIntoStates)
+        XCTAssertEqual(content.visitedStateCodes, ["US-CA"])
+        XCTAssertEqual(content.summary, "1 country scratched · 1% of the world · 1 continent")
+    }
+
+    func testWholeCountryModeCollectsCountriesNotStates() {
+        let content = ScratchPosterContent.make(title: "Whole", places: [
+            VisitedPlace(regionType: .country, regionCode: "US", regionName: "United States"),
+            VisitedPlace(regionType: .usState, regionCode: "CA", regionName: "California"),
+            VisitedPlace(regionType: .usState, regionCode: "TX", regionName: "Texas"),
+            VisitedPlace(regionType: .frenchRegion, regionCode: "75", regionName: "Paris"),
+        ], divideIntoStates: false)
+        XCTAssertFalse(content.divideIntoStates)
+        XCTAssertEqual(content.visitedStateCodes, [])
+        // France counts as visited through its region alone.
+        XCTAssertEqual(content.visitedCountryCodes, ["US", "FR"])
+        XCTAssertEqual(content.countryCount, 2)
+        XCTAssertEqual(content.summary, "2 countries scratched · 1% of the world · 2 continents")
+    }
+
+    func testWholeCountryPartitionRevealsWholeCountriesOnly() {
+        var poster = content(countries: ["US", "FR"], states: ["US-CA", "FR-75"])
+        poster.divideIntoStates = false
+        let parts = ScratchPosterRenderer.partition(poster)
+        XCTAssertEqual(Set(parts.revealed.map(\.code)), ["US", "FR"])
+        XCTAssertFalse(parts.revealed.contains { $0.code.contains("-") })
+        XCTAssertFalse(parts.foil.contains { $0.code == "US" || $0.code.hasPrefix("US-") })
+    }
+
+    func testWholeCountryModeScratchesTheWholeCountry() throws {
+        let content = ScratchPosterContent.make(title: "Whole", places: [
+            VisitedPlace(regionType: .country, regionCode: "US", regionName: "United States"),
+            VisitedPlace(regionType: .usState, regionCode: "CA", regionName: "California"),
+        ], divideIntoStates: false)
+        let whole = ScratchPosterTheme.revealColor(for: "US")
+        let california = try pixel(content, at: (36.8, -119.4))
+        let texas = try pixel(content, at: (31.0, -99.0))
+        XCTAssertLessThan(distance(california, whole), 0.06)
+        XCTAssertLessThan(distance(texas, whole), 0.06)
+        XCTAssertGreaterThan(distance(texas, ScratchPosterTheme.revealColor(for: "US-TX")), 0.2)
+    }
+
+    func testCountryScopeWholeCountryMode() {
+        let content = ScratchPosterContent.make(title: "USA", places: [
+            VisitedPlace(regionType: .usState, regionCode: "CA", regionName: "California"),
+        ], scope: .country("US"), divideIntoStates: false)
+        // A state visit alone scratches the whole country poster.
+        XCTAssertEqual(content.summary, "United States scratched")
+        XCTAssertEqual(content.footerTallies,
+                       [ScratchPosterContent.Continent(name: "United States", visited: 1, total: 1)])
+        let parts = ScratchPosterRenderer.countryPartition(content)
+        XCTAssertEqual(parts.revealed.map(\.code), ["US"])
+        XCTAssertTrue(parts.foil.isEmpty)
+        XCTAssertTrue(parts.borders.isEmpty)
+    }
+
+    func testCountryScopeWholeCountryModeUnvisited() {
+        let content = ScratchPosterContent.make(title: "USA", places: [],
+                                                scope: .country("US"), divideIntoStates: false)
+        XCTAssertEqual(content.summary, "United States not scratched yet")
+        XCTAssertEqual(content.footerTallies,
+                       [ScratchPosterContent.Continent(name: "United States", visited: 0, total: 1)])
+        let parts = ScratchPosterRenderer.countryPartition(content)
+        XCTAssertTrue(parts.revealed.isEmpty)
+        XCTAssertEqual(parts.foil.map(\.code), ["US"])
+        XCTAssertTrue(parts.borders.isEmpty)
+    }
+
     // MARK: - Helpers
 
     private func pixel(_ content: ScratchPosterContent, at coordinate: (Double, Double)) throws -> ScratchPosterTheme.RGB {

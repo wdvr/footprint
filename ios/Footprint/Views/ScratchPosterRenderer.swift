@@ -97,10 +97,13 @@ enum ScratchPosterRenderer {
 
     /// Foil-covered and revealed shapes: a country with visited states/provinces is split into
     /// its states so only those are scratched. The country itself stays in the foil underneath, so
-    /// land its state boundaries leave out (e.g. the western Aleutians) still shows.
+    /// land its state boundaries leave out (e.g. the western Aleutians) still shows. With
+    /// `divideIntoStates` off, no country splits: each one is foil or revealed as a whole.
     static func partition(_ content: ScratchPosterContent) -> (foil: [RegionShape], revealed: [RegionShape]) {
         var foil: [RegionShape] = [], revealed: [RegionShape] = []
-        let byState = Set(content.visitedStateCodes.compactMap { $0.split(separator: "-").first.map(String.init) })
+        let byState: Set<String> = content.divideIntoStates
+            ? Set(content.visitedStateCodes.compactMap { $0.split(separator: "-").first.map(String.init) })
+            : []
         for country in geometry.countryShapes() {
             let states = byState.contains(country.code) ? geometry.stateShapes(for: country.code) : []
             if states.isEmpty {
@@ -154,10 +157,15 @@ enum ScratchPosterRenderer {
 
     /// A focused country's shapes for its poster. A country visited with no subdivision
     /// tracked is scratched whole; a country with no bundled boundaries falls back to its
-    /// country shape alone.
+    /// country shape alone. With `divideIntoStates` off, the country is a single region
+    /// either way, with no subdivision borders.
     static func countryPartition(_ content: ScratchPosterContent) -> CountryPartition {
         guard case .country(let code) = content.scope else { return CountryPartition() }
         let country = geometry.countryShapes().filter { $0.code == code }
+        if !content.divideIntoStates {
+            let visited = content.focusedCountryVisited
+            return CountryPartition(base: country, foil: visited ? [] : country, revealed: visited ? country : [])
+        }
         let states = geometry.stateShapes(for: code)
         guard !states.isEmpty else {
             let visited = content.visitedCountryCodes.contains(code)

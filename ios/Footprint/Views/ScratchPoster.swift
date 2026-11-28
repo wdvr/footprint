@@ -253,6 +253,10 @@ struct ScratchPosterContent: Sendable, Equatable {
     /// "US-CA" style codes for every country with subdivisions; a country listed here is
     /// revealed state by state.
     var visitedStateCodes: Set<String>
+    /// Whether countries split into their states/provinces as separate scratch regions.
+    /// When false, every country is a single region that reveals whole when visited, and
+    /// `visitedStateCodes` is empty.
+    var divideIntoStates: Bool = true
     var continents: [Continent]
     /// World map, or one country drawn large. See `ScratchPosterScope`.
     var scope: ScratchPosterScope = .world
@@ -286,10 +290,21 @@ struct ScratchPosterContent: Sendable, Equatable {
 
     var subdivisionsVisited: Int { subdivisions.filter(\.visited).count }
 
+    /// Whether the focused country (country scope) counts as visited: a country visit, or
+    /// any of its subdivisions visited (all a whole-country poster can show anyway).
+    var focusedCountryVisited: Bool {
+        guard case .country(let code) = scope else { return false }
+        return visitedCountryCodes.contains(code) || subdivisionsVisited > 0
+    }
+
     /// What the footer's tallies show: continents on a world poster, the one subdivision
     /// tally on a country poster.
     var footerTallies: [Continent] {
         if case .country(let code) = scope {
+            if !divideIntoStates {
+                let name = GeographicData.countries.first { $0.id == code }?.name ?? code
+                return [Continent(name: name, visited: focusedCountryVisited ? 1 : 0, total: 1)]
+            }
             return [Continent(name: ScratchPosterScope.subdivisionLabel(for: code),
                               visited: subdivisionsVisited, total: subdivisions.count)]
         }
@@ -298,9 +313,12 @@ struct ScratchPosterContent: Sendable, Equatable {
 
     var summary: String {
         if case .country(let code) = scope {
+            let name = GeographicData.countries.first { $0.id == code }?.name ?? code
+            if !divideIntoStates {
+                return focusedCountryVisited ? "\(name) scratched" : "\(name) not scratched yet"
+            }
             let total = subdivisions.count
             let percent = total > 0 ? Int((Double(subdivisionsVisited) / Double(total) * 100).rounded()) : 0
-            let name = GeographicData.countries.first { $0.id == code }?.name ?? code
             return "\(subdivisionsVisited) of \(total) \(ScratchPosterScope.subdivisionLabel(for: code)) scratched · \(percent)% of \(name)"
         }
         let countries = countryCount == 1 ? "1 country" : "\(countryCount) countries"
@@ -323,16 +341,21 @@ struct ScratchPosterContent: Sendable, Equatable {
     }()
 
     /// Visited countries and visited first-level subdivisions of every country that has
-    /// them (not counties or the bucket list).
+    /// them (not counties or the bucket list). With `divideIntoStates` off, no subdivision
+    /// codes are kept: each country is a single scratch region, visited when the country
+    /// itself or any of its subdivisions was visited.
     static func make(title: String, places: [VisitedPlace], scope: ScratchPosterScope = .world,
-                     date: Date = Date()) -> ScratchPosterContent {
+                     divideIntoStates: Bool = true, date: Date = Date()) -> ScratchPosterContent {
         let visited = places.filter { !$0.isDeleted && $0.isVisited }
-        let countries = Set(visited.filter { $0.regionType == VisitedPlace.RegionType.country.rawValue }.map(\.regionCode))
+        var countries = Set(visited.filter { $0.regionType == VisitedPlace.RegionType.country.rawValue }.map(\.regionCode))
         var states = Set<String>()
         for place in visited {
             if let country = subdivisionCountry(forRegionType: place.regionType) {
                 states.insert("\(country)-\(place.regionCode)")
             }
+        }
+        if !divideIntoStates {
+            countries.formUnion(states.compactMap { $0.split(separator: "-").first.map(String.init) })
         }
         var continents = LocalContinentStats.calculateStats(visitedCountries: Array(countries))
             .map { Continent(name: $0.name, visited: $0.visited, total: $0.total) }
@@ -346,7 +369,9 @@ struct ScratchPosterContent: Sendable, Equatable {
                 return Subdivision(code: fullCode, name: $0.name, visited: states.contains(fullCode))
             }
         }
-        return ScratchPosterContent(title: title, visitedCountryCodes: countries, visitedStateCodes: states,
+        return ScratchPosterContent(title: title, visitedCountryCodes: countries,
+                                    visitedStateCodes: divideIntoStates ? states : [],
+                                    divideIntoStates: divideIntoStates,
                                     continents: continents, scope: scope, subdivisions: subdivisions, date: date,
                                     countryCount: countryCount)
     }
