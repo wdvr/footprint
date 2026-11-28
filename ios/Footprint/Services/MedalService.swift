@@ -8,7 +8,7 @@ struct MedalDateRebuildReport: Equatable {
     var placesDated: Int = 0
     /// Stored medals whose dates were recomputed.
     var medalsChecked: Int = 0
-    /// Individual tier dates (or triggers) that changed.
+    /// Individual stored tier dates that changed.
     var datesCorrected: Int = 0
 }
 
@@ -133,6 +133,14 @@ final class MedalService {
     func rebuildMedalDates(in context: ModelContext, now: Date = Date()) -> MedalDateRebuildReport {
         guard let catalog else { return MedalDateRebuildReport() }
         var report = MedalDateRebuildReport()
+        // Snapshot the stored dates up front: the report counts every tier whose date the
+        // whole pass changes, whether the normal merge below or the force-replace moves it.
+        let storedBefore = Dictionary(
+            ((try? context.fetch(FetchDescriptor<EarnedMedal>())) ?? []).map { row in
+                (row.medalId, Dictionary(row.tierHistory.map { ($0.level, $0.earnedAt) },
+                                         uniquingKeysWith: { first, _ in first }))
+            },
+            uniquingKeysWith: { first, _ in first })
         // Date undated places from evidence first (evaluation below would do the same;
         // running it here is what lets the report count them).
         report.placesDated = VisitedDateBackfill.run(in: context, photoLocations: photoLocations(), now: now)
@@ -160,7 +168,6 @@ final class MedalService {
                 if history[index].earnedAt != award.earnedAt || history[index].trigger != award.trigger {
                     history[index].earnedAt = award.earnedAt
                     history[index].trigger = award.trigger
-                    report.datesCorrected += 1
                     changed = true
                 }
             }
@@ -169,7 +176,6 @@ final class MedalService {
                history[index].earnedAt != legacyAward.earnedAt || history[index].trigger != legacyAward.trigger {
                 history[index].earnedAt = legacyAward.earnedAt
                 history[index].trigger = legacyAward.trigger
-                report.datesCorrected += 1
                 changed = true
             }
             guard changed else { continue }
@@ -185,6 +191,16 @@ final class MedalService {
         try? context.save()
         self.results = Self.withStoredAwards(results, rows: rows, catalog: catalog)
         lastEvaluatedAt = now
+        // Count the corrections against the up-front snapshot (tiers newly awarded by the
+        // pass are new medals, not corrections, and stay out of the count).
+        for row in rows.values {
+            guard let before = storedBefore[row.medalId] else { continue }
+            for tier in row.tierHistory {
+                if let old = before[tier.level], old != tier.earnedAt {
+                    report.datesCorrected += 1
+                }
+            }
+        }
         return report
     }
 
