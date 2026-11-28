@@ -376,4 +376,65 @@ final class TimelinePlaybackTests: XCTestCase {
         XCTAssertEqual(PlaybackSpeed.quadruple.next, .half)
         XCTAssertEqual(PlaybackSpeed.allCases.map(\.rawValue), [0.5, 1, 2, 4])
     }
+    // MARK: - Journey camera
+
+    func testJourneyCameraStartsAtTheFirstStop() {
+        let first = GeoPoint(latitude: 52.09, longitude: 5.12)
+        let camera = JourneyCameraPlanner.camera(for: [first])
+        XCTAssertEqual(camera?.center, first, "the movie opens on the first stop, not on 0,0")
+        XCTAssertEqual(camera?.latitudeDelta, JourneyCameraPlanner.minimumSpan)
+        XCTAssertNil(JourneyCameraPlanner.camera(for: []))
+    }
+
+    func testJourneyCameraFollowsSuccessiveStops() {
+        let stops = [
+            GeoPoint(latitude: 35.69, longitude: 51.42),
+            GeoPoint(latitude: 48.85, longitude: 2.29),
+            GeoPoint(latitude: 40.71, longitude: -74.01),
+        ]
+        for count in 1...stops.count {
+            let camera = JourneyCameraPlanner.camera(for: Array(stops.prefix(count)))
+            XCTAssertEqual(camera?.center, stops[count - 1],
+                           "prefix \(count) is centered on its last stop")
+        }
+    }
+
+    func testJourneyCameraFramesTheLegJustTravelled() {
+        // Reykjavik -> Vancouver: a long leg widens the frame to hold it, but the camera
+        // still sits on the destination stop, not on the mid-Atlantic.
+        let camera = JourneyCameraPlanner.camera(for: [
+            GeoPoint(latitude: 64.15, longitude: -21.94),
+            GeoPoint(latitude: 49.28, longitude: -123.12),
+        ])
+        XCTAssertEqual(camera?.center, GeoPoint(latitude: 49.28, longitude: -123.12))
+        XCTAssertGreaterThan(camera?.longitudeDelta ?? 0, 100)
+        XCTAssertLessThan(camera?.longitudeDelta ?? 999, 360)
+    }
+
+    func testJourneyCameraCrossesTheAntimeridianTheShortWay() {
+        // Fiji -> Samoa is ~11 degrees of longitude the short way, not ~349.
+        let camera = JourneyCameraPlanner.camera(for: [
+            GeoPoint(latitude: -17.61, longitude: 177.44),
+            GeoPoint(latitude: -13.83, longitude: -171.77),
+        ])
+        XCTAssertEqual(camera?.center, GeoPoint(latitude: -13.83, longitude: -171.77))
+        XCTAssertLessThan(camera?.longitudeDelta ?? 999, 60)
+    }
+
+    func testJourneyCameraEasesTowardTheTarget() {
+        let start = JourneyCamera(center: GeoPoint(latitude: 52.09, longitude: 5.12),
+                                  latitudeDelta: 10, longitudeDelta: 10)
+        let target = JourneyCamera(center: GeoPoint(latitude: 40.71, longitude: -74.01),
+                                   latitudeDelta: 60, longitudeDelta: 120)
+        let stepped = start.eased(toward: target, factor: 0.3)
+        XCTAssertGreaterThan(stepped.center.latitude, target.center.latitude)
+        XCTAssertLessThan(stepped.center.latitude, start.center.latitude)
+        XCTAssertGreaterThan(stepped.longitudeDelta, start.longitudeDelta)
+        XCTAssertLessThan(stepped.longitudeDelta, target.longitudeDelta)
+        let arrived = start.eased(toward: target, factor: 1)
+        XCTAssertEqual(arrived.center.latitude, target.center.latitude, accuracy: 1e-9)
+        XCTAssertEqual(arrived.center.longitude, target.center.longitude, accuracy: 1e-9)
+        XCTAssertEqual(arrived.latitudeDelta, target.latitudeDelta, accuracy: 1e-9)
+        XCTAssertEqual(arrived.longitudeDelta, target.longitudeDelta, accuracy: 1e-9)
+    }
 }

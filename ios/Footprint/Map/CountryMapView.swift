@@ -331,6 +331,11 @@ struct CountryMapView: UIViewRepresentable {
         private var journeyLine: MKGeodesicPolyline?
         private var journeyHead: JourneyHeadAnnotation?
         private var shownJourney: [GeoPoint] = []
+        /// The camera framing last eased toward, and the region read back after applying it.
+        private var journeyCamera: JourneyCamera?
+        private var journeyRegion: MKCoordinateRegion?
+        /// True once the user moves the map themselves; following resumes on a new journey.
+        private var journeyFollowDisabled = false
         private var landmarkAnnotations: [String: LandmarkAnnotation] = [:]
 
         init(_ parent: CountryMapView) {
@@ -532,6 +537,44 @@ struct CountryMapView: UIViewRepresentable {
                 mapView.removeAnnotation(journeyHead)
                 self.journeyHead = nil
             }
+            updateJourneyCamera(path, in: mapView)
+        }
+
+        /// Follows the journey with the camera, eased toward the planner's framing for the
+        /// path so far. If the visible region stops matching what the camera last applied,
+        /// the user has taken the map over (pan, zoom, a tap that zooms), and following
+        /// stops until the journey restarts.
+        private func updateJourneyCamera(_ path: [GeoPoint], in mapView: MKMapView) {
+            guard let target = JourneyCameraPlanner.camera(for: path) else {
+                journeyCamera = nil
+                journeyRegion = nil
+                journeyFollowDisabled = false
+                return
+            }
+            guard !journeyFollowDisabled else { return }
+            if let applied = journeyRegion {
+                let current = mapView.region
+                let centerMoved = abs(current.center.latitude - applied.center.latitude) > 0.2
+                    || Self.longitudeDistance(current.center.longitude, applied.center.longitude) > 0.2
+                let spanMoved = abs(current.span.latitudeDelta - applied.span.latitudeDelta) > applied.span.latitudeDelta * 0.05 + 0.01
+                    || abs(current.span.longitudeDelta - applied.span.longitudeDelta) > applied.span.longitudeDelta * 0.05 + 0.01
+                if centerMoved || spanMoved {
+                    journeyFollowDisabled = true
+                    return
+                }
+            }
+            let next = journeyCamera.map { $0.eased(toward: target, factor: 0.3) } ?? target
+            journeyCamera = next
+            mapView.setRegion(MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: next.center.latitude, longitude: next.center.longitude),
+                span: MKCoordinateSpan(latitudeDelta: next.latitudeDelta, longitudeDelta: next.longitudeDelta)
+            ), animated: false)
+            journeyRegion = mapView.region
+        }
+
+        private static func longitudeDistance(_ a: Double, _ b: Double) -> Double {
+            let d = abs(a - b)
+            return min(d, 360 - d)
         }
 
         func updateLandmarks(_ landmarks: [Landmark], in mapView: MKMapView) {
