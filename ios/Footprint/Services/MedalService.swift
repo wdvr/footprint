@@ -55,6 +55,9 @@ final class MedalService {
     @discardableResult
     func evaluate(in context: ModelContext, now: Date = Date(), stopAfterFamilies: Int? = nil) -> [EarnedMedal] {
         guard let catalog else { return [] }
+        // Date undated places from on-device evidence first, so facts are not dated by the
+        // day the rows happened to be created (bulk import / first sync).
+        VisitedDateBackfill.run(in: context, photoLocations: photoLocations(), now: now)
         let places = (try? context.fetch(FetchDescriptor<VisitedPlace>())) ?? []
         let input = makeInput(places: places, context: context, now: now)
         let results = MedalEngine.evaluate(input, catalog: catalog)

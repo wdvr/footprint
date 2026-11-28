@@ -1237,6 +1237,9 @@ struct WorldMapView: View {
 
                             // Timeline playback button
                             Button {
+                                // Playback stops are dated by first visit; date any undated
+                                // places from on-device evidence before the stops are built.
+                                VisitedDateBackfill.run(in: modelContext)
                                 showingTimelinePlayback = true
                             } label: {
                                 Image(systemName: "play.circle")

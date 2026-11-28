@@ -19,6 +19,19 @@ class SyncManager {
         }
     }
 
+    /// The merge rule for a places first-visit date, the pipelines only-earlier rule (§2.5)
+    /// applied to sync: a server value never erases a local date, and when both sides know
+    /// one, the earlier wins. (Simple sync stores no visit date at all, so the server value
+    /// is routinely nil for rows the device has dated from its own evidence.)
+    static func mergedVisitedDate(local: Date?, server: Date?) -> Date? {
+        switch (local, server) {
+        case let (local?, server?): return min(local, server)
+        case let (local?, nil): return local
+        case let (nil, server?): return server
+        case (nil, nil): return nil
+        }
+    }
+
     func configure(modelContext: ModelContext) {
         self.modelContext = modelContext
     }
@@ -86,7 +99,7 @@ class SyncManager {
                     // Update existing
                     existing.regionName = serverPlace.regionName
                     existing.status = serverPlace.status ?? "visited"
-                    existing.visitedDate = serverPlace.visitedDate
+                    existing.visitedDate = Self.mergedVisitedDate(local: existing.visitedDate, server: serverPlace.visitedDate)
                     existing.notes = serverPlace.notes
                     existing.lastModifiedAt = serverPlace.updatedAt
                     existing.isSynced = true
