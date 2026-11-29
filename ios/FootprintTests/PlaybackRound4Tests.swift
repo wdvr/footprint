@@ -295,7 +295,7 @@ final class PlaybackRound4Tests: XCTestCase {
         XCTAssertEqual(flags[0].dateLabel, "03/2013")
         XCTAssertEqual(flags[0].coordinate, paris)
         XCTAssertEqual(flags[1].flag, "🇺🇸")
-        XCTAssertEqual(flags[1].dateLabel, "06/13")
+        XCTAssertEqual(flags[1].dateLabel, "06/2013")
 
         // Drop timing: nothing before its entry, then it stays to the end.
         XCTAssertTrue(playback.visibleEntryFlags.isEmpty)

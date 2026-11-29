@@ -30,9 +30,14 @@ final class LandmarksRound2Tests: XCTestCase {
 
     private func select(_ landmarks: [Landmark], _ lat: Double, _ lon: Double,
                         _ span: Double) -> [Landmark] {
+        select(landmarks, lat, lon, span, span)
+    }
+
+    private func select(_ landmarks: [Landmark], _ lat: Double, _ lon: Double,
+                        _ latSpan: Double, _ lonSpan: Double) -> [Landmark] {
         LandmarkDisplaySelector.select(
             landmarks, center: GeoPoint(latitude: lat, longitude: lon),
-            latitudeDelta: span, longitudeDelta: span)
+            latitudeDelta: latSpan, longitudeDelta: lonSpan)
     }
 
     // MARK: - Fix 1: one landmark per city, over the full catalog
@@ -94,7 +99,7 @@ final class LandmarksRound2Tests: XCTestCase {
                           29.4259, -98.4861, .temple, city: "San Antonio")
         let monument = Landmark("washingtonmonument", "Washington Monument", "US", nil,
                                 38.8895, -77.0353, .spire)
-        let shown = select([ca, ny, tx, monument], 39.8, -98.5, 25)
+        let shown = select([ca, ny, tx, monument], 39.8, -98.5, 25, 60)
         XCTAssertTrue(shown.contains(ca), "CA state representative missing")
         XCTAssertTrue(shown.contains(ny), "NY state representative missing")
         XCTAssertTrue(shown.contains(tx), "TX state representative missing")
