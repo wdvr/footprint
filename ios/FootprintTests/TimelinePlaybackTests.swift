@@ -233,7 +233,7 @@ final class TimelinePlaybackTests: XCTestCase {
         // earns (15 km rule) appear with the FR stop; the US landmarks wait.
         let halfway = playback.visibleLandmarks()
         XCTAssertTrue(halfway.map(\.id).contains("eiffel"))
-        XCTAssertTrue(halfway.allSatisfy { zsh.countryCode == "FR" })
+        XCTAssertTrue(halfway.allSatisfy { $0.countryCode == "FR" })
         playback.skipToEnd()
         XCTAssertTrue(Set(playback.visibleLandmarks().map(\.id)).isSuperset(of: ["eiffel", "liberty", "goldengate"]))
     }
@@ -286,7 +286,7 @@ final class TimelinePlaybackTests: XCTestCase {
         // matters here is that none of it showed before the earning trip.
         let shown = playback.visibleLandmarks()
         XCTAssertTrue(shown.map(\.id).contains("eiffel"))
-        XCTAssertTrue(shown.allSatisfy { zsh.countryCode == "FR" })
+        XCTAssertTrue(shown.allSatisfy { $0.countryCode == "FR" })
     }
 
     func testLandmarksNeverVanishAsLaterStopsAppear() {
