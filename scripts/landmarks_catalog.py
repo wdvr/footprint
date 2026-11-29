@@ -17,7 +17,7 @@ Entry: (id, name, countryCode, subdivisionCode, city, latitude, longitude, style
 - subdivisionCode / city: display tier is derived (city > subdivision >
   country). Give a city for a city sight; a subdivision for a regional sight;
   neither for a country-level sight. Country tier is what far zoom shows, so
-  keep it sparse (stage 1: 95 of 392).
+  keep it sparse (stage 1: 95 of 390).
 - style: one of Landmark.Style (the icon the map draws).
 
 Provenance: the first 79 entries are the hand-curated set that shipped in
@@ -186,7 +186,7 @@ CATALOG = [
     ("radcliffecamera", "Radcliffe Camera", "GB", None, "Oxford", 51.7535, -1.2540, "dome"),
     ("durhamcathedral", "Durham Cathedral", "GB", None, "Durham", 54.7733, -1.5764, "spire"),
     ("snowdon", "Snowdon", "GB", None, None, 52.9051, -4.0982, "peak"),
-    ("giantscauseway", "Giant's Causeway", "GB", None, None, 55.2385, -6.5150, "peak"),
+    ("giantscauseway", "Giant's Causeway", "GB", None, None, 55.2330, -6.5140, "peak"),
     ("blarneycastle", "Blarney Castle", "IE", None, "Blarney", 51.9293, -8.5708, "wall"),
     ("rockofcashel", "Rock of Cashel", "IE", None, None, 52.5200, -7.8906, "temple"),
     ("newgrange", "Newgrange", "IE", None, None, 53.6947, -6.4755, "dome"),
@@ -289,7 +289,7 @@ CATALOG = [
     ("karnak", "Karnak Temple", "EG", None, "Luxor", 25.7188, 32.6573, "temple"),
     ("abusimbel", "Abu Simbel", "EG", None, None, 22.3372, 31.6258, "temple"),
     ("koutoubia", "Koutoubia Mosque", "MA", None, "Marrakech", 31.6236, -7.9934, "spire"),
-    ("victoriafalls", "Victoria Falls", "ZW", None, None, -17.9280, 25.8560, "peak"),
+    ("victoriafalls", "Victoria Falls", "ZW", None, None, -17.9330, 25.8550, "peak"),
     ("ngorongoro", "Ngorongoro Crater", "TZ", None, None, -3.2417, 35.4867, "peak"),
     ("capeofgoodhope", "Cape of Good Hope", "ZA", None, None, -34.3568, 18.4974, "peak"),
     ("sossusvlei", "Sossusvlei", "NA", None, None, -24.7391, 15.3400, "peak"),
@@ -307,7 +307,7 @@ CATALOG = [
     ("gatewayofindia", "Gateway of India", "IN", None, "Mumbai", 18.9220, 72.8347, "gate"),
     ("oldgoa", "Basilica of Bom Jesus", "IN", None, "Old Goa", 15.5009, 73.9116, "temple"),
     ("boudhanath", "Boudhanath Stupa", "NP", None, "Kathmandu", 27.7215, 85.3620, "pagoda"),
-    ("everest", "Mount Everest", "NP", None, None, 27.9865, 86.9220, "peak"),
+    ("everest", "Mount Everest", "NP", None, None, 27.9750, 86.9050, "peak"),
     ("sigiriya", "Sigiriya", "LK", None, None, 7.9570, 80.7603, "peak"),
     ("gallefort", "Galle Fort", "LK", None, "Galle", 6.0300, 80.2167, "wall"),
     ("tigersnest", "Paro Taktsang", "BT", None, "Paro", 27.4919, 89.3634, "temple"),
@@ -321,8 +321,6 @@ CATALOG = [
     ("leshanbuddha", "Leshan Giant Buddha", "CN", None, "Leshan", 29.5446, 103.7697, "statue"),
     ("huangshan", "Huangshan", "CN", None, None, 30.1300, 118.1700, "peak"),
     ("potalapalace", "Potala Palace", "CN", None, "Lhasa", 29.6578, 91.1168, "temple"),
-    ("victoriapeak", "Victoria Peak", "CN", None, "Hong Kong", 22.2759, 114.1455, "spire"),
-    ("ruinsofstpaul", "Ruins of St Paul's", "CN", None, "Macau", 22.1977, 113.5408, "temple"),
     ("tokyoskytree", "Tokyo Skytree", "JP", None, "Tokyo", 35.7101, 139.8107, "spire"),
     ("osakacastle", "Osaka Castle", "JP", None, "Osaka", 34.6873, 135.5259, "pagoda"),
     ("himejicastle", "Himeji Castle", "JP", None, "Himeji", 34.8394, 134.6939, "pagoda"),
