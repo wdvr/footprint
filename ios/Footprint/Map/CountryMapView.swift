@@ -1107,6 +1107,18 @@ struct CountryMapView: UIViewRepresentable {
                 mapView.removeAnnotations(Array(stale.values))
                 stale.keys.forEach { entryFlagAnnotations[$0] = nil }
             }
+            // Flags already on the map whose form changed (a flag settling
+            // into its dot, or un-settling when the user scrubs back) update
+            // in place instead of being torn down and re-added.
+            for flag in flags {
+                guard let annotation = entryFlagAnnotations[flag.stopIndex], annotation.flag != flag else { continue }
+                let wasSettled = annotation.flag.settled
+                annotation.flag = flag
+                if wasSettled != flag.settled,
+                   let view = mapView.view(for: annotation) as? EntryFlagAnnotationView {
+                    view.applySettled(flag.settled)
+                }
+            }
             let added = flags.filter { entryFlagAnnotations[$0.stopIndex] == nil }.map(EntryFlagAnnotation.init)
             guard !added.isEmpty else { return }
             added.forEach { entryFlagAnnotations[$0.flag.stopIndex] = $0 }

@@ -23,6 +23,35 @@ final class AppSettings {
         static let stateTrackingCountries = "stateTrackingCountries"
         static let countiesEnabled = "countiesEnabled"
         static let playbackTrailMode = "playbackTrailMode"
+        static let homeCountryCode = "homeCountryCode"
+    }
+
+    // MARK: - Home Country
+
+    /// The home country the user picked in onboarding or Settings (ISO
+    /// alpha-2). Nil = never answered; the effective home then falls back to
+    /// the photo inference (`resolvedHomeCountryCode`).
+    var homeCountryCode: String? = UserDefaults.standard.string(forKey: Keys.homeCountryCode) {
+        didSet {
+            if let homeCountryCode {
+                defaults.set(homeCountryCode, forKey: Keys.homeCountryCode)
+            } else {
+                defaults.removeObject(forKey: Keys.homeCountryCode)
+            }
+        }
+    }
+
+    /// The home country in effect: the user's own answer when they gave one,
+    /// otherwise the country inferred from their photo clusters
+    /// (`HomeCountryInference`). Nil when neither knows. Async because the
+    /// inference reads photo dates from the library; the fetch and the tally
+    /// run off the main actor.
+    func resolvedHomeCountryCode() async -> String? {
+        if let homeCountryCode { return homeCountryCode }
+        let inputs = HomeCountryInference.clusterInputs(from: PhotoLocationStore.shared.load())
+        return await Task.detached {
+            HomeCountryInference.infer(samples: HomeCountryInference.samples(from: inputs), now: Date())
+        }.value
     }
 
     // MARK: - US Counties

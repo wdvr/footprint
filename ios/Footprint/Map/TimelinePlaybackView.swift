@@ -23,7 +23,11 @@ struct TimelinePlaybackView: View {
 
     init(visitedPlaces: [VisitedPlace]) {
         self.visitedPlaces = visitedPlaces
-        _playback = State(initialValue: TimelinePlayback(stops: TimelineStop.stops(from: visitedPlaces)))
+        var playback = TimelinePlayback(stops: TimelineStop.stops(from: visitedPlaces))
+        // The user's own answer applies from the first frame; the photo
+        // inference (when they never answered) fills in from the task below.
+        playback.homeCountryCode = AppSettings.shared.homeCountryCode
+        _playback = State(initialValue: playback)
     }
 
     private static let dateFormatter: DateFormatter = {
@@ -83,6 +87,9 @@ struct TimelinePlaybackView: View {
             if reduceMotion { playback.skipToEnd() }
         }
         .task {
+            if playback.homeCountryCode == nil {
+                playback.homeCountryCode = await AppSettings.shared.resolvedHomeCountryCode()
+            }
             let centers = RegionCenters.centers(for: playback.stops)
             for index in playback.stops.indices {
                 playback.stops[index].coordinate = centers[playback.stops[index].id]

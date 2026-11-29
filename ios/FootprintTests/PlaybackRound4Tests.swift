@@ -12,7 +12,10 @@ import XCTest
 /// fills were likewise torn down and re-added wholesale at every stop.
 /// (1b) trail fading becomes a user option, defaulting to KEEP.
 /// (2) a flag at EVERY timeline entry (country flag, MM/YY under it), replacing
-/// the per-country first-visit pins.
+/// the per-country first-visit pins. (Superseded the same evening by the
+/// owner's ruling on build 2815: ONE flag per country at its first entry,
+/// settling into a dot, and no flag for the home country; the flag tests
+/// below pin that rule now. See PlaybackFlagsHomeTests.)
 /// (3) landmark icons are 56 pt wide but the selector's spacing was ~7% of the
 /// span (~28 pt on a phone), so selected icons could still overlap.
 @MainActor
@@ -274,7 +277,7 @@ final class PlaybackRound4Tests: XCTestCase {
         XCTAssertEqual(EntryFlag.monthYearLabel(for: entryDate(2026, 1, 31), calendar: utc), "01/26")
     }
 
-    func testEntryFlagsOnePerLocatedEntryIncludingRepeatCountries() {
+    func testEntryFlagsOnePerCountryAtFirstEntryOnly() {
         let paris = GeoPoint(latitude: 48.85, longitude: 2.35)
         let nyc = GeoPoint(latitude: 40.71, longitude: -74.0)
         let lyon = GeoPoint(latitude: 45.76, longitude: 4.83)
@@ -283,26 +286,23 @@ final class PlaybackRound4Tests: XCTestCase {
             entryStop(1, country: "US", date: entryDate(2013, 6, 15), at: nyc),
             entryStop(2, country: "FR", date: entryDate(2015, 11, 15), at: lyon),
         ])
-        // Every entry gets a flag, the second France entry included, each with
-        // its own location and its own month/year.
+        // One flag per country, at the FIRST entry: France's flag is Paris
+        // 03/13; the later Lyon entry plants nothing.
         let flags = playback.entryFlags
-        XCTAssertEqual(flags.count, 3)
-        XCTAssertEqual(flags.map(\.stopIndex), [0, 1, 2])
+        XCTAssertEqual(flags.count, 2)
+        XCTAssertEqual(flags.map(\.stopIndex), [0, 1])
         XCTAssertEqual(flags[0].flag, "🇫🇷")
         XCTAssertEqual(flags[0].dateLabel, "03/13")
         XCTAssertEqual(flags[0].coordinate, paris)
         XCTAssertEqual(flags[1].flag, "🇺🇸")
         XCTAssertEqual(flags[1].dateLabel, "06/13")
-        XCTAssertEqual(flags[2].flag, "🇫🇷")
-        XCTAssertEqual(flags[2].dateLabel, "11/15")
-        XCTAssertEqual(flags[2].coordinate, lyon)
 
         // Drop timing: nothing before its entry, then it stays to the end.
         XCTAssertTrue(playback.visibleEntryFlags.isEmpty)
         playback.seek(toProgress: 0.34)
         XCTAssertEqual(playback.visibleEntryFlags.map(\.stopIndex), [0])
         playback.skipToEnd()
-        XCTAssertEqual(playback.visibleEntryFlags.map(\.stopIndex), [0, 1, 2])
+        XCTAssertEqual(playback.visibleEntryFlags.map(\.stopIndex), [0, 1])
     }
 
     func testEntryFlagSkipsUnlocatedEntriesButKeepsLaterOnes() {
@@ -318,15 +318,21 @@ final class PlaybackRound4Tests: XCTestCase {
 
     func testEntryFlagsCoverTheWholeLongJourney() {
         var playback = TimelinePlayback(stops: longJourneyStops())
-        XCTAssertEqual(playback.entryFlags.count, 420)
+        // One flag per country across all 420 stops: the fixture cycles a
+        // fixed set of anchor countries, so the flag count is the distinct
+        // country count, not 420.
+        let countryCount = Set(Self.anchors.map(\.country)).count
+        XCTAssertEqual(playback.entryFlags.count, countryCount)
         var previousCount = 0
         while !playback.isAtEnd {
             playback.advance(by: 0.5, speed: 4)
-            // Every revealed stop has its flag, and dropped flags never leave.
-            XCTAssertEqual(playback.visibleEntryFlags.count, playback.revealedCount)
+            // One visible flag per distinct country revealed so far, and
+            // dropped flags never leave.
+            XCTAssertEqual(playback.visibleEntryFlags.count,
+                           Set(playback.revealedStops.map(\.countryCode)).count)
             XCTAssertGreaterThanOrEqual(playback.visibleEntryFlags.count, previousCount)
             previousCount = playback.visibleEntryFlags.count
         }
-        XCTAssertEqual(playback.visibleEntryFlags.count, 420)
+        XCTAssertEqual(playback.visibleEntryFlags.count, countryCount)
     }
 }
