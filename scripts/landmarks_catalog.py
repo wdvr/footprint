@@ -638,7 +638,6 @@ CATALOG = [
     ("oldtownlunenburg", "Old Town Lunenburg", "CA", None, None, 44.3761, -64.3092, "temple"),  # stage 2
     ("redbaybasquewhalingstation", "Red Bay Basque Whaling Station", "CA", None, None, 51.7269, -56.4295, "temple"),  # stage 2
     ("rideaucanal", "Rideau Canal", "CA", None, None, 44.9944, -75.7651, "temple"),  # stage 2
-    ("sganggwaay", "SGang Gwaay", "CA", None, None, 52.0950, -131.2203, "temple"),  # stage 2
     ("woodbuffalonationalpark", "Wood Buffalo National Park", "CA", None, None, 59.3583, -112.2933, "peak"),  # stage 2
     ("abbeyofstgall", "Abbey of St Gall", "CH", None, None, 47.4233, 9.3778, "temple"),  # stage 2
     ("benedictineconventofstjohnatmu", "Benedictine Convent of St John at Müstair", "CH", None, None, 46.6294, 10.4476, "temple"),  # stage 2
