@@ -258,8 +258,12 @@ final class PlaybackRound5Tests: XCTestCase {
                 XCTFail("\(label): trail overlay has no registered extent")
                 return
             }
-            XCTAssertEqual(overlay.boundingMapRect, registered,
-                           "\(label): the rect MapKit sees must be the registered extent")
+            let reported = overlay.boundingMapRect
+            XCTAssertTrue(reported.origin.x == registered.origin.x
+                          && reported.origin.y == registered.origin.y
+                          && reported.size.width == registered.size.width
+                          && reported.size.height == registered.size.height,
+                          "\(label): the rect MapKit sees must be the registered extent")
             for point in overlay.points {
                 let at = MKMapRect(origin: MKMapPoint(point), size: MKMapSize(width: 0, height: 0))
                 XCTAssertTrue(registered.contains(at),
@@ -272,7 +276,11 @@ final class PlaybackRound5Tests: XCTestCase {
                 previousRegistered = registered
                 return
             }
-            if let previous = previousRegistered, previous != registered {
+            if let previous = previousRegistered,
+               !(previous.origin.x == registered.origin.x
+                 && previous.origin.y == registered.origin.y
+                 && previous.size.width == registered.size.width
+                 && previous.size.height == registered.size.height) {
                 reregistrations += 1
                 XCTAssertFalse(previous.contains(overlay.pointsExtent),
                                "\(label): registered extent changed without an escape")
