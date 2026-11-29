@@ -638,6 +638,7 @@ CATALOG = [
     ("oldtownlunenburg", "Old Town Lunenburg", "CA", None, None, 44.3761, -64.3092, "temple"),  # stage 2
     ("redbaybasquewhalingstation", "Red Bay Basque Whaling Station", "CA", None, None, 51.7269, -56.4295, "temple"),  # stage 2
     ("rideaucanal", "Rideau Canal", "CA", None, None, 44.9944, -75.7651, "temple"),  # stage 2
+    ("sganggwaay", "SGang Gwaay", "CA", None, None, 52.0950, -131.2203, "temple"),  # stage 2
     ("woodbuffalonationalpark", "Wood Buffalo National Park", "CA", None, None, 59.3583, -112.2933, "peak"),  # stage 2
     ("abbeyofstgall", "Abbey of St Gall", "CH", None, None, 47.4233, 9.3778, "temple"),  # stage 2
     ("benedictineconventofstjohnatmu", "Benedictine Convent of St John at Müstair", "CH", None, None, 46.6294, 10.4476, "temple"),  # stage 2
@@ -659,7 +660,7 @@ CATALOG = [
     ("classicalgardensofsuzhou", "Classical Gardens of Suzhou", "CN", None, None, 31.3167, 120.4500, "temple"),  # stage 2
     ("culturallandscapeofhonghehanir", "Cultural Landscape of Honghe Hani Rice Terraces", "CN", None, None, 23.0933, 102.7800, "peak"),  # stage 2
     ("dazurockcarvings", "Dazu Rock Carvings", "CN", None, None, 29.7011, 105.7050, "temple"),  # stage 2
-    ("fujianemtulouem", "Fujian <em>Tulou</em>", "CN", None, None, 25.0231, 117.6858, "temple"),  # stage 2
+    ("fujiantulou", "Fujian Tulou", "CN", None, None, 25.0231, 117.6858, "temple"),  # stage 2
     ("historicmonumentsofdengfengint", "Historic Monuments of Dengfeng in “The Centre of Heaven and Earth”", "CN", None, None, 34.4587, 113.0677, "temple"),  # stage 2
     ("huanglongscenicandhistoricinte", "Huanglong Scenic and Historic Interest Area", "CN", None, None, 32.7542, 103.8222, "temple"),  # stage 2
     ("hubeishennongjia", "Hubei Shennongjia", "CN", None, None, 31.4697, 110.2439, "temple"),  # stage 2
@@ -730,7 +731,7 @@ CATALOG = [
     ("margravialoperahousebayreuth", "Margravial Opera House Bayreuth", "DE", None, None, 49.9444, 11.5786, "sails"),  # stage 2
     ("maulbronnmonasterycomplex", "Maulbronn Monastery Complex", "DE", None, None, 49.0008, 8.8131, "temple"),  # stage 2
     ("messelpitfossilsite", "Messel Pit Fossil Site", "DE", None, "Frankfurt", 49.9167, 8.7539, "temple"),  # stage 2
-    ("minesoframmelsberghistorictown", "Mines of Rammelsberg, Historic Town of Goslar and Upper Harz Water Management  System", "DE", None, None, 51.8200, 10.3400, "temple"),  # stage 2
+    ("minesoframmelsberghistorictown", "Mines of Rammelsberg, Historic Town of Goslar and Upper Harz Water Management System", "DE", None, None, 51.8200, 10.3400, "temple"),  # stage 2
     ("monasticislandofreichenau", "Monastic Island of Reichenau", "DE", None, None, 47.6987, 9.0613, "peak"),  # stage 2
     ("oldtownofregensburgwithstadtam", "Old town of Regensburg with Stadtamhof", "DE", None, None, 49.0206, 12.0992, "temple"),  # stage 2
     ("palacesandparksofpotsdamandber", "Palaces and Parks of Potsdam and Berlin", "DE", None, None, 52.4000, 13.0333, "dome"),  # stage 2
@@ -786,7 +787,7 @@ CATALOG = [
     ("renaissancemonumentalensembles", "Renaissance Monumental Ensembles of Úbeda and Baeza", "ES", None, None, 38.0113, -3.3712, "temple"),  # stage 2
     ("rockartofthemediterraneanbasin", "Rock Art of the Mediterranean Basin on the Iberian Peninsula", "ES", None, None, 39.7899, -1.0333, "peak"),  # stage 2
     ("romanwallsoflugo", "Roman Walls of Lugo", "ES", None, None, 43.0111, -7.5533, "wall"),  # stage 2
-    ("routesofsantiagodecompostelaic", "Routes of Santiago de Compostela: <i>Camino Francés</i> and Routes of Northern Spain", "ES", None, None, 43.3350, -6.4147, "temple"),  # stage 2
+    ("routesofsantiagodecompostelaca", "Routes of Santiago de Compostela: Camino Francés and Routes of Northern Spain", "ES", None, None, 43.3350, -6.4147, "temple"),  # stage 2
     ("royalmonasteryofsantamariadegu", "Royal Monastery of Santa María de Guadalupe", "ES", None, None, 39.4528, -5.3275, "temple"),  # stage 2
     ("sancristobaldelalaguna", "San Cristóbal de La Laguna", "ES", None, None, 28.4779, -16.3118, "temple"),  # stage 2
     ("sanmillanyusoandsusomonasterie", "San Millán Yuso and Suso Monasteries", "ES", None, None, 42.3259, -2.8650, "temple"),  # stage 2
@@ -868,7 +869,7 @@ CATALOG = [
     ("historiccityoftrogir", "Historic City of Trogir", "HR", None, "Split", 43.5125, 16.2517, "temple"),  # stage 2
     ("thecathedralofstjamesinsibenik", "The Cathedral of St James in Šibenik", "HR", None, None, 43.7363, 15.8904, "temple"),  # stage 2
     ("earlychristiannecropolisofpecs", "Early Christian Necropolis of Pécs (Sopianae)", "HU", None, None, 46.0744, 18.2278, "temple"),  # stage 2
-    ("hortobagynationalparktheipuszt", "Hortobágy National Park - the <i>Puszta</i>", "HU", None, None, 47.5946, 21.1568, "peak"),  # stage 2
+    ("hortobagynationalparkthepuszta", "Hortobágy National Park - the Puszta", "HU", None, None, 47.5946, 21.1568, "peak"),  # stage 2
     ("millenarybenedictineabbeyofpan", "Millenary Benedictine Abbey of Pannonhalma and its Natural Environment", "HU", None, None, 47.5589, 17.7844, "temple"),  # stage 2
     ("tokajwineregionhistoriccultura", "Tokaj Wine Region Historic Cultural Landscape", "HU", None, None, 48.1500, 21.3500, "peak"),  # stage 2
     ("komodonationalpark", "Komodo National Park", "ID", None, None, -8.5433, 119.4894, "peak"),  # stage 2
@@ -884,7 +885,7 @@ CATALOG = [
     ("oldcityofacre", "Old City of Acre", "IL", None, "Haifa", 32.9283, 35.0839, "temple"),  # stage 2
     ("sitesofhumanevolutionatmountca", "Sites of Human Evolution at Mount Carmel: The Nahal Me’arot / Wadi el-Mughara Caves", "IL", None, "Haifa", 32.6700, 34.9653, "peak"),  # stage 2
     ("ajantacaves", "Ajanta Caves", "IN", None, None, 20.5533, 75.7000, "peak"),  # stage 2
-    ("archaeologicalsiteofnalandaima", "Archaeological Site of Nalanda <i>Mahavihara</i> (Nalanda University) at Nalanda, Bihar", "IN", None, "Bihār Sharīf", 25.1367, 85.4439, "temple"),  # stage 2
+    ("archaeologicalsiteofnalandamah", "Archaeological Site of Nalanda Mahavihara (Nalanda University) at Nalanda, Bihar", "IN", None, "Bihār Sharīf", 25.1367, 85.4439, "temple"),  # stage 2
     ("buddhistmonumentsatsanchi", "Buddhist Monuments at Sanchi", "IN", None, None, 23.4794, 77.7397, "temple"),  # stage 2
     ("champanerpavagadharchaeologica", "Champaner-Pavagadh Archaeological Park", "IN", None, None, 22.4833, 73.5333, "temple"),  # stage 2
     ("elephantacaves", "Elephanta Caves", "IN", None, "Mumbai", 18.9667, 72.9358, "peak"),  # stage 2
@@ -939,7 +940,7 @@ CATALOG = [
     ("earlychristianmonumentsofraven", "Early Christian Monuments of Ravenna", "IT", None, None, 44.4204, 12.1962, "temple"),  # stage 2
     ("etruscannecropolisesofcerveter", "Etruscan Necropolises of Cerveteri and Tarquinia", "IT", None, None, 42.0068, 12.1019, "temple"),  # stage 2
     ("ferraracityoftherenaissanceand", "Ferrara, City of the Renaissance, and its Po Delta", "IT", None, None, 44.8378, 11.6194, "peak"),  # stage 2
-    ("genoailestradenuoveiandthesyst", "Genoa: <i>Le Strade Nuove</i> and the system of the<i> Palazzi dei Rolli</i>", "IT", None, "Genoa", 44.4122, 8.9311, "temple"),  # stage 2
+    ("genoalestradenuoveandthesystem", "Genoa: Le Strade Nuove and the system of the Palazzi dei Rolli", "IT", None, "Genoa", 44.4122, 8.9311, "temple"),  # stage 2
     ("historiccentreofsiena", "Historic Centre of Siena", "IT", None, None, 43.3186, 11.3317, "temple"),  # stage 2
     ("historiccentreofurbino", "Historic Centre of Urbino", "IT", None, None, 43.7250, 12.6333, "temple"),  # stage 2
     ("historiccentreofthecityofpienz", "Historic Centre of the City of Pienza", "IT", None, None, 43.0769, 11.6786, "temple"),  # stage 2
@@ -977,7 +978,7 @@ CATALOG = [
     ("templeofpreahvihear", "Temple of Preah Vihear", "KH", None, None, 14.3883, 104.6839, "temple"),  # stage 2
     ("baekjehistoricareas", "Baekje Historic Areas", "KR", None, "Sejong", 36.4619, 127.1272, "temple"),  # stage 2
     ("gyeongjuhistoricareas", "Gyeongju Historic Areas", "KR", None, None, 35.7889, 129.2267, "temple"),  # stage 2
-    ("haeinsatemplejanggyeongpanjeon", "Haeinsa Temple Janggyeong Panjeon, the Depositories for the <I>Tripitaka Koreana</I> Woodblocks", "KR", None, None, 35.8000, 128.1000, "temple"),  # stage 2
+    ("haeinsatemplejanggyeongpanjeon", "Haeinsa Temple Janggyeong Panjeon, the Depositories for the Tripitaka Koreana Woodblocks", "KR", None, None, 35.8000, 128.1000, "temple"),  # stage 2
     ("historicvillagesofkoreahahoean", "Historic Villages of Korea: Hahoe and Yangdong", "KR", None, None, 36.5392, 128.5167, "temple"),  # stage 2
     ("hwaseongfortress", "Hwaseong Fortress", "KR", None, "Suwon", 37.2722, 127.0083, "dome"),  # stage 2
     ("jejuvolcanicislandandlavatubes", "Jeju Volcanic Island and Lava Tubes", "KR", None, "Jeju City", 33.4689, 126.7203, "peak"),  # stage 2
@@ -1014,7 +1015,7 @@ CATALOG = [
     ("archaeologicalzoneofpaquimecas", "Archaeological Zone of Paquimé, Casas Grandes", "MX", None, None, 30.3758, -107.9556, "temple"),  # stage 2
     ("archipielagoderevillagigedo", "Archipiélago de Revillagigedo", "MX", None, None, 18.7881, -110.9753, "temple"),  # stage 2
     ("caminorealdetierraadentro", "Camino Real de Tierra Adentro", "MX", None, None, 22.6081, -102.3792, "temple"),  # stage 2
-    ("centraluniversitycitycampusoft", "Central University City Campus of the <i>Universidad Nacional Autónoma de México</i> (UNAM)", "MX", None, "Mexico City", 19.3322, -99.1881, "temple"),  # stage 2
+    ("centraluniversitycitycampusoft", "Central University City Campus of the Universidad Nacional Autónoma de México (UNAM)", "MX", None, "Mexico City", 19.3322, -99.1881, "temple"),  # stage 2
     ("earliest16thcenturymonasteries", "Earliest 16th-Century Monasteries on the Slopes of Popocatepetl", "MX", None, None, 18.9347, -98.8978, "temple"),  # stage 2
     ("elpinacateandgrandesiertodealt", "El Pinacate and Gran Desierto de Altar Biosphere Reserve", "MX", None, None, 32.0000, -113.9167, "peak"),  # stage 2
     ("eltajinprehispaniccity", "El Tajin, Pre-Hispanic City", "MX", None, None, 20.4764, -97.3775, "temple"),  # stage 2
@@ -1051,7 +1052,7 @@ CATALOG = [
     ("newzealandsubantarcticislands", "New Zealand Sub-Antarctic Islands", "NZ", None, None, -50.7500, 166.1044, "peak"),  # stage 2
     ("tewahipounamusouthwestnewzeala", "Te Wahipounamu – South West New Zealand", "NZ", None, None, -45.0360, 167.3196, "temple"),  # stage 2
     ("tongarironationalpark", "Tongariro National Park", "NZ", None, None, -39.2908, 175.5622, "peak"),  # stage 2
-    ("iaflajiirrigationsystemsofoman", "<i>Aflaj</i> Irrigation Systems of Oman", "OM", None, None, 22.9989, 57.5361, "temple"),  # stage 2
+    ("aflajirrigationsystemsofoman", "Aflaj Irrigation Systems of Oman", "OM", None, None, 22.9989, 57.5361, "temple"),  # stage 2
     ("archaeologicalsitesofbatalkhut", "Archaeological Sites of Bat, Al-Khutm and Al-Ayn", "OM", None, None, 23.2699, 56.7450, "temple"),  # stage 2
     ("bahlafort", "Bahla Fort", "OM", None, None, 22.9642, 57.3011, "dome"),  # stage 2
     ("landoffrankincense", "Land of Frankincense", "OM", None, None, 18.2533, 53.6476, "temple"),  # stage 2
@@ -1074,7 +1075,7 @@ CATALOG = [
     ("historicalmonumentsatmaklithat", "Historical Monuments at Makli, Thatta", "PK", None, None, 24.7667, 67.9000, "temple"),  # stage 2
     ("rohtasfort", "Rohtas Fort", "PK", None, None, 32.9625, 73.5889, "dome"),  # stage 2
     ("taxila", "Taxila", "PK", None, "Islamabad", 33.7792, 72.8875, "temple"),  # stage 2
-    ("auschwitzbirkenaubrsmallgerman", "Auschwitz Birkenau <br /><small>German Nazi Concentration and Extermination Camp (1940-1945)</small>", "PL", None, None, 50.0389, 19.1750, "temple"),  # stage 2
+    ("auschwitzbirkenaugermannazicon", "Auschwitz Birkenau German Nazi Concentration and Extermination Camp (1940-1945)", "PL", None, None, 50.0389, 19.1750, "temple"),  # stage 2
     ("kalwariazebrzydowskathemanneri", "Kalwaria Zebrzydowska: the Mannerist Architectural and Park Landscape Complex and Pilgrimage Park", "PL", None, None, 49.8667, 19.6667, "peak"),  # stage 2
     ("wieliczkaandbochniaroyalsaltmi", "Wieliczka and Bochnia Royal Salt Mines", "PL", None, "Kraków", 49.9792, 20.0639, "peak"),  # stage 2
     ("altodourowineregion", "Alto Douro Wine Region", "PT", None, None, 41.1017, -7.7989, "temple"),  # stage 2
