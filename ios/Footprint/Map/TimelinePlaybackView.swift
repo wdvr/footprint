@@ -17,6 +17,8 @@ struct TimelinePlaybackView: View {
     @State private var selectedCountry: String? = nil
     @State private var centerOnUserLocation = false
     @State private var playTask: Task<Void, Never>?
+    @StateObject private var exporter = PlaybackVideoExporter()
+    @State private var showExportSheet = false
 
     /// How many stops of playback a new place stays in the arrivals ticker.
     private let arrivalWindow = 2.0
@@ -90,14 +92,32 @@ struct TimelinePlaybackView: View {
             if playback.homeCountryCode == nil {
                 playback.homeCountryCode = await AppSettings.shared.resolvedHomeCountryCode()
             }
-            let centers = RegionCenters.centers(for: playback.stops)
-            for index in playback.stops.indices {
-                playback.stops[index].coordinate = centers[playback.stops[index].id]
+            PerfTrace.measure(name: "footprint.playback.prepare", operation: "playback.prepare") {
+                let attributed = Self.attributedVisitPoints(from: visitedPlaces)
+                playback.visitPoints = attributed.map(\.plain)
+                // Stops sit where the user first entered each region, never
+                // at a region center (owner ruling, Nov 28 2026: "Drop center
+                // of country at all, never go there unless user went
+                // there"). See RegionEntryPoints.
+                playback.stops = RegionEntryPoints.assignCoordinates(
+                    to: playback.stops, points: attributed,
+                    rings: RegionBoundaries.load(for: playback.stops))
             }
-            playback.visitPoints = Self.visitPoints(from: visitedPlaces)
             if !reduceMotion, !isPlaying, playback.revealedCount == 0 { startPlayback() }
         }
-        .onDisappear { pausePlayback() }
+        .onDisappear {
+            pausePlayback()
+            exporter.cancel()
+        }
+        .sheet(isPresented: $showExportSheet) {
+            PlaybackExportSheet(
+                playback: playback,
+                initialSpeed: playbackSpeed,
+                trailMode: trailMode,
+                mapSize: UIScreen.main.bounds.size,
+                exporter: exporter
+            )
+        }
     }
 
     // MARK: - Overlays
@@ -306,6 +326,16 @@ struct TimelinePlaybackView: View {
                 }
                 .accessibilityLabel("Trail persistence")
                 .accessibilityValue(trailMode.displayName)
+
+                Button {
+                    pausePlayback()
+                    showExportSheet = true
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.title3)
+                        .foregroundStyle(.white)
+                }
+                .accessibilityLabel("Export video")
             }
         }
         .onChange(of: trailMode) { _, newValue in
@@ -326,17 +356,40 @@ struct TimelinePlaybackView: View {
         playTask = Task { @MainActor in
             let clock = ContinuousClock()
             var last = clock.now
+            // Perf tracing (feedback round, Nov 28 2026): one transaction per
+            // 300-tick window carrying the tick cost stats, so a phone run
+            // shows what a playback frame actually costs in GlitchTip.
+            var tickTx = PerfTrace.start(name: "footprint.playback.ticks", operation: "playback.tick")
+            var tickCount = 0
+            var tickTotal = 0.0
+            var tickMax = 0.0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(33))
                 guard !Task.isCancelled else { break }
                 let now = clock.now
+                let tickStart = Date()
                 playback.advance(by: (now - last) / .seconds(1), speed: playbackSpeed.rawValue)
+                let tickDuration = Date().timeIntervalSince(tickStart)
+                tickCount += 1
+                tickTotal += tickDuration
+                tickMax = max(tickMax, tickDuration)
+                if tickCount >= 300 {
+                    tickTx?.set("ticks", tickCount)
+                    tickTx?.set("tickAvgMs", tickTotal / Double(tickCount) * 1000)
+                    tickTx?.set("tickMaxMs", tickMax * 1000)
+                    tickTx?.finish()
+                    tickTx = PerfTrace.start(name: "footprint.playback.ticks", operation: "playback.tick")
+                    tickCount = 0
+                    tickTotal = 0
+                    tickMax = 0
+                }
                 last = now
                 if playback.isAtEnd {
                     isPlaying = false
                     break
                 }
             }
+            tickTx?.finish()
         }
     }
 
@@ -354,106 +407,61 @@ struct TimelinePlaybackView: View {
     /// (at their real coordinates, dated by their first visit) plus the user's
     /// geotagged photo clusters (dated by their earliest photo). Region membership
     /// alone earns nothing: a landmark counts only when one of these points came
-    /// within about 15 km of it.
-    private static func visitPoints(from places: [VisitedPlace]) -> [VisitPoint] {
+    /// within about 15 km of it. The points keep the region attribution their
+    /// source carries, which is also what plants each stop at the user's first
+    /// entered place in its region (see RegionEntryPoints).
+    private static func attributedVisitPoints(from places: [VisitedPlace]) -> [AttributedVisitPoint] {
         let records = places.map(\.cityVisitRecord)
         let firstDates = CityCounting.firstVisitDates(from: records)
         let gazetteer = CityGazetteer.bundledOrEmpty
-        var points: [VisitPoint] = CityCounting.visitedCityIDs(from: records).compactMap { id in
+        var points: [AttributedVisitPoint] = CityCounting.visitedCityIDs(from: records).compactMap { id in
             guard let city = gazetteer.city(id: id) else { return nil }
-            return VisitPoint(coordinate: GeoPoint(latitude: city.latitude, longitude: city.longitude),
-                              date: firstDates[id] ?? .distantPast)
+            return AttributedVisitPoint(
+                coordinate: GeoPoint(latitude: city.latitude, longitude: city.longitude),
+                date: firstDates[id] ?? .distantPast,
+                countryCode: city.countryCode,
+                subdivisionKey: city.subdivisionCode)
         }
-        points += PhotoLocationStore.shared.load().map {
-            VisitPoint(coordinate: GeoPoint(latitude: $0.latitude, longitude: $0.longitude),
-                       date: $0.earliestDate ?? .distantPast)
+        points += PhotoLocationStore.shared.load().map { location in
+            AttributedVisitPoint(
+                coordinate: GeoPoint(latitude: location.latitude, longitude: location.longitude),
+                date: location.earliestDate ?? .distantPast,
+                countryCode: location.countryCode,
+                subdivisionKey: location.countryCode.flatMap { code in
+                    location.stateCode.map { "\(code)-\($0)" }
+                })
         }
         return points
     }
 }
 
-/// Representative points for timeline stops: a point inside each region's largest landmass, so a
-/// country's overseas islands do not drag its point out to sea. Subdivisions without a bundled
-/// boundary file (e.g. German states) use the subdivision points in `world_states.json`.
-enum RegionCenters {
-    static func centers(for stops: [TimelineStop]) -> [String: GeoPoint] {
-        var countries: [String: GeoPoint] = [:]
+/// Boundary rings for the regions the timeline plays, in the shape
+/// `RegionEntryPoints` consumes: they attribute visit points that carry no
+/// region attribution of their own to a region by containment, so a stop can
+/// still be planted at a real first entry. (This is the boundary half of the
+/// old RegionCenters; the centers themselves are gone by the owner's ruling:
+/// nothing in playback may target a region's center.)
+enum RegionBoundaries {
+    static func load(for stops: [TimelineStop]) -> RegionRings {
+        var rings = RegionRings()
         for boundary in GeoJSONParser.parseCountries() {
             let code = boundary.id == "CN-TW" ? "TW" : boundary.id
-            if let point = center(of: boundary.polygons) { countries[code] = point }
+            rings.countries[code] = boundary.polygons.map(ring(of:))
         }
-        var subdivisions: [String: GeoPoint] = [:]
-        let listed = worldStatePoints()
         for country in Set(stops.filter { !$0.isCountry }.map(\.countryCode)) {
             for boundary in GeoJSONParser.parseStates(forCountry: country) {
-                if let point = center(of: boundary.polygons) {
-                    subdivisions["\(country)-\(SubdivisionCode.short(boundary.id))"] = point
-                }
-            }
-            for state in GeographicData.states(for: country) where subdivisions["\(country)-\(state.id)"] == nil {
-                let name = listedNames["\(country)-\(state.id)"] ?? state.name
-                subdivisions["\(country)-\(state.id)"] = listed[country]?[normalized(name)]
+                rings.subdivisions["\(country)-\(SubdivisionCode.short(boundary.id))"] = boundary.polygons.map(ring(of:))
             }
         }
-        var result: [String: GeoPoint] = [:]
-        for stop in stops {
-            result[stop.id] = stop.isCountry
-                ? countries[stop.regionCode]
-                : subdivisions["\(stop.countryCode)-\(stop.regionCode)"] ?? countries[stop.countryCode]
-        }
-        return result
+        return rings
     }
 
-    static func center(of polygons: [MKPolygon]) -> GeoPoint? {
-        func area(_ polygon: MKPolygon) -> Double { polygon.boundingMapRect.width * polygon.boundingMapRect.height }
-        guard let largest = polygons.max(by: { area($0) < area($1) }) else { return nil }
-        let ring = UnsafeBufferPointer(start: largest.points(), count: largest.pointCount).map {
+    private static func ring(of polygon: MKPolygon) -> [GeoPoint] {
+        UnsafeBufferPointer(start: polygon.points(), count: polygon.pointCount).map {
             GeoPoint(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude)
         }
-        return GeoPoint.interiorPoint(of: ring)
-    }
-
-    /// Subdivisions named differently in `world_states.json`.
-    private static let listedNames = [
-        "DE-HE": "Hessen",
-        "MX-COA": "Coahuila de Zaragoza",
-        "MX-MEX": "Estado de México",
-        "MX-MIC": "Michoacán de Ocampo",
-        "MX-VER": "Veracruz de Ignacio de la Llave",
-    ]
-
-    private struct ListedState: Decodable {
-        let name: String
-        let lat: String
-        let lng: String
-    }
-
-    /// Country code -> normalized subdivision name -> point.
-    private static func worldStatePoints() -> [String: [String: GeoPoint]] {
-        guard let url = Bundle.main.url(forResource: "world_states", withExtension: "json", subdirectory: "GeoData")
-                ?? Bundle.main.url(forResource: "world_states", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let decoded = try? JSONDecoder().decode([String: [ListedState]].self, from: data)
-        else { return [:] }
-        return decoded.mapValues { states in
-            var points: [String: GeoPoint] = [:]
-            for state in states {
-                if let lat = Double(state.lat), let lng = Double(state.lng) {
-                    points[normalized(state.name)] = GeoPoint(latitude: lat, longitude: lng)
-                }
-            }
-            return points
-        }
-    }
-
-    private static func normalized(_ name: String) -> String {
-        name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
-            .replacingOccurrences(of: " state", with: "")
-            .replacingOccurrences(of: " province", with: "")
-            .trimmingCharacters(in: .whitespaces)
     }
 }
-
 /// Where the playback camera should look: a center and a span, in degrees.
 struct JourneyCamera: Equatable, Sendable {
     var center: GeoPoint

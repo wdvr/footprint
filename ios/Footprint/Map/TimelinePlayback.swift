@@ -171,6 +171,78 @@ struct VisitPoint: Equatable, Sendable {
     let date: Date
 }
 
+/// A visit point with the region attribution its source carries: gazetteer
+/// cities know their country and subdivision ("US-CA"); photo clusters know
+/// their country and (where the rematch resolved it) their state code.
+/// Attribution is what lets a stop be planted where the user actually first
+/// entered its region instead of at a computed region center.
+struct AttributedVisitPoint: Equatable, Sendable {
+    let coordinate: GeoPoint
+    /// When the visit happened; `distantPast` when the evidence carries no date.
+    let date: Date
+    var countryCode: String?
+    /// "CC-SUB" key of the subdivision, when known.
+    var subdivisionKey: String?
+
+    var plain: VisitPoint { VisitPoint(coordinate: coordinate, date: date) }
+}
+
+/// Boundary rings used to attribute unattributed points to a region by
+/// containment: country code -> rings, "CC-SUB" -> rings.
+struct RegionRings: Equatable, Sendable {
+    var countries: [String: [[GeoPoint]]] = [:]
+    var subdivisions: [String: [[GeoPoint]]] = [:]
+}
+
+/// Where each stop sits on the map: the user's FIRST ENTERED place in the
+/// stop's region (owner ruling, Nov 28 2026: "Flag should be where we first
+/// enter... Drop center of country at all, never go there unless user went
+/// there"). This replaces the old RegionCenters behaviour, which planted
+/// every stop at its region's interior point, so the trail, the entry flags
+/// and the follow camera all ran center-to-center through places the user
+/// never went.
+///
+/// A stop's coordinate is the earliest located visit point inside its
+/// region: first by the attribution the point carries, then by containment
+/// in the region's boundary rings for points without attribution. Dated
+/// points win over undated ones (an undated point's location is real but
+/// its place in the entry order is unknown). A stop with no located point
+/// in its region keeps a nil coordinate: the trail, flags and camera skip
+/// it, and the region still fills and counts when its stop reveals.
+enum RegionEntryPoints {
+    static func assignCoordinates(to stops: [TimelineStop], points: [AttributedVisitPoint],
+                                  rings: RegionRings) -> [TimelineStop] {
+        // Dated evidence first, earliest first; undated evidence last.
+        let ordered = points.sorted { a, b in
+            let aUndated = a.date == .distantPast, bUndated = b.date == .distantPast
+            if aUndated != bUndated { return !aUndated }
+            return a.date < b.date
+        }
+        return stops.map { stop in
+            var stop = stop
+            stop.coordinate = firstEntry(for: stop, in: ordered, rings: rings)
+            return stop
+        }
+    }
+
+    private static func firstEntry(for stop: TimelineStop, in points: [AttributedVisitPoint],
+                                   rings: RegionRings) -> GeoPoint? {
+        if stop.isCountry {
+            if let attributed = points.first(where: { $0.countryCode == stop.countryCode }) {
+                return attributed.coordinate
+            }
+            let regionRings = rings.countries[stop.countryCode] ?? []
+            return points.first { point in regionRings.contains { GeoPoint.contains(point.coordinate, in: $0) } }?.coordinate
+        }
+        let key = "\(stop.countryCode)-\(stop.regionCode)"
+        if let attributed = points.first(where: { $0.subdivisionKey == key }) {
+            return attributed.coordinate
+        }
+        let regionRings = rings.subdivisions[key] ?? []
+        return points.first { point in regionRings.contains { GeoPoint.contains(point.coordinate, in: $0) } }?.coordinate
+    }
+}
+
 /// Flag emoji for an ISO country code (regional indicator pair).
 enum CountryFlag {
     static func emoji(for countryCode: String) -> String {
@@ -185,7 +257,10 @@ enum CountryFlag {
 /// the journey forward however few places there are.
 struct TimelinePlayback: Equatable, Sendable {
     var stops: [TimelineStop] {
-        didSet { pacing = PlaybackPacing(stops: stops) }
+        didSet {
+            pacing = PlaybackPacing(stops: stops)
+            rebuildLandmarkIndex()
+        }
     }
 
     /// How the stops share the playback time; recomputed whenever the stops change (the
@@ -193,7 +268,41 @@ struct TimelinePlayback: Equatable, Sendable {
     private(set) var pacing: PlaybackPacing
     /// Recorded visits with real coordinates, filled in by the view after creation
     /// (like the stops' coordinates). Landmarks are earned against these points.
-    var visitPoints: [VisitPoint] = []
+    var visitPoints: [VisitPoint] = [] {
+        didSet { rebuildLandmarkIndex() }
+    }
+
+    /// Reveal stop index per landmark id, precomputed from the current stops
+    /// and visit points whenever either changes. Playback asks
+    /// `visibleLandmarks()` on every frame (30 fps); the earning computation
+    /// behind it (a haversine pass over every visit point for each of the
+    /// 1,164 catalog landmarks, plus a stop scan per landmark) is far too
+    /// expensive to redo per frame, so it happens once per data change here
+    /// and the per-frame query is a dictionary lookup per landmark.
+    private var landmarkRevealIndex: [String: Int] = [:]
+
+    private mutating func rebuildLandmarkIndex() {
+        var index: [String: Int] = [:]
+        for landmark in Landmark.catalog {
+            guard let reveal = Self.revealIndex(for: landmark, stops: stops, points: visitPoints) else { continue }
+            index[landmark.id] = reveal
+        }
+        landmarkRevealIndex = index
+    }
+
+    /// The stop index at which a landmark reveals, or nil when the journey
+    /// never earns it. The single source of the reveal rule, shared by the
+    /// precomputed index and the direct path in `visibleLandmarks(from:)`.
+    private static func revealIndex(for landmark: Landmark, stops: [TimelineStop], points: [VisitPoint]) -> Int? {
+        guard let earned = landmark.earnedDate(among: points) else { return nil }
+        let scoped = scopedStopIndices(for: landmark, in: stops)
+        guard let last = scoped.last else { return nil }
+        // An unknown-time earning (.distantPast) reveals at the place's
+        // LAST stop, never its first: undated evidence must not make a
+        // landmark appear the moment its country first appears.
+        return earned == .distantPast ? last
+            : (scoped.first { stops[$0].date >= earned } ?? last)
+    }
     /// The user's home country (set in onboarding/Settings, or inferred from
     /// their photos), filled in by the view after creation. It earns no entry
     /// flag: arriving home is not a discovery. Nil = unknown, flag everything.
@@ -339,21 +448,19 @@ struct TimelinePlayback: Equatable, Sendable {
     /// and never vanishes as later stops appear.
     func visibleLandmarks(from catalog: [Landmark] = Landmark.catalog) -> [Landmark] {
         catalog.filter { landmark in
-            guard let earned = landmark.earnedDate(among: visitPoints) else { return false }
-            let scoped = scopedStopIndices(for: landmark)
-            guard let last = scoped.last else { return false }
-            // An unknown-time earning (.distantPast) reveals at the place's
-            // LAST stop, never its first: undated evidence must not make a
-            // landmark appear the moment its country first appears.
-            let reveal = earned == .distantPast ? last
-                : (scoped.first { stops[$0].date >= earned } ?? last)
+            if let reveal = landmarkRevealIndex[landmark.id] {
+                return revealedCount > reveal
+            }
+            // A landmark outside the indexed catalog (a test fixture passed
+            // via `from:`) takes the direct path with the same rule.
+            guard let reveal = Self.revealIndex(for: landmark, stops: stops, points: visitPoints) else { return false }
             return revealedCount > reveal
         }
     }
 
     /// Indices of the stops that stand for a landmark's place: its subdivision's stops
     /// when the timeline has them, otherwise its country's stops.
-    private func scopedStopIndices(for landmark: Landmark) -> [Int] {
+    private static func scopedStopIndices(for landmark: Landmark, in stops: [TimelineStop]) -> [Int] {
         if let sub = landmark.subdivisionCode {
             let subStops = stops.indices.filter {
                 !stops[$0].isCountry && stops[$0].countryCode == landmark.countryCode && stops[$0].regionCode == sub
@@ -434,6 +541,11 @@ struct Landmark: Identifiable, Hashable, Sendable {
     enum Style: String, CaseIterable, Sendable {
         case latticeTower, clockTower, statue, pyramid, dome, pagoda, sails, arena, gate, peak, wall, bridge,
              temple, windmill, spire, atomium
+        // Natural-feature styles (feedback round, Nov 28 2026): the catalog's
+        // stage-2 classifier had collapsed every natural site into .peak, so
+        // lakes, caves, waterfalls and islands all drew as the snow-capped
+        // mountain. These cases give the big natural buckets their own glyphs.
+        case falls, tree, water, island, cave, mesa, dune
     }
 
     /// Display tier, finest place the landmark belongs to. The map reveals tiers by

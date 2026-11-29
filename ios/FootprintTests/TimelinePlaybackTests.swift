@@ -139,40 +139,69 @@ final class TimelinePlaybackTests: XCTestCase {
         XCTAssertTrue(GeoPoint.contains(point, in: ring))
     }
 
-    func testRegionCentersFallInsideTheirCountry() {
-        let codes = ["NO", "VN", "HR", "FR", "US", "CL", "IT"]
-        let centers = RegionCenters.centers(for: codes.enumerated().map { stop($1, day: $0) })
+    // MARK: - Entry points (feedback round, Nov 28 2026: country centers removed)
+
+    /// The old test here pinned RegionCenters: every stop planted at its
+    /// region's interior point. The owner removed that behaviour outright
+    /// ("Drop center of country at all, never go there unless user went
+    /// there"), so the pins below cover the replacement: a stop's coordinate
+    /// is a real first-entered place in its region, and regions without a
+    /// located point get no coordinate at all.
+    func testEntryPointsLandInsideTheirCountry() {
+        let capitals: [String: GeoPoint] = [
+            "NO": GeoPoint(latitude: 59.9139, longitude: 10.7522),
+            "VN": GeoPoint(latitude: 21.0278, longitude: 105.8342),
+            "HR": GeoPoint(latitude: 45.8150, longitude: 15.9819),
+            "FR": GeoPoint(latitude: 48.8566, longitude: 2.3522),
+            "US": GeoPoint(latitude: 40.7128, longitude: -74.0060),
+            "CL": GeoPoint(latitude: -33.4489, longitude: -70.6693),
+            "IT": GeoPoint(latitude: 41.9028, longitude: 12.4964),
+        ]
+        let codes = Array(capitals.keys).sorted()
+        let stops = codes.enumerated().map { stop($1, day: $0) }
+        let points = codes.enumerated().map {
+            AttributedVisitPoint(coordinate: capitals[$1]!, date: t0, countryCode: $1, subdivisionKey: nil)
+        }
+        let planted = RegionEntryPoints.assignCoordinates(to: stops, points: points, rings: RegionRings())
         GeoLocationMatcher.shared.loadBoundariesIfNeeded()
-        for code in codes {
-            let point = centers["country:\(code)"]
-            XCTAssertNotNil(point, code)
-            guard let point else { continue }
+        for (index, code) in codes.enumerated() {
+            XCTAssertEqual(planted[index].coordinate, capitals[code], code)
+            guard let point = planted[index].coordinate else { continue }
             let match = GeoLocationMatcher.shared.matchCoordinate(
                 CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
             XCTAssertEqual(match?.countryCode, code, code)
         }
     }
 
-    func testSubdivisionsWithoutBoundaryFilesGetTheirOwnPoints() {
+    func testSubdivisionEntryPointsAreTheirOwnPlaces() {
+        let berlin = GeoPoint(latitude: 52.5200, longitude: 13.4050)
+        let munich = GeoPoint(latitude: 48.1351, longitude: 11.5820)
         let stops = [stop("DE", day: 0), stop("BE", day: 1, type: .germanState, country: "DE"),
                      stop("BY", day: 2, type: .germanState, country: "DE")]
-        let centers = RegionCenters.centers(for: stops)
-        let germany = centers["country:DE"], berlin = centers["german_state:BE"], bavaria = centers["german_state:BY"]
-        XCTAssertNotNil(berlin)
-        XCTAssertNotNil(bavaria)
-        XCTAssertNotEqual(berlin, bavaria)
-        XCTAssertNotEqual(berlin, germany)
+        let points = [
+            AttributedVisitPoint(coordinate: berlin, date: t0, countryCode: "DE", subdivisionKey: "DE-BE"),
+            AttributedVisitPoint(coordinate: munich, date: t0.addingTimeInterval(86_400),
+                                 countryCode: "DE", subdivisionKey: "DE-BY"),
+        ]
+        let planted = RegionEntryPoints.assignCoordinates(to: stops, points: points, rings: RegionRings())
+        XCTAssertEqual(planted[0].coordinate, berlin, "Germany's first entry is the earliest German point")
+        XCTAssertEqual(planted[1].coordinate, berlin)
+        XCTAssertEqual(planted[2].coordinate, munich)
+        XCTAssertNotEqual(planted[1].coordinate, planted[2].coordinate)
     }
 
-    func testSubdivisionsNamedDifferentlyInTheListStillGetTheirOwnPoints() {
+    func testSubdivisionsWithoutLocatedPointsGetNoCoordinate() {
+        // The old behaviour planted Hessen / Veracruz / Estado de Mexico at
+        // points listed in world_states.json (computed stand-ins). Those are
+        // not places the user went: with no located point, the stop gets no
+        // coordinate, never a listed center.
         let stops = [stop("DE", day: 0), stop("HE", day: 1, type: .germanState, country: "DE"),
                      stop("MX", day: 2), stop("VER", day: 3, type: .mexicanState, country: "MX"),
                      stop("MEX", day: 4, type: .mexicanState, country: "MX")]
-        let centers = RegionCenters.centers(for: stops)
-        XCTAssertNotEqual(centers["german_state:HE"], centers["country:DE"])
-        XCTAssertNotEqual(centers["mexican_state:VER"], centers["country:MX"])
-        XCTAssertNotEqual(centers["mexican_state:MEX"], centers["country:MX"])
-        XCTAssertNotNil(centers["german_state:HE"])
+        let planted = RegionEntryPoints.assignCoordinates(to: stops, points: [], rings: RegionRings())
+        for stop in planted {
+            XCTAssertNil(stop.coordinate, stop.id)
+        }
     }
 
     // MARK: - Stops

@@ -541,9 +541,17 @@ enum JourneyLineStyle {
 ///   subdivision (so the US spreads across states instead of showing one
 ///   country landmark).
 /// - Priority otherwise is tier first (country before subdivision before
-///   city), then nearest the view center; a greedy spacing pass drops any
-///   icon that would land within the icon's own footprint of an accepted one,
-///   and the total is capped at `maxShown`, so icons never pile up.
+///   city), then CATALOG ORDER; a greedy spacing pass drops any icon that
+///   would land within the icon's own footprint of an accepted one, and the
+///   total is capped at `maxShown`, so icons never pile up.
+/// - Priority deliberately does NOT involve the view center (feedback round,
+///   Nov 28 2026: "icons flip back and forth"). It used to break ties by
+///   nearest-the-center, so as the follow camera glided, the representative
+///   chosen for a city or subdivision swapped back and forth and the spacing
+///   pass re-seated the whole set every frame: icons visibly flipped and
+///   re-popped. With a center-independent order, the selection for a given
+///   landmark set and span is a pure function of the set: a place's
+///   representative cannot change unless the set itself changes.
 enum LandmarkDisplaySelector {
     static let countryOnlySpan = 30.0
     static let subdivisionSpan = 9.0
@@ -578,10 +586,13 @@ enum LandmarkDisplaySelector {
                 && longitudeDistance(landmark.coordinate.longitude, center.longitude) <= halfLon
         }
         /// The standing priority: tier first (country before subdivision
-        /// before city), then nearest the view center.
+        /// before city), then catalog order (position in the input, which the
+        /// caller passes in catalog order). Stable across region changes by
+        /// design; see the type doc for the flipping bug this fixes.
+        let catalogOrder = Dictionary(uniqueKeysWithValues: landmarks.enumerated().map { ($0.element.id, $0.offset) })
         func priority(_ a: Landmark, _ b: Landmark) -> Bool {
             if a.tier != b.tier { return a.tier < b.tier }
-            return a.coordinate.distanceMeters(to: center) < b.coordinate.distanceMeters(to: center)
+            return (catalogOrder[a.id] ?? 0) < (catalogOrder[b.id] ?? 0)
         }
         /// One display slot per city: landmarks that carry a city share its
         /// key; landmarks without one (national parks, areal sights) are each
@@ -654,6 +665,35 @@ enum LandmarkDisplaySelector {
     private static func longitudeDistance(_ a: Double, _ b: Double) -> Double {
         let d = abs(a - b)
         return min(d, 360 - d)
+    }
+}
+
+/// Whether a cached landmark selection must be recomputed for a new map
+/// region. The coordinator re-runs `LandmarkDisplaySelector.select` only
+/// when the answer is yes (feedback round, Nov 28 2026): during playback the
+/// map updates every ~33 ms and the follow camera glides a fraction of a
+/// degree per frame, so re-selecting every frame churned the annotation set
+/// (icons swapping and re-popping: the owner's "icons flip back and forth")
+/// and burned the frame budget on a full catalog pass. A cached selection
+/// stands until the framing changes materially: a different tier gate, the
+/// center moved more than a quarter of the span, or the span changed by
+/// more than a fifth. Pure, so the rule is testable without a map.
+enum LandmarkSelectionQuantizer {
+    static func tierGate(forLatitudeDelta delta: Double) -> Int {
+        delta > LandmarkDisplaySelector.countryOnlySpan ? 0
+            : (delta > LandmarkDisplaySelector.subdivisionSpan ? 1 : 2)
+    }
+
+    static func shouldRecompute(cachedCenter: GeoPoint, cachedLatitudeDelta: Double, cachedLongitudeDelta: Double,
+                                center: GeoPoint, latitudeDelta: Double, longitudeDelta: Double) -> Bool {
+        guard cachedLatitudeDelta > 0, cachedLongitudeDelta > 0, latitudeDelta > 0, longitudeDelta > 0 else { return true }
+        if tierGate(forLatitudeDelta: cachedLatitudeDelta) != tierGate(forLatitudeDelta: latitudeDelta) { return true }
+        if abs(latitudeDelta - cachedLatitudeDelta) > cachedLatitudeDelta * 0.2 { return true }
+        if abs(longitudeDelta - cachedLongitudeDelta) > cachedLongitudeDelta * 0.2 { return true }
+        if abs(center.latitude - cachedCenter.latitude) > cachedLatitudeDelta * 0.25 { return true }
+        let dLon = abs(center.longitude - cachedCenter.longitude)
+        if min(dLon, 360 - dLon) > cachedLongitudeDelta * 0.25 { return true }
+        return false
     }
 }
 
@@ -849,6 +889,11 @@ struct CountryMapView: UIViewRepresentable {
         private var journeyFollowDisabled = false
         private var landmarkAnnotations: [String: LandmarkAnnotation] = [:]
         private var entryFlagAnnotations: [Int: EntryFlagAnnotation] = [:]
+        /// The last landmark selection and the inputs it was computed from;
+        /// see `LandmarkSelectionQuantizer` for when it is recomputed.
+        private var landmarkSelectionCache: (inputIDs: [String], center: GeoPoint,
+                                             latitudeDelta: Double, longitudeDelta: Double,
+                                             selection: [Landmark])?
 
         init(_ parent: CountryMapView) {
             self.parent = parent
@@ -1226,20 +1271,43 @@ struct CountryMapView: UIViewRepresentable {
         func updateLandmarks(_ landmarks: [Landmark], in mapView: MKMapView) {
             // Density gate: which of the earned landmarks stand at the current
             // framing (tier by zoom, spacing, cap), so the map never piles up.
+            // The selection is cached and only recomputed when the revealed
+            // set changes or the framing moves materially (see
+            // LandmarkSelectionQuantizer): re-running it against the live
+            // region on every playback frame churned the annotations and was
+            // a standing per-frame cost over the whole revealed set.
             let region = mapView.region
-            let landmarks = LandmarkDisplaySelector.select(
-                landmarks,
-                center: GeoPoint(latitude: region.center.latitude, longitude: region.center.longitude),
-                latitudeDelta: region.span.latitudeDelta,
-                longitudeDelta: region.span.longitudeDelta
-            )
-            let wanted = Set(landmarks.map(\.id))
+            let center = GeoPoint(latitude: region.center.latitude, longitude: region.center.longitude)
+            let inputIDs = landmarks.map(\.id)
+            let selection: [Landmark]
+            if let cache = landmarkSelectionCache, cache.inputIDs == inputIDs,
+               !LandmarkSelectionQuantizer.shouldRecompute(
+                    cachedCenter: cache.center, cachedLatitudeDelta: cache.latitudeDelta,
+                    cachedLongitudeDelta: cache.longitudeDelta, center: center,
+                    latitudeDelta: region.span.latitudeDelta, longitudeDelta: region.span.longitudeDelta) {
+                selection = cache.selection
+            } else {
+                let tx = PerfTrace.start(name: "footprint.map.landmarkSelection", operation: "map.selection")
+                selection = LandmarkDisplaySelector.select(
+                    landmarks,
+                    center: center,
+                    latitudeDelta: region.span.latitudeDelta,
+                    longitudeDelta: region.span.longitudeDelta
+                )
+                landmarkSelectionCache = (inputIDs, center, region.span.latitudeDelta,
+                                          region.span.longitudeDelta, selection)
+                tx?.set("candidates", landmarks.count)
+                tx?.set("shown", selection.count)
+                tx?.set("span", region.span.latitudeDelta)
+                tx?.finish()
+            }
+            let wanted = Set(selection.map(\.id))
             let stale = landmarkAnnotations.filter { !wanted.contains($0.key) }
             if !stale.isEmpty {
                 mapView.removeAnnotations(Array(stale.values))
                 stale.keys.forEach { landmarkAnnotations[$0] = nil }
             }
-            let added = landmarks.filter { landmarkAnnotations[$0.id] == nil }.map(LandmarkAnnotation.init)
+            let added = selection.filter { landmarkAnnotations[$0.id] == nil }.map(LandmarkAnnotation.init)
             guard !added.isEmpty else { return }
             added.forEach { landmarkAnnotations[$0.landmark.id] = $0 }
             mapView.addAnnotations(added)

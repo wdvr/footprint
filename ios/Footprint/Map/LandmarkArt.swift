@@ -23,12 +23,18 @@ enum LandmarkDrawing {
         switch style {
         case .latticeTower: (Color(red: 0.76, green: 0.52, blue: 0.34), Color(red: 0.50, green: 0.32, blue: 0.19))
         case .statue: (Color(red: 0.52, green: 0.80, blue: 0.67), Color(red: 0.31, green: 0.58, blue: 0.47))
-        case .pyramid, .peak, .wall, .arena, .gate: (Color(red: 0.93, green: 0.79, blue: 0.50), Color(red: 0.72, green: 0.57, blue: 0.30))
+        case .pyramid, .peak, .wall, .arena, .gate, .island: (Color(red: 0.93, green: 0.79, blue: 0.50), Color(red: 0.72, green: 0.57, blue: 0.30))
         case .bridge: (Color(red: 0.91, green: 0.36, blue: 0.22), Color(red: 0.64, green: 0.22, blue: 0.12))
         case .pagoda: (Color(red: 0.88, green: 0.30, blue: 0.27), Color(red: 0.60, green: 0.16, blue: 0.15))
         case .spire, .atomium: (Color(red: 0.80, green: 0.85, blue: 0.92), Color(red: 0.52, green: 0.58, blue: 0.68))
         case .windmill: (Color(red: 0.97, green: 0.62, blue: 0.30), Color(red: 0.72, green: 0.40, blue: 0.16))
         case .clockTower, .dome, .temple, .sails: (Color(red: 0.97, green: 0.95, blue: 0.90), Color(red: 0.78, green: 0.74, blue: 0.67))
+        case .falls: (Color(red: 0.80, green: 0.72, blue: 0.62), Color(red: 0.58, green: 0.50, blue: 0.42))
+        case .tree: (Color(red: 0.42, green: 0.68, blue: 0.38), Color(red: 0.28, green: 0.50, blue: 0.26))
+        case .water: (Color(red: 0.45, green: 0.72, blue: 0.95), Color(red: 0.30, green: 0.55, blue: 0.80))
+        case .cave: (Color(red: 0.62, green: 0.58, blue: 0.55), Color(red: 0.44, green: 0.41, blue: 0.39))
+        case .mesa: (Color(red: 0.85, green: 0.48, blue: 0.32), Color(red: 0.62, green: 0.32, blue: 0.19))
+        case .dune: (Color(red: 0.96, green: 0.84, blue: 0.58), Color(red: 0.80, green: 0.66, blue: 0.40))
         }
     }
 
@@ -147,6 +153,43 @@ enum LandmarkDrawing {
             var path = Path()
             for (x, y) in atomiumNodes { path.addEllipse(in: CGRect(x: x - 8, y: y - 8, width: 16, height: 16)) }
             return path
+        case .falls:
+            // Two rock shoulders; the water sheet between them is a detail.
+            var path = rect(6, 26, 34, 64)
+            path.addPath(rect(60, 26, 34, 64))
+            path.addPath(rect(6, 20, 88, 10))
+            return path
+        case .tree:
+            var path = polygon([(50, 6), (63, 40), (57, 40), (69, 72), (31, 72), (43, 40), (37, 40)])
+            path.addPath(rect(46, 72, 8, 18))
+            path.addPath(polygon([(24, 34), (33, 58), (29, 58), (37, 80), (11, 80), (21, 58), (17, 58)]))
+            path.addPath(rect(21, 80, 6, 10))
+            path.addPath(polygon([(76, 34), (85, 58), (81, 58), (89, 80), (63, 80), (71, 58), (67, 58)]))
+            path.addPath(rect(73, 80, 6, 10))
+            return path
+        case .water:
+            var path = polygon([(28, 60), (47, 34), (66, 60)])
+            path.addPath(Path(roundedRect: CGRect(x: 8, y: 58, width: 84, height: 30), cornerSize: CGSize(width: 14, height: 14)))
+            return path
+        case .island:
+            var path = polygon([(16, 76), (50, 46), (84, 76)])
+            path.addPath(Path(roundedRect: CGRect(x: 6, y: 74, width: 88, height: 15), cornerSize: CGSize(width: 7, height: 7)))
+            return path
+        case .cave:
+            // Rock dome with an arched mouth (darkened in details).
+            var path = polygon([(10, 90), (14, 46), (30, 22), (70, 22), (86, 46), (90, 90)])
+            path.addPath(Path(roundedRect: CGRect(x: 38, y: 52, width: 24, height: 38), cornerSize: CGSize(width: 12, height: 12)))
+            return path
+        case .mesa:
+            var path = polygon([(16, 90), (23, 42), (77, 42), (84, 90)])
+            path.addPath(rect(19, 32, 62, 12))
+            return path
+        case .dune:
+            var path = Path()
+            path.move(to: CGPoint(x: 4, y: 90))
+            path.addQuadCurve(to: CGPoint(x: 96, y: 90), control: CGPoint(x: 40, y: 22))
+            path.closeSubpath()
+            return path
         }
     }
 
@@ -200,6 +243,41 @@ enum LandmarkDrawing {
             for (x, y) in atomiumNodes {
                 context.fill(Path(ellipseIn: CGRect(x: x - 3, y: y - 5, width: 5, height: 5)), with: .color(.white.opacity(0.9)))
             }
+        case .falls:
+            context.fill(rect(40, 26, 20, 64), with: .color(Color(red: 0.62, green: 0.83, blue: 0.97)))
+            for x in [CGFloat(46), 54] {
+                var p = Path(); p.move(to: CGPoint(x: x, y: 32)); p.addLine(to: CGPoint(x: x, y: 82))
+                context.stroke(p, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            }
+        case .water:
+            context.fill(polygon([(28, 60), (47, 34), (66, 60)]), with: .color(Color(red: 0.42, green: 0.68, blue: 0.38)))
+            for (x, y) in [(CGFloat(24), CGFloat(72)), (58, 80)] {
+                var p = Path()
+                p.move(to: CGPoint(x: x, y: y))
+                p.addQuadCurve(to: CGPoint(x: x + 18, y: y), control: CGPoint(x: x + 9, y: y - 6))
+                context.stroke(p, with: .color(.white.opacity(0.9)), style: line)
+            }
+        case .island:
+            context.fill(Path(roundedRect: CGRect(x: 6, y: 74, width: 88, height: 15), cornerSize: CGSize(width: 7, height: 7)),
+                         with: .color(Color(red: 0.45, green: 0.72, blue: 0.95)))
+            var palm = Path()
+            palm.move(to: CGPoint(x: 50, y: 48))
+            palm.addQuadCurve(to: CGPoint(x: 57, y: 28), control: CGPoint(x: 50, y: 36))
+            for dx in [CGFloat(-13), -4, 6, 14] {
+                palm.move(to: CGPoint(x: 57, y: 28))
+                palm.addQuadCurve(to: CGPoint(x: 57 + dx, y: 36), control: CGPoint(x: 57 + dx * 0.6, y: 24))
+            }
+            context.stroke(palm, with: .color(Color(red: 0.28, green: 0.50, blue: 0.26)), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+        case .cave:
+            context.fill(Path(roundedRect: CGRect(x: 38, y: 52, width: 24, height: 38), cornerSize: CGSize(width: 12, height: 12)),
+                         with: .color(ink))
+        case .mesa:
+            for (y, inset) in [(CGFloat(56), CGFloat(26)), (70, 21)] {
+                var p = Path(); p.move(to: CGPoint(x: inset, y: y)); p.addLine(to: CGPoint(x: 100 - inset, y: y))
+                context.stroke(p, with: .color(ink.opacity(0.45)), style: StrokeStyle(lineWidth: 2.5))
+            }
+        case .dune:
+            context.fill(Path(ellipseIn: CGRect(x: 64, y: 8, width: 17, height: 17)), with: .color(.yellow))
         default:
             break
         }

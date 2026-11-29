@@ -10,7 +10,11 @@ import Sentry
 /// Note: Firebase Crashlytics is still in the app; GlitchTip is the owner's own-box system of
 /// record from this build on. Removing Crashlytics is a separate decision.
 enum CrashTracking {
-    private static var started = false
+    // Mutated once at launch from the app entry point, then read from
+    // wherever tracing happens; the codebase pattern for such flags.
+    nonisolated(unsafe) private static var started = false
+    /// True once the Sentry SDK is live (DSN configured); perf tracing no-ops otherwise.
+    nonisolated(unsafe) private(set) static var isActive = false
 
     static func start() {
         guard !started else { return }
@@ -32,6 +36,7 @@ enum CrashTracking {
             o.enableAutoBreadcrumbTracking = true
             // Screenshots / view hierarchy: opt-in, default off, not enabled (privacy).
         }
+        isActive = true
         breadcrumb(category: "app", message: "telemetry started", data: ["release": "footprint@\(build)"])
         maybeFireTestSignals()
     }
@@ -73,5 +78,42 @@ enum CrashTracking {
                 }
             }
         }
+    }
+}
+
+/// Performance tracing on the same GlitchTip pipeline (feedback round,
+/// Nov 28 2026, owner: "Perf is bad too moving around" + the standing order
+/// to add perf traces in all apps). Transactions are how the next phone run
+/// tells us where the time goes: playback preparation, landmark selection
+/// recomputes, and playback tick costs. Everything no-ops when telemetry is
+/// off (no DSN), so call sites never branch on it.
+enum PerfTrace {
+    /// Runs `body` inside a transaction and returns its result.
+    static func measure<T>(name: String, operation: String, _ body: () -> T) -> T {
+        guard CrashTracking.isActive else { return body() }
+        let tx = SentrySDK.startTransaction(name: name, operation: operation)
+        defer { tx.finish() }
+        return body()
+    }
+
+    /// Starts a transaction the caller finishes itself (for work measured
+    /// across many calls, like playback ticks). Nil when telemetry is off.
+    static func start(name: String, operation: String) -> PerfTransaction? {
+        guard CrashTracking.isActive else { return nil }
+        return PerfTransaction(SentrySDK.startTransaction(name: name, operation: operation))
+    }
+}
+
+final class PerfTransaction {
+    private let span: Span
+
+    fileprivate init(_ span: Span) { self.span = span }
+
+    func set(_ key: String, _ value: Any) {
+        span.setData(value: value, key: key)
+    }
+
+    func finish() {
+        span.finish()
     }
 }
