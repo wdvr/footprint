@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00FBFA1659BFF83A432ED755 /* PlaybackPreroll.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10104241E75E32BEE7D9F0E /* PlaybackPreroll.swift */; };
 		0199A64A69EC8814EFD4DC56 /* GoogleService-Info.plist.template in Resources */ = {isa = PBXBuildFile; fileRef = 0E5AE1412BAE013D749B62E4 /* GoogleService-Info.plist.template */; };
 		06776E2B44E3539BD010F74A /* MedalCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 403718BC1052A6B2E06F1C0E /* MedalCatalog.swift */; };
 		0737BB1F9D86379154F9D0A4 /* SyncManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C78AD6C2BFDF458E421F0A /* SyncManagerTests.swift */; };
@@ -19,6 +20,7 @@
 		119368E93208613D1DC4CDC0 /* LandmarksRound2Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7828572F31D6EE02A75C37E9 /* LandmarksRound2Tests.swift */; };
 		122764BB970CDCB8D237E930 /* SamplingPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F3389F9543FEDFCB7448C22 /* SamplingPolicy.swift */; };
 		1422EE7E2E4EE9BC742FD37F /* CountryMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F77B77706A1622EA6FF7F3AB /* CountryMapView.swift */; };
+		14F5895D0A0AE5DCE26BC246 /* PlaybackPrerollTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 695512F5CC7579AA4A01ED1C /* PlaybackPrerollTests.swift */; };
 		150A55D6DD7CC4941B818BDD /* NO_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 3EF9885B3503717799261D95 /* NO_states.geojson */; };
 		15D24AD9562989C17DD4FAF9 /* LegacyPlaceMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF361292DDF6E7DCF84B7CE4 /* LegacyPlaceMigration.swift */; };
 		172098B855A1C53C79B82A3A /* AuthSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E67B29A63C601BE3C2B86262 /* AuthSessionTests.swift */; };
@@ -346,6 +348,7 @@
 		66D967C52E3E0B6832CE862B /* GoogleAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleAuthManager.swift; sourceTree = "<group>"; };
 		673092C8B0C6221ED8F358F7 /* counties_US-KS.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-KS.json"; sourceTree = "<group>"; };
 		68954071AAD45EDDF77FFFCB /* counties_US-RI.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-RI.json"; sourceTree = "<group>"; };
+		695512F5CC7579AA4A01ED1C /* PlaybackPrerollTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackPrerollTests.swift; sourceTree = "<group>"; };
 		69EB756A1E3738998EF611A6 /* ScratchPosterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScratchPosterTests.swift; sourceTree = "<group>"; };
 		6A0516F87C448F0EF8884E9E /* counties_US-LA.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-LA.json"; sourceTree = "<group>"; };
 		6A0F67A2633408F397468194 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -454,6 +457,7 @@
 		DC248E8454266809B5FFE790 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		DC62B6BF70B0F6FBB3659252 /* counties_US-MT.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-MT.json"; sourceTree = "<group>"; };
 		DE7EC785890217FE1AA98051 /* RU_states.geojson */ = {isa = PBXFileReference; path = RU_states.geojson; sourceTree = "<group>"; };
+		E10104241E75E32BEE7D9F0E /* PlaybackPreroll.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackPreroll.swift; sourceTree = "<group>"; };
 		E1D0E1CE2C8AED5F88AB966B /* MedalService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedalService.swift; sourceTree = "<group>"; };
 		E1E47BF34E679F4A8B328748 /* counties_US-OK.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-OK.json"; sourceTree = "<group>"; };
 		E324A3D06BC5AC2506E4759B /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
@@ -555,6 +559,7 @@
 				9328EA53813519214AB479DD /* PlaybackExportView.swift */,
 				2B72CDA4A6416EC337D6B935 /* PlaybackFrameCache.swift */,
 				16F856B9C2FCB44F06536F30 /* PlaybackPacing.swift */,
+				E10104241E75E32BEE7D9F0E /* PlaybackPreroll.swift */,
 				0E08EAD8FE35DA94CC32033B /* PlaybackVideoExporter.swift */,
 				C4BE30309CDB7497F42092BD /* StateMapView.swift */,
 				3B17D9FAD6229AA65B05CF6F /* TimelinePlayback.swift */,
@@ -834,6 +839,7 @@
 				75A795FE653D5A729EA90216 /* PlaybackPacingTests.swift */,
 				AEE8879E73A6D404D15DF459 /* PlaybackPacingV2Tests.swift */,
 				01CE124B50FEA55A2CA04A68 /* PlaybackPerfReproTests.swift */,
+				695512F5CC7579AA4A01ED1C /* PlaybackPrerollTests.swift */,
 				4223D46D42FBB91D7FC92C15 /* PlaybackRound3Tests.swift */,
 				FFC4CBCF78487BB842BC10CD /* PlaybackRound4Tests.swift */,
 				D5CD83356B6119075CB8E7E2 /* PlaybackRound5Tests.swift */,
@@ -1214,6 +1220,7 @@
 				B8B9645B5BB4A375B0B70458 /* PlaybackPacingTests.swift in Sources */,
 				B9B38F9025C00206DB34B02B /* PlaybackPacingV2Tests.swift in Sources */,
 				4E6EF4713EC126B21E13776B /* PlaybackPerfReproTests.swift in Sources */,
+				14F5895D0A0AE5DCE26BC246 /* PlaybackPrerollTests.swift in Sources */,
 				DD022ED6E99505C0750CCF49 /* PlaybackRound3Tests.swift in Sources */,
 				CBB27FD1D6D011675A408289 /* PlaybackRound4Tests.swift in Sources */,
 				329FAADA1D0B1F8D97A3C33C /* PlaybackRound5Tests.swift in Sources */,
@@ -1296,6 +1303,7 @@
 				2DC325306432EA8E0BA5A555 /* PlaybackExportView.swift in Sources */,
 				26F6542728E0BFC3B0F78679 /* PlaybackFrameCache.swift in Sources */,
 				98FFA88792761E3DF5AD8EA2 /* PlaybackPacing.swift in Sources */,
+				00FBFA1659BFF83A432ED755 /* PlaybackPreroll.swift in Sources */,
 				2297780D9AAEF4592AC344C5 /* PlaybackVideoExporter.swift in Sources */,
 				915053CF31ACF098A3E2DF42 /* PushNotificationManager.swift in Sources */,
 				274AD4F9B218D77AA0AB1910 /* RegionsView.swift in Sources */,

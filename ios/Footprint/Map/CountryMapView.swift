@@ -763,6 +763,169 @@ enum OverlayColorChanges {
 }
 
 /// A map view that displays country boundaries with visited status highlighting
+extension JourneyCamera {
+    /// The MapKit region showing this framing.
+    var coordinateRegion: MKCoordinateRegion {
+        MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude),
+            span: MKCoordinateSpan(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta)
+        )
+    }
+
+    init(region: MKCoordinateRegion) {
+        self.init(
+            center: GeoPoint(latitude: region.center.latitude, longitude: region.center.longitude),
+            latitudeDelta: region.span.latitudeDelta,
+            longitudeDelta: region.span.longitudeDelta
+        )
+    }
+}
+
+/// The journey follow camera's state machine, extracted from the map
+/// coordinator (playback round 3, Nov 29 2026) so the follow, takeover
+/// and recenter rules are testable without a map. The thresholds are the
+/// ones the coordinator has always used: the user has taken over when
+/// the live region's center is more than 0.2 degrees, or its span more
+/// than 5% + 0.01 degrees, from the region the follow last applied; a
+/// step whose eased camera is within 0.02 degrees and 0.5% of the
+/// applied one is converged and not re-applied (re-applying it kept
+/// MapKit re-rasterizing through every dwell, fix round 2).
+struct JourneyFollowState: Equatable {
+    /// The camera the follow is currently easing toward the target with.
+    var camera: JourneyCamera?
+    /// The framing read back from the map after the last apply: the
+    /// takeover baseline.
+    var baseline: JourneyCamera?
+    /// The last camera actually applied to the map.
+    var applied: JourneyCamera?
+    /// True once the user has taken the map over; following stays off
+    /// until a recenter (or a new journey, which resets the state).
+    var disabled = false
+
+    enum Step: Equatable {
+        /// No journey to follow (empty path): the state was reset.
+        case reset
+        /// Following is disabled (the user has the map).
+        case disabled
+        /// The live region no longer matches the baseline: the user
+        /// took over with this step, and following just turned off.
+        case tookOver
+        /// The eased camera has effectively arrived; do not re-apply.
+        case converged
+        /// Apply this camera to the map, then report the read-back
+        /// region through `didApply`.
+        case apply(JourneyCamera)
+    }
+
+    /// One follow step toward `target`, comparing the map's live region
+    /// against the baseline. `factor` is the easing factor for this
+    /// step (0.3 at the standard 30 Hz tick).
+    mutating func step(target: JourneyCamera?, live: JourneyCamera, factor: Double) -> Step {
+        guard let target else {
+            camera = nil
+            baseline = nil
+            applied = nil
+            disabled = false
+            return .reset
+        }
+        if disabled { return .disabled }
+        if let baseline {
+            let centerMoved = abs(live.center.latitude - baseline.center.latitude) > 0.2
+                || Self.longitudeDistance(live.center.longitude, baseline.center.longitude) > 0.2
+            let spanMoved = abs(live.latitudeDelta - baseline.latitudeDelta) > baseline.latitudeDelta * 0.05 + 0.01
+                || abs(live.longitudeDelta - baseline.longitudeDelta) > baseline.longitudeDelta * 0.05 + 0.01
+            if centerMoved || spanMoved {
+                disabled = true
+                return .tookOver
+            }
+        }
+        let next = camera.map { $0.eased(toward: target, factor: factor) } ?? target
+        camera = next
+        if let applied,
+           abs(next.center.latitude - applied.center.latitude) < 0.02,
+           Self.longitudeDistance(next.center.longitude, applied.center.longitude) < 0.02,
+           abs(next.latitudeDelta - applied.latitudeDelta) < applied.latitudeDelta * 0.005,
+           abs(next.longitudeDelta - applied.longitudeDelta) < applied.longitudeDelta * 0.005 {
+            return .converged
+        }
+        applied = next
+        return .apply(next)
+    }
+
+    /// Record the region read back from the map after an apply.
+    mutating func didApply(readBack: JourneyCamera) {
+        baseline = readBack
+    }
+
+    /// Re-engage following on `target` (the recenter button, Play, a
+    /// scrub release, a rewind). A short hop glides: the easing state is
+    /// seeded from the live region and the baseline is cleared, so the
+    /// next step cannot mistake the glide's own first frame for a user
+    /// takeover. A long jump (or an unanimated recenter) snaps: the
+    /// caller applies the target and reports the read-back, and the
+    /// state is already consistent with it.
+    mutating func recenter(live: JourneyCamera, target: JourneyCamera, animated: Bool) -> Step {
+        disabled = false
+        if !animated || live.angularDistance(to: target) > 60 {
+            camera = target
+            applied = target
+            baseline = nil
+            return .apply(target)
+        }
+        camera = live
+        applied = nil
+        baseline = nil
+        return .apply(live)
+    }
+
+    static func longitudeDistance(_ a: Double, _ b: Double) -> Double {
+        let d = abs(a - b)
+        return min(d, 360 - d)
+    }
+}
+
+/// Arrival choreography timing (playback round 3): when a stop lands,
+/// its entry flag pops first, then its landmarks stagger in, capitals
+/// first. Pure values, so the timing is testable without a map.
+enum ArrivalChoreography {
+    static let flagDelay: TimeInterval = 0.12
+    static func landmarkDelay(index: Int) -> TimeInterval {
+        0.24 + 0.08 * Double(min(index, 5))
+    }
+}
+
+/// The playback view's handle on the map's follow state (playback round
+/// 3): whether the camera is following, whether the opening framing has
+/// rendered, and the recenter action. Owned by the playback view as a
+/// `@StateObject`; the map coordinator drives it.
+@MainActor
+final class JourneyMapControl: ObservableObject {
+    /// True while the follow camera is engaged. Published only on
+    /// transitions (the setter hops to the main queue, so a change
+    /// detected inside a map update never publishes mid-render).
+    @Published fileprivate(set) var isFollowing = true
+    /// True once the map reports its first fully rendered frame with
+    /// the opening framing applied: the pre-roll's readiness signal and
+    /// the gate for the playback map's opacity.
+    @Published var hasRenderedInitialFraming = false
+    /// The coordinator currently rendering the journey (weak: the view
+    /// owns the map, the map owns the coordinator).
+    weak var coordinator: CountryMapView.Coordinator?
+
+    fileprivate func setFollowing(_ following: Bool) {
+        guard following != isFollowing else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.isFollowing = following
+        }
+    }
+
+    /// Return the camera to the current playback framing and resume
+    /// following.
+    func recenter(animated: Bool = true) {
+        coordinator?.recenterJourney(animated: animated)
+    }
+}
+
 struct CountryMapView: UIViewRepresentable {
     let visitedCountryCodes: Set<String>
     let bucketListCountryCodes: Set<String>
@@ -792,15 +955,43 @@ struct CountryMapView: UIViewRepresentable {
     /// uses it to capture the live map's rendered frames for video export
     /// (fix round 2: export reuses the render the user just watched).
     var onMapViewReady: ((MKMapView) -> Void)? = nil
+    /// Playback round 3: the follow/recenter control for the journey
+    /// camera. Only the playback view passes one; the main map leaves it
+    /// nil and behaves exactly as before.
+    var journeyControl: JourneyMapControl? = nil
+    /// Playback round 3: the region the map opens on, when the caller
+    /// knows it up front (the playback's opening framing). The first
+    /// layout applies it instead of the world rect, so the first painted
+    /// frame is already at the journey's start, never at 0,0.
+    var initialRegion: MKCoordinateRegion? = nil
+    /// Playback round 3: the playback clock (model seconds) at the
+    /// position currently shown, so the follow camera's easing factor is
+    /// keyed to playback time and a stall cannot become a camera leap.
+    /// Nil outside playback (the fixed 0.3 factor applies).
+    var journeyClock: Double? = nil
 
     func makeUIView(context: Context) -> MKMapView {
         let mapView = MKMapView()
         mapView.delegate = context.coordinator
+        context.coordinator.mapView = mapView
+        context.coordinator.journeyControl = journeyControl
         mapView.showsCompass = true
         mapView.showsScale = true
         mapView.mapType = .mutedStandard
         mapView.showsUserLocation = showUserLocation
         onMapViewReady?(mapView)
+
+        // Playback round 3: start the camera at the opening framing when
+        // the caller supplied one, so even the frames before the first
+        // layout are at the journey's start instead of wherever MapKit
+        // defaults (the world, centered on 0,0).
+        if let initialRegion {
+            mapView.camera = MKMapCamera(
+                lookingAtCenter: initialRegion.center,
+                fromDistance: max(1_000, initialRegion.span.latitudeDelta * 111_320 * 1.2),
+                pitch: 0, heading: 0
+            )
+        }
 
         // Allow zooming all the way out to see the full world
         mapView.cameraZoomRange = MKMapView.CameraZoomRange(minCenterCoordinateDistance: 1000, maxCenterCoordinateDistance: 50_000_000)
@@ -819,12 +1010,18 @@ struct CountryMapView: UIViewRepresentable {
     }
 
     func updateUIView(_ mapView: MKMapView, context: Context) {
-        // Set initial region to show the full world on first layout
+        // Set initial region on first layout: the caller's opening
+        // framing when it supplied one (playback round 3), otherwise the
+        // full world, as before.
         if !context.coordinator.hasSetInitialRegion && mapView.bounds.width > 0 {
             context.coordinator.hasSetInitialRegion = true
-            mapView.setVisibleMapRect(MKMapRect.world,
-                                      edgePadding: UIEdgeInsets(top: 20, left: 0, bottom: 20, right: 0),
-                                      animated: false)
+            if let initialRegion {
+                mapView.setRegion(initialRegion, animated: false)
+            } else {
+                mapView.setVisibleMapRect(MKMapRect.world,
+                                          edgePadding: UIEdgeInsets(top: 20, left: 0, bottom: 20, right: 0),
+                                          animated: false)
+            }
         }
 
         // Re-render the boundary overlays only when their colors can have changed: playback
@@ -883,6 +1080,8 @@ struct CountryMapView: UIViewRepresentable {
         }
 
         context.coordinator.journeyTrailMode = journeyTrailMode
+        context.coordinator.journeyControl = journeyControl
+        context.coordinator.journeyClock = journeyClock
         context.coordinator.updateJourney(trail: journeyTrail, tip: journeyTip, in: mapView)
         context.coordinator.updateLandmarks(landmarks, in: mapView)
         context.coordinator.updateEntryFlags(entryFlags, in: mapView)
@@ -894,6 +1093,10 @@ struct CountryMapView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
+    }
+
+    static func dismantleUIView(_ mapView: MKMapView, coordinator: Coordinator) {
+        coordinator.stopRecenterDriver()
     }
 
     class Coordinator: NSObject, MKMapViewDelegate {
@@ -919,11 +1122,28 @@ struct CountryMapView: UIViewRepresentable {
         private var journeyLegOverlay: JourneyLegOverlay?
         private var journeyHead: JourneyHeadAnnotation?
         private var shownJourneyTrail: [GeoPoint] = []
-        /// The camera framing last eased toward, and the region read back after applying it.
-        private var journeyCamera: JourneyCamera?
-        private var journeyRegion: MKCoordinateRegion?
-        /// True once the user moves the map themselves; following resumes on a new journey.
-        private var journeyFollowDisabled = false
+        /// The follow camera's state machine (playback round 3; see
+        /// `JourneyFollowState` for the rules and thresholds).
+        private var followState = JourneyFollowState()
+        /// The playback view's follow/recenter control, when this map is
+        /// a playback map. Wiring it also registers this coordinator as
+        /// the control's recenter target.
+        var journeyControl: JourneyMapControl? {
+            didSet { journeyControl?.coordinator = self }
+        }
+        /// The playback clock at the previous camera update, for the
+        /// playback-time-keyed easing factor.
+        var journeyClock: Double?
+        private var lastJourneyClock: Double?
+        /// The current journey path's planner target, kept so a recenter
+        /// (and its paused-case driver) can step toward it without a
+        /// fresh model pass.
+        private var lastJourneyTarget: JourneyCamera?
+        /// Drives recenter steps while playback is paused (no per-frame
+        /// updates arrive to step the follow state then).
+        private var recenterLink: CADisplayLink?
+        private var recenterDeadline: CFTimeInterval = 0
+        private var lastFollowStepAt: CFTimeInterval = 0
         private var landmarkAnnotations: [String: LandmarkAnnotation] = [:]
         private var entryFlagAnnotations: [Int: EntryFlagAnnotation] = [:]
         /// The last landmark selection and the inputs it was computed from;
@@ -931,11 +1151,6 @@ struct CountryMapView: UIViewRepresentable {
         private var landmarkSelectionCache: (inputIDs: [String], center: GeoPoint,
                                              latitudeDelta: Double, longitudeDelta: Double,
                                              selection: LandmarkDisplaySelector.Selection)?
-        /// The camera framing actually applied to the map most recently, so
-        /// a converged follow camera is not re-applied every frame (fix
-        /// round 2: re-applying it kept MapKit re-rasterizing every overlay
-        /// through dwells and convergence tails).
-        private var appliedJourneyCamera: JourneyCamera?
 
         init(_ parent: CountryMapView) {
             self.parent = parent
@@ -1014,6 +1229,13 @@ struct CountryMapView: UIViewRepresentable {
                     }
                 }
             }
+
+            // Playback round 3: in playback, a map tap does nothing at
+            // all. The country tap's zoom below used to read as a user
+            // takeover and kill camera following mid-playback (and a tap
+            // that hit no country silently deselected); the playback map
+            // is not an explorer.
+            if journeyControl != nil { return }
 
             let tapCoordinate = mapView.convert(tapPoint, toCoordinateFrom: mapView)
             let mapPoint = MKMapPoint(tapCoordinate)
@@ -1276,55 +1498,119 @@ struct CountryMapView: UIViewRepresentable {
         /// Follows the journey with the camera, eased toward the planner's framing for the
         /// path so far. If the visible region stops matching what the camera last applied,
         /// the user has taken the map over (pan, zoom, a tap that zooms), and following
-        /// stops until the journey restarts.
+        /// stops until the journey restarts or the user recenters. The rules
+        /// live in `JourneyFollowState`; this is only the MapKit plumbing.
         private func updateJourneyCamera(_ path: [GeoPoint], in mapView: MKMapView) {
-            guard let target = JourneyCameraPlanner.camera(for: path) else {
-                journeyCamera = nil
-                journeyRegion = nil
-                appliedJourneyCamera = nil
-                journeyFollowDisabled = false
-                return
+            let target = JourneyCameraPlanner.camera(for: path)
+            lastJourneyTarget = target
+            let live = JourneyCamera(region: mapView.region)
+            switch followState.step(target: target, live: live, factor: journeyEasingFactor()) {
+            case .reset:
+                journeyControl?.setFollowing(true)
+            case .disabled:
+                break
+            case .tookOver:
+                journeyControl?.setFollowing(false)
+            case .converged:
+                break
+            case .apply(let camera):
+                mapView.setRegion(camera.coordinateRegion, animated: false)
+                followState.didApply(readBack: JourneyCamera(region: mapView.region))
+                lastFollowStepAt = CACurrentMediaTime()
             }
-            guard !journeyFollowDisabled else { return }
-            if let applied = journeyRegion {
-                let current = mapView.region
-                let centerMoved = abs(current.center.latitude - applied.center.latitude) > 0.2
-                    || Self.longitudeDistance(current.center.longitude, applied.center.longitude) > 0.2
-                let spanMoved = abs(current.span.latitudeDelta - applied.span.latitudeDelta) > applied.span.latitudeDelta * 0.05 + 0.01
-                    || abs(current.span.longitudeDelta - applied.span.longitudeDelta) > applied.span.longitudeDelta * 0.05 + 0.01
-                if centerMoved || spanMoved {
-                    journeyFollowDisabled = true
-                    return
-                }
-            }
-            let next = journeyCamera.map { $0.eased(toward: target, factor: 0.3) } ?? target
-            journeyCamera = next
-            // Skip re-applying a camera that has effectively arrived: during
-            // a dwell (and in the tail of every glide) the eased camera
-            // converges geometrically, and applying its sub-pixel steps
-            // every frame kept MapKit's renderer permanently busy for no
-            // visible change (fix round 2 perf repro: setRegion calls drop
-            // to zero across dwell stretches). The easing state still
-            // advances, so a new target resumes the glide from the right
-            // place.
-            if let applied = appliedJourneyCamera,
-               abs(next.center.latitude - applied.center.latitude) < 0.02,
-               Self.longitudeDistance(next.center.longitude, applied.center.longitude) < 0.02,
-               abs(next.latitudeDelta - applied.latitudeDelta) < applied.latitudeDelta * 0.005,
-               abs(next.longitudeDelta - applied.longitudeDelta) < applied.longitudeDelta * 0.005 {
-                return
-            }
-            appliedJourneyCamera = next
-            mapView.setRegion(MKCoordinateRegion(
-                center: CLLocationCoordinate2D(latitude: next.center.latitude, longitude: next.center.longitude),
-                span: MKCoordinateSpan(latitudeDelta: next.latitudeDelta, longitudeDelta: next.longitudeDelta)
-            ), animated: false)
-            journeyRegion = mapView.region
         }
 
-        private static func longitudeDistance(_ a: Double, _ b: Double) -> Double {
-            let d = abs(a - b)
-            return min(d, 360 - d)
+        /// The easing factor for this step, keyed to the playback clock
+        /// (playback round 3): exactly the historical 0.3 for a 30 Hz
+        /// step at 1x, proportionally stronger for a longer step, so a
+        /// stall or a speed change cannot turn into a camera leap. The
+        /// fixed 0.3 applies when no clock is supplied (the export map).
+        private func journeyEasingFactor() -> Double {
+            guard let clock = journeyClock, let last = lastJourneyClock else {
+                lastJourneyClock = journeyClock
+                return 0.3
+            }
+            lastJourneyClock = clock
+            let steps = abs(clock - last) / (1.0 / 30.0)
+            return min(1, max(0, 1 - pow(0.7, steps)))
+        }
+
+        /// Recenter the journey camera on the current playback framing
+        /// and resume following (the playback view's recenter button,
+        /// Play, scrub release and rewind all funnel here). Snaps when
+        /// unanimated or far; otherwise glides, driven by the playback's
+        /// own per-frame updates while playing and by a short display
+        /// link while paused.
+        /// The framing a recenter heads for: the follow's current target,
+        /// or, right after a rewind (when the path is empty and the
+        /// follow state has reset), the map's opening framing.
+        private var recenterTarget: JourneyCamera? {
+            lastJourneyTarget ?? parent.initialRegion.map(JourneyCamera.init(region:))
+        }
+
+        func recenterJourney(animated: Bool) {
+            guard let mapView, let target = recenterTarget else { return }
+            let live = JourneyCamera(region: mapView.region)
+            switch followState.recenter(live: live, target: target, animated: animated) {
+            case .apply(let camera):
+                mapView.setRegion(camera.coordinateRegion, animated: false)
+                followState.didApply(readBack: JourneyCamera(region: mapView.region))
+                lastFollowStepAt = CACurrentMediaTime()
+            default:
+                break
+            }
+            journeyControl?.setFollowing(true)
+            if animated {
+                startRecenterDriver()
+            }
+        }
+
+        private func startRecenterDriver() {
+            stopRecenterDriver()
+            recenterDeadline = CACurrentMediaTime() + 1.0
+            let link = CADisplayLink(target: self, selector: #selector(recenterDriverTick))
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+            link.add(to: .main, forMode: .common)
+            recenterLink = link
+        }
+
+        func stopRecenterDriver() {
+            recenterLink?.invalidate()
+            recenterLink = nil
+        }
+
+        @objc private func recenterDriverTick() {
+            guard let mapView, let target = recenterTarget else {
+                stopRecenterDriver()
+                return
+            }
+            // Playback's own updates are stepping the follow state:
+            // stand down and let them drive.
+            if CACurrentMediaTime() - lastFollowStepAt < 0.025 {
+                stopRecenterDriver()
+                return
+            }
+            let live = JourneyCamera(region: mapView.region)
+            switch followState.step(target: target, live: live, factor: 0.3) {
+            case .apply(let camera):
+                mapView.setRegion(camera.coordinateRegion, animated: false)
+                followState.didApply(readBack: JourneyCamera(region: mapView.region))
+                lastFollowStepAt = CACurrentMediaTime()
+            case .converged, .tookOver, .disabled, .reset:
+                stopRecenterDriver()
+            }
+            if CACurrentMediaTime() > recenterDeadline {
+                stopRecenterDriver()
+            }
+        }
+
+        /// The opening framing has rendered: release the pre-roll (and
+        /// let the playback map fade in) exactly when MapKit says the
+        /// frame is complete, not on a timer.
+        func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {
+            if fullyRendered {
+                journeyControl?.hasRenderedInitialFraming = true
+            }
         }
 
         func updateLandmarks(_ landmarks: [Landmark], in mapView: MKMapView) {
@@ -1388,6 +1674,18 @@ struct CountryMapView: UIViewRepresentable {
                 return annotation
             }
             guard !added.isEmpty else { return }
+            // Arrival choreography (playback round 3): glyphs stagger in
+            // after the stop's flag, country-tier landmarks first, then
+            // catalog order; dots never pop (see LandmarkAnnotationView).
+            let inputOrder = Dictionary(uniqueKeysWithValues: landmarks.enumerated().map { ($0.element.id, $0.offset) })
+            let glyphs = added.filter { !$0.isDot }.sorted { a, b in
+                if a.landmark.isCapitalCity != b.landmark.isCapitalCity { return a.landmark.isCapitalCity }
+                if a.landmark.tier != b.landmark.tier { return a.landmark.tier < b.landmark.tier }
+                return (inputOrder[a.landmark.id] ?? 0) < (inputOrder[b.landmark.id] ?? 0)
+            }
+            for (index, annotation) in glyphs.enumerated() {
+                annotation.popInDelay = ArrivalChoreography.landmarkDelay(index: index)
+            }
             added.forEach { landmarkAnnotations[$0.landmark.id] = $0 }
             mapView.addAnnotations(added)
         }
@@ -1417,6 +1715,9 @@ struct CountryMapView: UIViewRepresentable {
             let added = flags.filter { entryFlagAnnotations[$0.stopIndex] == nil }.map { flag in
                 let annotation = EntryFlagAnnotation(flag)
                 annotation.showsLabel = showsLabel
+                // The flag lands first in the arrival choreography
+                // (playback round 3); its stop's landmarks follow.
+                annotation.popInDelay = ArrivalChoreography.flagDelay
                 return annotation
             }
             guard !added.isEmpty else { return }
@@ -1642,8 +1943,16 @@ struct CountryMapView: UIViewRepresentable {
 
         func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
             for view in views {
-                (view as? LandmarkAnnotationView)?.popIn()
-                (view as? EntryFlagAnnotationView)?.popIn()
+                // Arrival choreography (playback round 3): the flag
+                // lands first, then the stop's landmarks stagger in;
+                // the delays were assigned when the annotations were
+                // created (see updateLandmarks / updateEntryFlags).
+                if let landmarkView = view as? LandmarkAnnotationView {
+                    landmarkView.popIn(delay: (view.annotation as? LandmarkAnnotation)?.popInDelay ?? 0)
+                }
+                if let flagView = view as? EntryFlagAnnotationView {
+                    flagView.popIn(delay: (view.annotation as? EntryFlagAnnotation)?.popInDelay ?? 0)
+                }
             }
         }
 

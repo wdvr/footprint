@@ -293,6 +293,10 @@ final class LandmarkAnnotation: NSObject, MKAnnotation {
     /// stays on the map as a dot, so icons neither repeat as wallpaper nor
     /// disappear). Flips in place as the zoom changes.
     var isDot = false
+    /// Arrival choreography (playback round 3): how long after the view
+    /// is added its pop-in starts, assigned by the map coordinator so a
+    /// stop's landmarks stagger in behind its flag.
+    var popInDelay: TimeInterval = 0
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: landmark.coordinate.latitude, longitude: landmark.coordinate.longitude)
     }
@@ -368,11 +372,13 @@ final class LandmarkAnnotationView: MKAnnotationView {
     /// Cartoon pop-in when a landmark first appears. Dots do not pop: they
     /// are quiet background markers, and dozens springing at once reads as
     /// noise (and costs animation time on the playback frame budget).
-    func popIn() {
+    /// `delay` staggers a stop's landmarks in behind its flag (playback
+    /// round 3 arrival choreography).
+    func popIn(delay: TimeInterval = 0) {
         guard !UIAccessibility.isReduceMotionEnabled else { return }
         guard (annotation as? LandmarkAnnotation)?.isDot == false else { return }
         transform = CGAffineTransform(scaleX: 0.05, y: 0.05).translatedBy(x: 0, y: 40)
-        UIView.animate(withDuration: 0.55, delay: 0, usingSpringWithDamping: 0.5, initialSpringVelocity: 0.8) {
+        UIView.animate(withDuration: 0.55, delay: delay, usingSpringWithDamping: 0.5, initialSpringVelocity: 0.8) {
             self.transform = .identity
         }
     }
@@ -446,6 +452,9 @@ final class EntryFlagAnnotation: NSObject, MKAnnotation {
     /// Whether the date caption currently renders (a function of the map's
     /// zoom, driven by the coordinator; see `EntryFlagPresentation`).
     var showsLabel = true
+    /// Arrival choreography (playback round 3): the flag pops first when
+    /// its stop lands; see `LandmarkAnnotation.popInDelay`.
+    var popInDelay: TimeInterval = 0
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: flag.coordinate.latitude, longitude: flag.coordinate.longitude)
     }
@@ -511,11 +520,12 @@ final class EntryFlagAnnotationView: MKAnnotationView {
         return image
     }
 
-    /// The same springy pop-in landmarks use when they first appear.
-    func popIn() {
+    /// The same springy pop-in landmarks use when they first appear;
+    /// `delay` is the arrival choreography's flag beat (playback round 3).
+    func popIn(delay: TimeInterval = 0) {
         guard !UIAccessibility.isReduceMotionEnabled else { return }
         transform = CGAffineTransform(scaleX: 0.05, y: 0.05).translatedBy(x: 0, y: 40)
-        UIView.animate(withDuration: 0.55, delay: 0, usingSpringWithDamping: 0.5, initialSpringVelocity: 0.8) {
+        UIView.animate(withDuration: 0.55, delay: delay, usingSpringWithDamping: 0.5, initialSpringVelocity: 0.8) {
             self.transform = .identity
         }
     }

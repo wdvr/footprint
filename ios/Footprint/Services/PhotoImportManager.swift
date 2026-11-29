@@ -323,26 +323,35 @@ final class PhotoImportManager: NSObject {
         isObservingPhotoLibrary = false
     }
 
-    /// Check how many new photos have been added since last scan
+    /// Check how many new photos have been added since last scan.
+    /// The fetch and the per-asset location scan run detached: done on
+    /// this main-actor class's executor they blocked the first frames
+    /// after launch for seconds on a large library (app hang reported
+    /// on build 2825, Nov 29 2026, seconds after launch). Only the
+    /// count comes back to the main actor.
     func checkForNewPhotos() async {
         guard authorizationStatus == .authorized || authorizationStatus == .limited else { return }
 
-        let fetchOptions = PHFetchOptions()
+        let lastDate = lastScannedPhotoDate
+        let count = await Task.detached(priority: .utility) { () -> Int in
+            let fetchOptions = PHFetchOptions()
 
-        // Only fetch photos newer than last scan
-        if let lastDate = lastScannedPhotoDate {
-            fetchOptions.predicate = NSPredicate(format: "creationDate > %@", lastDate as NSDate)
-        }
-
-        let assets = PHAsset.fetchAssets(with: .image, options: fetchOptions)
-
-        // Count only photos with location data
-        var count = 0
-        assets.enumerateObjects { asset, _, _ in
-            if asset.location != nil {
-                count += 1
+            // Only fetch photos newer than last scan
+            if let lastDate {
+                fetchOptions.predicate = NSPredicate(format: "creationDate > %@", lastDate as NSDate)
             }
-        }
+
+            let assets = PHAsset.fetchAssets(with: .image, options: fetchOptions)
+
+            // Count only photos with location data
+            var count = 0
+            assets.enumerateObjects { asset, _, _ in
+                if asset.location != nil {
+                    count += 1
+                }
+            }
+            return count
+        }.value
 
         newPhotosAvailable = count
         Log.photoImport.debug("Found \(count) new photos with location since last scan")

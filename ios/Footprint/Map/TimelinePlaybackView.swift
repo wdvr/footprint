@@ -31,6 +31,23 @@ struct TimelinePlaybackView: View {
     /// The live map view, handed over by `CountryMapView` when it is
     /// created, so the play loop can snapshot what it actually rendered.
     @State private var liveMapBox = WeakMapViewBox()
+    /// The map's follow/recenter control (playback round 3).
+    @StateObject private var journeyControl = JourneyMapControl()
+    /// The predictive pre-roll (playback round 3): builds the playback
+    /// off the main actor, mounts the map at the opening framing, and
+    /// warms the route's map tiles before playback starts.
+    @StateObject private var preroll = PlaybackPreroll()
+    /// The prepared route plan (framings + when each is needed), used
+    /// for the opening region and the rolling look-ahead warm.
+    @State private var routePlan: [PlaybackFraming] = []
+    /// True once the prepared playback has replaced the bare one and
+    /// the map may mount (at the opening framing, never at 0,0).
+    @State private var mapReady = false
+    /// True while a scrub-release pre-warm is in flight (the play
+    /// button shows a spinner instead of the play glyph).
+    @State private var isScrubWarming = false
+    /// Last arrival haptic, for the 400 ms throttle.
+    @State private var lastHapticAt: Date = .distantPast
 
     /// How many stops of playback a new place stays in the arrivals ticker.
     private let arrivalWindow = 2.0
@@ -51,7 +68,7 @@ struct TimelinePlaybackView: View {
     }()
 
     private var currentDateLabel: String {
-        playback.latestStop.map { Self.dateFormatter.string(from: $0.date) } ?? ""
+        playback.displayDate.map { Self.dateFormatter.string(from: $0) } ?? ""
     }
 
     private var yearRange: (Int, Int) {
@@ -69,21 +86,33 @@ struct TimelinePlaybackView: View {
 
     var body: some View {
         ZStack {
-            CountryMapView(
-                visitedCountryCodes: playback.visibleCountryCodes,
-                bucketListCountryCodes: [],
-                visitedStateCodes: visibleStateCodes,
-                bucketListStateCodes: [],
-                selectedCountry: $selectedCountry,
-                centerOnUserLocation: $centerOnUserLocation,
-                journeyTrail: playback.journeyTrail,
-                journeyTip: playback.journeyTip,
-                landmarks: playback.visibleLandmarks(),
-                entryFlags: playback.visibleEntryFlags,
-                journeyTrailMode: trailMode,
-                onMapViewReady: { mapView in liveMapBox.mapView = mapView }
-            )
-            .ignoresSafeArea()
+            // The map mounts only once the playback is prepared, at the
+            // opening framing (playback round 3): before that there is
+            // no map to paint the world rect at 0,0, and once mounted it
+            // fades in on its first fully rendered frame.
+            if mapReady {
+                CountryMapView(
+                    visitedCountryCodes: playback.visibleCountryCodes,
+                    bucketListCountryCodes: [],
+                    visitedStateCodes: visibleStateCodes,
+                    bucketListStateCodes: [],
+                    selectedCountry: $selectedCountry,
+                    centerOnUserLocation: $centerOnUserLocation,
+                    journeyTrail: playback.journeyTrail,
+                    journeyTip: playback.journeyTip,
+                    landmarks: playback.visibleLandmarks(),
+                    entryFlags: playback.visibleEntryFlags,
+                    journeyTrailMode: trailMode,
+                    onMapViewReady: { mapView in liveMapBox.mapView = mapView },
+                    journeyControl: journeyControl,
+                    initialRegion: routePlan.first?.camera.coordinateRegion,
+                    journeyClock: playback.pacing.time(atPosition: playback.position)
+                )
+                .ignoresSafeArea()
+                .opacity(journeyControl.hasRenderedInitialFraming ? 1 : 0)
+            } else {
+                Color.black.ignoresSafeArea()
+            }
 
             VStack(spacing: 0) {
                 topBar
@@ -95,6 +124,10 @@ struct TimelinePlaybackView: View {
                     controls
                 }
             }
+
+            if preroll.showsCard {
+                preparingCard
+            }
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
@@ -105,25 +138,63 @@ struct TimelinePlaybackView: View {
             if playback.homeCountryCode == nil {
                 playback.homeCountryCode = await AppSettings.shared.resolvedHomeCountryCode()
             }
-            PerfTrace.measure(name: "footprint.playback.prepare", operation: "playback.prepare") {
-                // The timeline data is (re)built here: any frames an earlier
-                // state of it rendered name the wrong pictures now.
-                frameCache.clear()
-                let attributed = Self.attributedVisitPoints(from: visitedPlaces)
-                playback.visitPoints = attributed.map(\.plain)
-                // Stops sit where the user first entered each region, never
-                // at a region center (owner ruling, Nov 28 2026: "Drop center
-                // of country at all, never go there unless user went
-                // there"). See RegionEntryPoints.
-                playback.stops = RegionEntryPoints.assignCoordinates(
-                    to: playback.stops, points: attributed,
-                    rings: RegionBoundaries.load(for: playback.stops))
+            let homeCountryCode = playback.homeCountryCode
+            let bareStops = playback.stops
+            preroll.start(
+                size: UIScreen.main.bounds.size,
+                speed: playbackSpeed.rawValue,
+                prepare: {
+                    // The timeline data is (re)built here: any frames an
+                    // earlier state of it rendered name the wrong
+                    // pictures now.
+                    frameCache.clear()
+                    let attributed = Self.attributedVisitPoints(from: visitedPlaces)
+                    // Stops sit where the user first entered each region,
+                    // never at a region center (owner ruling, Nov 28
+                    // 2026). See RegionEntryPoints. The attribution and
+                    // assignment stay on the main actor, as before; the
+                    // landmark index builds once, off it, in
+                    // PlaybackPrepare.
+                    let assigned = PerfTrace.measure(name: "footprint.playback.prepare", operation: "playback.prepare") {
+                        RegionEntryPoints.assignCoordinates(
+                            to: bareStops, points: attributed,
+                            rings: RegionBoundaries.load(for: bareStops))
+                    }
+                    return await PlaybackPrepare.run(PlaybackPrepare.Inputs(
+                        stops: assigned,
+                        visitPoints: attributed.map(\.plain),
+                        homeCountryCode: homeCountryCode
+                    ))
+                },
+                onPrepared: { data in
+                    var prepared = data.playback
+                    if reduceMotion { prepared.skipToEnd() }
+                    playback = prepared
+                    routePlan = data.routePlan
+                    mapReady = true
+                },
+                initialFramingRendered: { journeyControl.hasRenderedInitialFraming }
+            )
+        }
+        .onChange(of: preroll.phase) { _, phase in
+            // Autoplay exactly when the pre-roll says the start is warm
+            // (the old code started as soon as the main-actor prepare
+            // finished, tiles cold and camera at the world rect).
+            if phase == .ready, !reduceMotion, !isPlaying, playback.revealedCount == 0 {
+                startPlayback()
             }
-            if !reduceMotion, !isPlaying, playback.revealedCount == 0 { startPlayback() }
+        }
+        .onChange(of: playback.visibleEntryFlags.count) { _, _ in
+            // A soft tick as each entry flag lands (playback round 3),
+            // throttled so a burst of reveals stays one gesture.
+            guard isPlaying, Date().timeIntervalSince(lastHapticAt) > 0.4 else { return }
+            lastHapticAt = Date()
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
         .onDisappear {
             pausePlayback()
             exporter.cancel()
+            preroll.stop()
         }
         .sheet(isPresented: $showExportSheet) {
             PlaybackExportSheet(
@@ -195,6 +266,34 @@ struct TimelinePlaybackView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The pre-roll's "preparing" card (playback round 3): shown only
+    /// when warming takes more than a beat, with a way to start anyway.
+    /// Autoplay never waits for the card, only for readiness.
+    private var preparingCard: some View {
+        ZStack {
+            Color.black.opacity(0.35).ignoresSafeArea()
+            VStack(spacing: 14) {
+                Text("Preparing your journey")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                ProgressView(value: preroll.progress)
+                    .frame(width: 180)
+                    .tint(.white)
+                Button("Start now") {
+                    preroll.startNow()
+                }
+                .font(.headline)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(.white.opacity(0.2), in: Capsule())
+                .accessibilityLabel("Start playback now")
+            }
+            .padding(24)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
     private var emptyState: some View {
         Text("Mark places as visited to play back your journey.")
             .font(.headline)
@@ -234,6 +333,26 @@ struct TimelinePlaybackView: View {
 
     private var controls: some View {
         VStack(spacing: 12) {
+            // Recenter (playback round 3): visible exactly while the
+            // user has taken the map over during a journey; tapping it
+            // glides the camera back to the playback head and resumes
+            // following.
+            if !journeyControl.isFollowing, !playback.journeyPath.isEmpty, preroll.phase == .ready {
+                HStack {
+                    Spacer()
+                    Button {
+                        journeyControl.recenter()
+                    } label: {
+                        Image(systemName: "scope")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(.ultraThinMaterial, in: Circle())
+                            .shadow(color: .black.opacity(0.4), radius: 4)
+                    }
+                    .accessibilityLabel("Recenter on journey")
+                }
+            }
             VStack(spacing: 4) {
                 Slider(
                     value: Binding(
@@ -245,7 +364,20 @@ struct TimelinePlaybackView: View {
                         resumeAfterScrub = isPlaying
                         pausePlayback()
                     } else if resumeAfterScrub, !playback.isAtEnd {
-                        startPlayback()
+                        // Warm where the head is about to go before
+                        // resuming (playback round 3): a beat at most,
+                        // with a spinner on the play button meanwhile.
+                        resumeAfterScrub = false
+                        isScrubWarming = true
+                        let targetTime = playback.pacing.time(atPosition: playback.position)
+                        let plan = routePlan
+                        Task { @MainActor in
+                            await preroll.prewarmAfterScrub(
+                                framings: plan, after: targetTime,
+                                size: UIScreen.main.bounds.size)
+                            isScrubWarming = false
+                            startPlayback()
+                        }
                     }
                 }
                 .tint(.white)
@@ -279,6 +411,11 @@ struct TimelinePlaybackView: View {
                 Button {
                     pausePlayback()
                     playback.rewind()
+                    // The follow state resets on the next map update;
+                    // recenter onto the opening framing right after it.
+                    DispatchQueue.main.async {
+                        journeyControl.recenter(animated: false)
+                    }
                 } label: {
                     Image(systemName: "backward.end.fill")
                         .font(.title3)
@@ -289,10 +426,17 @@ struct TimelinePlaybackView: View {
                 Button {
                     isPlaying ? pausePlayback() : startPlayback()
                 } label: {
-                    Image(systemName: isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.largeTitle)
-                        .foregroundStyle(.white)
+                    if isScrubWarming {
+                        ProgressView()
+                            .tint(.white)
+                            .font(.largeTitle)
+                    } else {
+                        Image(systemName: isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                            .font(.largeTitle)
+                            .foregroundStyle(.white)
+                    }
                 }
+                .disabled(!isPlaying && preroll.phase != .ready)
                 .accessibilityLabel(isPlaying ? "Pause" : "Play")
 
                 Menu {
@@ -372,6 +516,10 @@ struct TimelinePlaybackView: View {
         guard !playback.stops.isEmpty else { return }
         if playback.isAtEnd { playback.rewind() }
         isPlaying = true
+        // Playing always re-engages the follow camera (playback round
+        // 3): if the user had taken the map over, Play glides back to
+        // the head instead of playing on into empty space.
+        journeyControl.recenter(animated: true)
         playTask?.cancel()
         playTask = Task { @MainActor in
             let clock = ContinuousClock()
@@ -400,6 +548,21 @@ struct TimelinePlaybackView: View {
                 tickCount += 1
                 tickTotal += tickDuration
                 tickMax = max(tickMax, tickDuration)
+                // Rolling look-ahead (playback round 3): about once a
+                // second, warm the framings the next stretch of route
+                // will need, so the pre-roll's warmth never runs out
+                // mid-journey. Fire-and-forget: the warmer dedups and
+                // caps itself, and playback never waits on it.
+                if tickCount % 30 == 0 {
+                    let aheadTime = playback.pacing.time(atPosition: playback.position)
+                    let speed = playbackSpeed.rawValue
+                    let plan = routePlan
+                    Task { @MainActor in
+                        await preroll.warmLookAhead(
+                            framings: plan, after: aheadTime + speed,
+                            within: 15 * speed, size: UIScreen.main.bounds.size)
+                    }
+                }
                 if tickCount >= 300 {
                     tickTx?.set("ticks", tickCount)
                     tickTx?.set("tickAvgMs", tickTotal / Double(tickCount) * 1000)

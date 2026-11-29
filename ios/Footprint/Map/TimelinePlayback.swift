@@ -350,6 +350,23 @@ struct TimelinePlayback: Equatable, Sendable {
         self.rebuildLandmarkIndex()
     }
 
+    /// Single-pass init for a fully prepared timeline (playback round 3,
+    /// Nov 29 2026). The view used to create the playback bare and then
+    /// assign `visitPoints` and coordinate-carrying `stops` afterwards,
+    /// and every assignment's didSet rebuilt the landmark index, so the
+    /// 1,164-landmark earning pass ran two or three times, on the main
+    /// actor, before the first frame could paint. Here every input is in
+    /// place before the one rebuild, and the whole value is built off the
+    /// main actor (see `PlaybackPrepare`).
+    init(stops: [TimelineStop], visitPoints: [VisitPoint], homeCountryCode: String?) {
+        self.stops = stops
+        self.visitPoints = visitPoints
+        self.homeCountryCode = homeCountryCode
+        self.pacing = PlaybackPacing(stops: stops)
+        self.rebuildEntryFlagCache()
+        self.rebuildLandmarkIndex()
+    }
+
     /// Seconds at 1x for the whole timeline, as priced by the pacing.
     var duration: Double { pacing.totalDuration }
 
@@ -372,6 +389,39 @@ struct TimelinePlayback: Equatable, Sendable {
 
     var latestStop: TimelineStop? { revealedStops.last }
 
+    /// The date the readout shows at the current position (playback
+    /// round 3): the current stop's own date while the head dwells on
+    /// it, then a run through the calendar toward the next stop's date
+    /// while the head travels, using the same dwell/transit split the
+    /// head's motion uses, so the big month readout ticks through the
+    /// months of a long gap instead of jumping on arrival. Before the
+    /// first stop it is the first stop's date; at the end, the last
+    /// stop's. The interpolated value is floored to its month and
+    /// clamped to never precede the current stop's date, so the readout
+    /// is monotonic in position.
+    var displayDate: Date? {
+        guard let first = stops.first else { return nil }
+        guard position >= 0 else { return first.date }
+        let k = Int(floor(position))
+        guard k < stops.count - 1 else { return stops[stops.count - 1].date }
+        let current = stops[k].date
+        let leg = k + 1
+        let dwell = pacing.legDwellDurations[leg]
+        let transit = pacing.legTransitDurations[leg]
+        let dwellShare = (dwell + transit) > 0 ? dwell / (dwell + transit) : 0
+        let fraction = position - Double(k)
+        guard fraction > dwellShare, dwellShare < 1 else { return current }
+        let travel = min(1, max(0, (fraction - dwellShare) / (1 - dwellShare)))
+        let next = stops[k + 1].date
+        let interval = next.timeIntervalSince(current)
+        guard interval > 0 else { return current }
+        let raw = current.addingTimeInterval(interval * travel)
+        let calendar = Calendar.current
+        let parts = calendar.dateComponents([.year, .month], from: raw)
+        guard let floored = calendar.date(from: parts) else { return raw }
+        return max(floored, current)
+    }
+
     mutating func advance(by seconds: Double, speed: Double = 1) {
         guard !stops.isEmpty else { return }
         // Elapsed time is converted through the pacing, so a dense cluster of stops takes
@@ -386,6 +436,14 @@ struct TimelinePlayback: Equatable, Sendable {
     mutating func seek(toProgress value: Double) {
         guard !stops.isEmpty, value.isFinite else { return }
         position = min(endPosition, max(-1, min(1, value) * Double(stops.count) - 1))
+    }
+
+    /// Seek directly to a position (stop index space, -1 before the
+    /// first stop). The route plan's sampler works in positions; the
+    /// scrubber works in progress.
+    mutating func seek(toPosition value: Double) {
+        guard !stops.isEmpty, value.isFinite else { return }
+        position = min(endPosition, max(-1, value))
     }
 
     mutating func rewind() { position = -1 }
