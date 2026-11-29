@@ -342,7 +342,11 @@ struct TimelinePlayback: Equatable, Sendable {
             guard let earned = landmark.earnedDate(among: visitPoints) else { return false }
             let scoped = scopedStopIndices(for: landmark)
             guard let last = scoped.last else { return false }
-            let reveal = scoped.first { stops[$0].date >= earned } ?? last
+            // An unknown-time earning (.distantPast) reveals at the place's
+            // LAST stop, never its first: undated evidence must not make a
+            // landmark appear the moment its country first appears.
+            let reveal = earned == .distantPast ? last
+                : (scoped.first { stops[$0].date >= earned } ?? last)
             return revealedCount > reveal
         }
     }
@@ -451,16 +455,24 @@ struct Landmark: Identifiable, Hashable, Sendable {
     /// The city the landmark stands in, when it is a city sight. A landmark with a
     /// city is city tier even when its subdivision is also recorded.
     let cityName: String?
+    /// True when the landmark stands in its country's capital city (the dataset
+    /// flags these; see CAPITAL_CITY in scripts/landmarks_catalog.py). A
+    /// capital's representative is its country's face at regional zooms: the
+    /// display selector seats it before non-capitals and never lets cap or
+    /// spacing crowd it out (owner, Nov 28 2026).
+    let isCapitalCity: Bool
     let coordinate: GeoPoint
     let style: Style
 
     init(_ id: String, _ name: String, _ countryCode: String, _ subdivisionCode: String? = nil,
-         _ latitude: Double, _ longitude: Double, _ style: Style, city: String? = nil) {
+         _ latitude: Double, _ longitude: Double, _ style: Style, city: String? = nil,
+         capital: Bool = false) {
         self.id = id
         self.name = name
         self.countryCode = countryCode
         self.subdivisionCode = subdivisionCode
         self.cityName = city
+        self.isCapitalCity = capital
         self.coordinate = GeoPoint(latitude: latitude, longitude: longitude)
         self.style = style
     }
@@ -475,13 +487,22 @@ struct Landmark: Identifiable, Hashable, Sendable {
     static let earningRadiusMeters: Double = 15_000
 
     /// The date of the earliest recorded visit within `earningRadiusMeters` of this
-    /// landmark, or nil when no recorded visit ever came that close.
+    /// landmark, or nil when no recorded visit ever came that close. A visit
+    /// point with no date (the view stamps undated evidence `.distantPast`)
+    /// still proves the visit happened, but not when: it only earns when no
+    /// dated point qualifies, and then the earning date is `.distantPast`,
+    /// "earned at an unknown time", which `visibleLandmarks` handles so the
+    /// landmark cannot pop in with its place's first stop as if mere arrival
+    /// had earned it (owner's Washington Monument case, Nov 28 2026).
     func earnedDate(among points: [VisitPoint]) -> Date? {
         var earliest: Date?
+        var undated = false
         for point in points where point.coordinate.distanceMeters(to: coordinate) <= Self.earningRadiusMeters {
+            if point.date == .distantPast { undated = true; continue }
             if earliest == nil || point.date < earliest! { earliest = point.date }
         }
-        return earliest
+        if let earliest { return earliest }
+        return undated ? .distantPast : nil
     }
 
     // The catalog lives in LandmarkCatalog.swift, generated from
@@ -514,12 +535,13 @@ struct EntryFlag: Identifiable, Equatable, Sendable {
 
     var id: Int { stopIndex }
     var flag: String { CountryFlag.emoji(for: countryCode) }
-    /// "MM/YY" of the entry's date, captioned under the flag.
+    /// "MM/YYYY" of the entry's date, captioned under the flag (owner,
+    /// Nov 28 2026: "Spell year full 04/2007").
     var dateLabel: String { Self.monthYearLabel(for: date) }
 
     static func monthYearLabel(for date: Date, calendar: Calendar = .current) -> String {
         let parts = calendar.dateComponents([.month, .year], from: date)
-        return String(format: "%02d/%02d", parts.month ?? 0, (parts.year ?? 0) % 100)
+        return String(format: "%02d/%04d", parts.month ?? 0, parts.year ?? 0)
     }
 }
 
