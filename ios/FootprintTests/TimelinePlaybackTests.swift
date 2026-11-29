@@ -246,7 +246,12 @@ final class TimelinePlaybackTests: XCTestCase {
         // Avignon, in the Vaucluse: a real recorded visit to France, ~580 km from the tower.
         playback.visitPoints = [visitPoint(43.9493, 4.8055, day: 0)]
         playback.skipToEnd()
-        XCTAssertTrue(playback.visibleLandmarks().isEmpty)
+        // No Eiffel Tower (the point of the test). Since stage 2 the
+        // Avignon landmark itself is in the catalog and IS earned by this
+        // visit, so the visible set is no longer empty.
+        let ids = Set(playback.visibleLandmarks().map(\.id))
+        XCTAssertFalse(ids.contains("eiffel"))
+        XCTAssertTrue(ids.contains("historiccentreofavignonpapalpa"))
     }
 
     func testLandmarkEarningRadiusIsAbout15Km() {
@@ -280,7 +285,10 @@ final class TimelinePlaybackTests: XCTestCase {
         playback.visitPoints = [visitPoint(43.9493, 4.8055, day: 0),
                                 visitPoint(48.8584, 2.2945, day: 10)]
         playback.seek(toProgress: 0.5)
-        XCTAssertTrue(playback.visibleLandmarks().isEmpty)
+        // The Paris landmarks must not show yet (the Avignon landmark,
+        // earned by the day-0 visit and in the catalog since stage 2,
+        // legitimately does).
+        XCTAssertFalse(playback.visibleLandmarks().map(\.id).contains("eiffel"))
         playback.skipToEnd()
         // The Paris point earns the Paris cluster, not only the tower; what
         // matters here is that none of it showed before the earning trip.

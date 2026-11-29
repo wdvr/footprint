@@ -82,7 +82,7 @@ final class PlaybackFlagsHomeTests: XCTestCase {
         XCTAssertEqual(playback.entryFlags.count, 1)
         XCTAssertEqual(playback.entryFlags[0].stopIndex, 1)
         XCTAssertEqual(playback.entryFlags[0].coordinate, lyon)
-        XCTAssertEqual(playback.entryFlags[0].dateLabel, "11/15")
+        XCTAssertEqual(playback.entryFlags[0].dateLabel, "11/2015")
     }
 
     // MARK: - Settling into a dot

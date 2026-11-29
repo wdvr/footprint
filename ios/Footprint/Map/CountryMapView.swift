@@ -531,10 +531,19 @@ enum JourneyLineStyle {
 /// - Tier gate by span: past `countryOnlySpan` degrees only country icons show;
 ///   past `subdivisionSpan`, country + subdivision; closer in, all tiers.
 /// - Only landmarks inside the visible region (plus a small margin) are candidates.
-/// - Priority is tier first (country before subdivision before city), then
-///   nearest the view center; a greedy spacing pass drops any icon that would
-///   land within the icon's own footprint of an accepted one, and the total is
-///   capped at `maxShown`, so icons never pile up at any zoom.
+/// - At most one icon per city: landmarks that carry a city share its slot
+///   (the highest-priority one represents it); landmarks without a city
+///   (national parks, areal sights) are each their own place (owner,
+///   Nov 28 2026: "one per city, not 20 in St. Petersburg").
+/// - Representatives are promoted one gate early and seated first: a capital
+///   city's representative (so a capital is never crowded out) and, in the
+///   big countries of `subdivisionSpreadCountries`, one representative per
+///   subdivision (so the US spreads across states instead of showing one
+///   country landmark).
+/// - Priority otherwise is tier first (country before subdivision before
+///   city), then nearest the view center; a greedy spacing pass drops any
+///   icon that would land within the icon's own footprint of an accepted one,
+///   and the total is capped at `maxShown`, so icons never pile up.
 enum LandmarkDisplaySelector {
     static let countryOnlySpan = 30.0
     static let subdivisionSpan = 9.0
@@ -550,6 +559,13 @@ enum LandmarkDisplaySelector {
     static let spacingXFraction = 0.15
     static let spacingYFraction = 0.075
 
+    /// Countries large enough that one country landmark cannot stand for the
+    /// whole place: at regional zooms their earned landmarks are represented
+    /// per subdivision (one representative per state / province / region), so
+    /// a US playback spreads icons across states instead of planting a single
+    /// obelisk for the whole country (owner, Nov 28 2026).
+    static let subdivisionSpreadCountries: Set<String> = ["US", "CA", "AU", "RU", "CN", "BR", "IN"]
+
     static func select(_ landmarks: [Landmark], center: GeoPoint,
                        latitudeDelta: Double, longitudeDelta: Double) -> [Landmark] {
         guard latitudeDelta > 0, longitudeDelta > 0 else { return [] }
@@ -557,23 +573,80 @@ enum LandmarkDisplaySelector {
             : (latitudeDelta > subdivisionSpan ? .subdivision : .city)
         let halfLat = latitudeDelta * 0.6
         let halfLon = longitudeDelta * 0.6
-        let candidates = landmarks.filter { landmark in
-            landmark.tier <= maxTier
-                && abs(landmark.coordinate.latitude - center.latitude) <= halfLat
+        let inRegion = landmarks.filter { landmark in
+            abs(landmark.coordinate.latitude - center.latitude) <= halfLat
                 && longitudeDistance(landmark.coordinate.longitude, center.longitude) <= halfLon
         }
-        let sorted = candidates.sorted { a, b in
+        /// The standing priority: tier first (country before subdivision
+        /// before city), then nearest the view center.
+        func priority(_ a: Landmark, _ b: Landmark) -> Bool {
             if a.tier != b.tier { return a.tier < b.tier }
             return a.coordinate.distanceMeters(to: center) < b.coordinate.distanceMeters(to: center)
         }
+        /// One display slot per city: landmarks that carry a city share its
+        /// key; landmarks without one (national parks, areal sights) are each
+        /// their own place and are never grouped together.
+        func cityKey(_ landmark: Landmark) -> String {
+            landmark.cityName.map { "\(landmark.countryCode)|\($0)" } ?? landmark.id
+        }
+        var cityReps: [String: Landmark] = [:]
+        for landmark in inRegion {
+            let key = cityKey(landmark)
+            if let current = cityReps[key], !priority(landmark, current) { continue }
+            cityReps[key] = landmark
+        }
+        var subdivisionReps: [String: Landmark] = [:]
+        for landmark in inRegion where subdivisionSpreadCountries.contains(landmark.countryCode) {
+            guard let sub = landmark.subdivisionCode else { continue }
+            let key = "\(landmark.countryCode)|\(sub)"
+            if let current = subdivisionReps[key], !priority(landmark, current) { continue }
+            subdivisionReps[key] = landmark
+        }
+        // Representatives stay eligible one tier gate earlier than their own
+        // tier (regional zooms and closer): a capital's representative is its
+        // country's face there, and a big country's subdivision
+        // representative is its state's face there. At the country-only gate
+        // the country tier still carries the view alone.
+        let representativesPromoted = maxTier >= .subdivision
+        func eligible(_ landmark: Landmark) -> Bool {
+            if landmark.tier <= maxTier { return true }
+            guard representativesPromoted else { return false }
+            if landmark.isCapitalCity, cityReps[cityKey(landmark)]?.id == landmark.id { return true }
+            if let sub = landmark.subdivisionCode,
+               subdivisionSpreadCountries.contains(landmark.countryCode),
+               subdivisionReps["\(landmark.countryCode)|\(sub)"]?.id == landmark.id { return true }
+            return false
+        }
+        let candidates = inRegion.filter(eligible)
         var accepted: [Landmark] = []
-        for landmark in sorted {
-            if accepted.count >= maxShown { break }
+        var usedCities = Set<String>()
+        func accept(_ landmark: Landmark) {
+            guard accepted.count < maxShown, !accepted.contains(landmark) else { return }
+            if landmark.cityName != nil, usedCities.contains(cityKey(landmark)) { return }
             let crowded = accepted.contains { other in
                 abs(other.coordinate.latitude - landmark.coordinate.latitude) / latitudeDelta < spacingYFraction
                     && longitudeDistance(other.coordinate.longitude, landmark.coordinate.longitude) / longitudeDelta < spacingXFraction
             }
-            if !crowded { accepted.append(landmark) }
+            guard !crowded else { return }
+            accepted.append(landmark)
+            if landmark.cityName != nil { usedCities.insert(cityKey(landmark)) }
+        }
+        if representativesPromoted {
+            // Pass 1: capital cities, so a capital is never crowded out by
+            // non-capital landmarks through the cap or the spacing pass.
+            for landmark in candidates.filter({ $0.isCapitalCity }).sorted(by: priority) {
+                accept(landmark)
+            }
+            // Pass 2: big-country subdivision representatives, so the spread
+            // is seated before any single landmark can monopolize the view.
+            let repIDs = Set(subdivisionReps.values.map(\.id))
+            for landmark in candidates.filter({ repIDs.contains($0.id) }).sorted(by: priority) {
+                accept(landmark)
+            }
+        }
+        // Pass 3: everything else, by the standing priority.
+        for landmark in candidates.sorted(by: priority) {
+            accept(landmark)
         }
         return accepted
     }

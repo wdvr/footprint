@@ -31,7 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from landmarks_catalog import CATALOG
+from landmarks_catalog import CATALOG, CAPITAL_CITY
 
 SWIFT_SRC = ROOT / "ios/Footprint/Map/TimelinePlayback.swift"
 SWIFT_OUT = ROOT / "ios/Footprint/Map/LandmarkCatalog.swift"
@@ -50,13 +50,13 @@ for section, codes in {
     "Britain & Ireland": "GB IE",
     "Italy": "IT SM VA",
     "Iberia": "ES PT AD",
-    "Central & Eastern Europe": "CZ PL HU HR SK SI RO BG RS BA ME AL MK",
+    "Central & Eastern Europe": "CZ PL HU HR SK SI RO BG RS BA ME AL MK UA",
     "Greece & Turkey": "GR TR CY",
     "Nordics & Baltics": "DK SE NO FI IS LV EE LT",
-    "Middle East & Africa": "EG MA DZ TN ZA TZ KE NA ET MG JO AE IL SA QA OM LB ZW ZM",
+    "Middle East & Africa": "EG MA DZ TN ZA TZ KE NA ET MG JO AE IL SA QA OM LB ZW ZM IR IQ SY",
     "Asia": "IN NP LK BT PK CN HK MO JP KR TW KH TH VN ID MY SG PH LA MM",
     "North America": "US CA",
-    "Latin America": "MX GT PA CR HN BZ NI SV BR PE AR CL BO EC CO VE PY UY",
+    "Latin America": "MX GT PA CR HN BZ NI SV CU BR PE AR CL BO EC CO VE PY UY",
     "Oceania": "AU NZ FJ",
 }.items():
     for code in codes.split():
@@ -158,12 +158,19 @@ def validate(entries):
     return errors, warnings, unchecked
 
 
+def swift_escape(s):
+    return s.replace('\\', '\\\\').replace('\"', '\\"')
+
+
 def swift_entry(e):
     (i, name, cc, sd, city, la, ln, style) = e
+    name = swift_escape(name)
+    city = swift_escape(city) if city else city
     sd_s = 'nil' if sd is None else f'"{sd}"'
     city_s = f', city: "{city}"' if city else ''
+    capital_s = ', capital: true' if city and CAPITAL_CITY.get(cc) == city else ''
     return (f'        Landmark("{i}", "{name}", "{cc}", {sd_s}, '
-            f'{la:.4f}, {ln:.4f}, .{style}{city_s}),')
+            f'{la:.4f}, {ln:.4f}, .{style}{city_s}{capital_s}),')
 
 
 def generate(entries):
@@ -181,7 +188,7 @@ def generate(entries):
     out.append(f'// The playback landmark catalog: {len(entries)} landmarks '
                f'({tiers["city"]} city tier, {tiers["subdivision"]} subdivision, '
                f'{tiers["country"]} country),')
-    out.append('// stage 1 of the expansion toward 1000+ (owner, 2026-11-28). Growing the')
+    out.append('// stage 2 of the expansion toward 1000+ (owner, 2026-11-28). Growing the')
     out.append('// catalog is a data task: edit the Python dataset, re-run the generator')
     out.append('// (it geocode-validates against the bundled GeoData), commit both files.')
     out.append('')

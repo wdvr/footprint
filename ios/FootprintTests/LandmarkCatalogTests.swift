@@ -20,10 +20,11 @@ final class LandmarkCatalogTests: XCTestCase {
 
     // MARK: - Size and shape
 
-    func testCatalogStage1Size() {
-        // Stage 1 band: raise the lower bound as later stages land (1000+ end goal).
-        XCTAssertGreaterThanOrEqual(catalog.count, 300)
-        XCTAssertLessThanOrEqual(catalog.count, 450)
+    func testCatalogStage2Size() {
+        // Stage 2 band (round 2 pulled the stage-2 expansion forward):
+        // raise the lower bound as later stages land (1000+ end goal).
+        XCTAssertGreaterThanOrEqual(catalog.count, 900)
+        XCTAssertLessThanOrEqual(catalog.count, 1400)
     }
 
     func testCatalogIDsAreUniqueAndWellFormed() {
@@ -57,12 +58,16 @@ final class LandmarkCatalogTests: XCTestCase {
 
     // MARK: - Tier distribution (far zoom shows country tier only: keep it sparse)
 
-    func testTierDistributionStage1() {
+    func testTierDistributionStage2() {
         let tiers = Dictionary(grouping: catalog, by: \.tier)
-        XCTAssertGreaterThanOrEqual(tiers[.city]?.count ?? 0, 200)
+        XCTAssertGreaterThanOrEqual(tiers[.city]?.count ?? 0, 400)
         XCTAssertGreaterThanOrEqual(tiers[.subdivision]?.count ?? 0, 20)
+        // Stage 2 promoted the bundled UNESCO/nature set, which lands in
+        // the country tier (no city). Far-zoom sparsity is protected by
+        // the selector's 40 cap + spacing + per-city cap, not by keeping
+        // this tier small (it was 60...120 at stage 1).
         let country = tiers[.country]?.count ?? 0
-        XCTAssertTrue((60...120).contains(country), "country tier was \(country)")
+        XCTAssertGreaterThanOrEqual(country, 300, "country tier was \(country)")
     }
 
     // MARK: - Saint Petersburg & Moscow (the owner's named gaps)

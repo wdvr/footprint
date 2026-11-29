@@ -272,9 +272,9 @@ final class PlaybackRound4Tests: XCTestCase {
     func testEntryFlagMonthYearLabel() {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(identifier: "UTC")!
-        XCTAssertEqual(EntryFlag.monthYearLabel(for: entryDate(2013, 3, 15), calendar: utc), "03/13")
-        XCTAssertEqual(EntryFlag.monthYearLabel(for: entryDate(2004, 12, 1), calendar: utc), "12/04")
-        XCTAssertEqual(EntryFlag.monthYearLabel(for: entryDate(2026, 1, 31), calendar: utc), "01/26")
+        XCTAssertEqual(EntryFlag.monthYearLabel(for: entryDate(2013, 3, 15), calendar: utc), "03/2013")
+        XCTAssertEqual(EntryFlag.monthYearLabel(for: entryDate(2004, 12, 1), calendar: utc), "12/2004")
+        XCTAssertEqual(EntryFlag.monthYearLabel(for: entryDate(2026, 1, 31), calendar: utc), "01/2026")
     }
 
     func testEntryFlagsOnePerCountryAtFirstEntryOnly() {
@@ -287,15 +287,15 @@ final class PlaybackRound4Tests: XCTestCase {
             entryStop(2, country: "FR", date: entryDate(2015, 11, 15), at: lyon),
         ])
         // One flag per country, at the FIRST entry: France's flag is Paris
-        // 03/13; the later Lyon entry plants nothing.
+        // 03/2013; the later Lyon entry plants nothing.
         let flags = playback.entryFlags
         XCTAssertEqual(flags.count, 2)
         XCTAssertEqual(flags.map(\.stopIndex), [0, 1])
         XCTAssertEqual(flags[0].flag, "🇫🇷")
-        XCTAssertEqual(flags[0].dateLabel, "03/13")
+        XCTAssertEqual(flags[0].dateLabel, "03/2013")
         XCTAssertEqual(flags[0].coordinate, paris)
         XCTAssertEqual(flags[1].flag, "🇺🇸")
-        XCTAssertEqual(flags[1].dateLabel, "06/13")
+        XCTAssertEqual(flags[1].dateLabel, "06/2013")
 
         // Drop timing: nothing before its entry, then it stays to the end.
         XCTAssertTrue(playback.visibleEntryFlags.isEmpty)
