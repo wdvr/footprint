@@ -229,7 +229,11 @@ final class TimelinePlaybackTests: XCTestCase {
                                 visitPoint(37.8080, -122.4750, day: 1)]
         XCTAssertTrue(playback.visibleLandmarks().isEmpty)
         playback.seek(toProgress: 0.5)
-        XCTAssertEqual(playback.visibleLandmarks().map(\.id), ["eiffel"])
+        // The day-0 point sits on the Eiffel Tower, so the Paris landmarks it
+        // earns (15 km rule) appear with the FR stop; the US landmarks wait.
+        let halfway = playback.visibleLandmarks()
+        XCTAssertTrue(halfway.map(\.id).contains("eiffel"))
+        XCTAssertTrue(halfway.allSatisfy { zsh.countryCode == "FR" })
         playback.skipToEnd()
         XCTAssertTrue(Set(playback.visibleLandmarks().map(\.id)).isSuperset(of: ["eiffel", "liberty", "goldengate"]))
     }
@@ -278,7 +282,11 @@ final class TimelinePlaybackTests: XCTestCase {
         playback.seek(toProgress: 0.5)
         XCTAssertTrue(playback.visibleLandmarks().isEmpty)
         playback.skipToEnd()
-        XCTAssertEqual(playback.visibleLandmarks().map(\.id), ["eiffel"])
+        // The Paris point earns the Paris cluster, not only the tower; what
+        // matters here is that none of it showed before the earning trip.
+        let shown = playback.visibleLandmarks()
+        XCTAssertTrue(shown.map(\.id).contains("eiffel"))
+        XCTAssertTrue(shown.allSatisfy { zsh.countryCode == "FR" })
     }
 
     func testLandmarksNeverVanishAsLaterStopsAppear() {
@@ -293,7 +301,10 @@ final class TimelinePlaybackTests: XCTestCase {
             XCTAssertTrue(now.isSuperset(of: shown), "step \(step)")
             shown = now
         }
-        XCTAssertEqual(shown, ["eiffel", "goldengate"])
+        // Monotonicity above is the property; the final set must at least
+        // contain the two landmarks the fixture points sit on (the Paris
+        // point also earns the rest of the Paris cluster since stage 1).
+        XCTAssertTrue(shown.isSuperset(of: ["eiffel", "goldengate"]))
     }
 
     func testLandmarkCatalogIsValid() {

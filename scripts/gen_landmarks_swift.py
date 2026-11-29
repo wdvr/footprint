@@ -14,6 +14,13 @@ when a hard check fails:
         centroid; known cases are allowlisted with reasons below), as is the
         count of entries no reference could check.
 
+The final arbiter of geocode validity is the app's own test
+TimelinePlaybackTests.testLandmarkCatalogIsValid: it reverse-geocodes every
+coordinate with the app's boundary matcher (3 km tolerance) and checks every
+subdivision code against GeographicData. Entries the matcher cannot resolve
+to their stated country (open-sea points, microstates the boundary data
+merges into a neighbour) do not belong in the dataset.
+
 One-time migration: if TimelinePlayback.swift still carries the inline
 `static let catalog` block, it is replaced by a pointer comment. Idempotent.
 
