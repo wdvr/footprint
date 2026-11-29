@@ -571,33 +571,43 @@ struct Landmark: Identifiable, Hashable, Sendable {
     ]
 }
 
-/// A country's first landing in the journey: a flag pin dropped on the map at the
-/// first stop of each country, at the moment that stop appears.
-struct FirstVisitPin: Identifiable, Equatable, Sendable {
+/// One timeline entry's flag: dropped on the entry's location at the moment
+/// the entry appears, showing the entry's country flag with the visit's month
+/// and year under it. EVERY located entry gets one, repeat visits to a country
+/// included (round 4 replaced the per-country first-visit pins: the owner's
+/// spec is a flag per entry, not per country).
+struct EntryFlag: Identifiable, Equatable, Sendable {
+    /// Index into `TimelinePlayback.stops` of the entry the flag drops with.
+    let stopIndex: Int
     let countryCode: String
     let coordinate: GeoPoint
-    /// Index into `TimelinePlayback.stops` of the stop the pin drops with.
-    let stopIndex: Int
+    let date: Date
 
-    var id: String { countryCode }
+    var id: Int { stopIndex }
     var flag: String { CountryFlag.emoji(for: countryCode) }
+    /// "MM/YY" of the entry's date, captioned under the flag.
+    var dateLabel: String { Self.monthYearLabel(for: date) }
+
+    static func monthYearLabel(for date: Date, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.month, .year], from: date)
+        return String(format: "%02d/%02d", parts.month ?? 0, (parts.year ?? 0) % 100)
+    }
 }
 
 extension TimelinePlayback {
-    /// One pin per country, at the first of its stops that has a location.
-    var firstVisitPins: [FirstVisitPin] {
-        var seen = Set<String>()
-        var pins: [FirstVisitPin] = []
-        for (index, stop) in stops.enumerated() {
-            guard let coordinate = stop.coordinate, !seen.contains(stop.countryCode) else { continue }
-            seen.insert(stop.countryCode)
-            pins.append(FirstVisitPin(countryCode: stop.countryCode, coordinate: coordinate, stopIndex: index))
+    /// One flag per located entry, in stop order. An entry with no known
+    /// location gets no flag; later entries are unaffected.
+    var entryFlags: [EntryFlag] {
+        stops.enumerated().compactMap { index, stop in
+            stop.coordinate.map {
+                EntryFlag(stopIndex: index, countryCode: stop.countryCode, coordinate: $0, date: stop.date)
+            }
         }
-        return pins
     }
 
-    /// Pins whose stop has appeared; grows monotonically as playback advances.
-    var visibleFirstVisitPins: [FirstVisitPin] {
-        firstVisitPins.filter { revealedCount > $0.stopIndex }
+    /// Flags whose entry has appeared; grows monotonically as playback advances,
+    /// and a dropped flag never leaves the map.
+    var visibleEntryFlags: [EntryFlag] {
+        entryFlags.filter { revealedCount > $0.stopIndex }
     }
 }

@@ -337,31 +337,6 @@ final class TimelinePlaybackTests: XCTestCase {
         XCTAssertEqual(paris.distanceMeters(to: paris), 0, accuracy: 0.001)
     }
 
-    // MARK: - First-visit flag pins
-
-    func testFirstVisitPinsDropPerCountryAtItsFirstStop() {
-        var playback = TimelinePlayback(stops: [
-            stop("FR", day: 0, at: GeoPoint(latitude: 48.85, longitude: 2.35)),
-            stop("US", day: 1, at: GeoPoint(latitude: 40.7, longitude: -74.0)),
-            stop("IDF", day: 2, type: .frenchRegion, country: "FR", at: GeoPoint(latitude: 48.85, longitude: 2.35)),
-        ])
-        XCTAssertTrue(playback.visibleFirstVisitPins.isEmpty)
-        playback.seek(toProgress: 0.34)
-        XCTAssertEqual(playback.visibleFirstVisitPins.map(\.countryCode), ["FR"])
-        XCTAssertEqual(playback.visibleFirstVisitPins.first?.flag, "🇫🇷")
-        playback.skipToEnd()
-        XCTAssertEqual(playback.visibleFirstVisitPins.map(\.countryCode), ["FR", "US"])
-    }
-
-    func testFirstVisitPinUsesFirstLocatedStopOfTheCountry() {
-        let playback = TimelinePlayback(stops: [
-            stop("FR", day: 0),
-            stop("IDF", day: 1, type: .frenchRegion, country: "FR", at: GeoPoint(latitude: 48.85, longitude: 2.35)),
-        ])
-        XCTAssertEqual(playback.firstVisitPins.map(\.stopIndex), [1])
-        XCTAssertEqual(playback.firstVisitPins.map(\.countryCode), ["FR"])
-    }
-
     // MARK: - Movie overlays (from #130)
 
     private var utc: Calendar {
