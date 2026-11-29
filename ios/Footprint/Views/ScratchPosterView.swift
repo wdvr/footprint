@@ -26,7 +26,7 @@ struct ScratchPosterView: View {
     /// Title of the four-way subdivision setting. A segmented picker never renders
     /// its own title, so the Poster section shows this as a visible label above the
     /// control; the picker itself carries the same title for VoiceOver.
-    static let subdivisionSettingTitle = "Subdivisions"
+    static let subdivisionSettingTitle = "States/Provinces"
 
     private var content: ScratchPosterContent {
         ScratchPosterContent.make(title: title.isEmpty ? "My Scratch Map" : title, places: visitedPlaces,

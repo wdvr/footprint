@@ -268,6 +268,11 @@ struct ContentView: View {
 struct SettingsView: View {
     @State private var pipelineStatus = VisitPipeline.Status()
 
+    private var homeCountryRowLabel: String {
+        guard let code = appSettings.homeCountryCode else { return "From photos" }
+        return GeographicData.countries.first { $0.id == code }?.name ?? code
+    }
+
     private var pipelineStatusText: String {
         let lastRun = pipelineStatus.lastRunAt.map { $0.formatted(.relative(presentation: .named)) } ?? "never"
         return "\(pipelineStatus.visits) visits · \(pipelineStatus.pendingSamples) pending · \(Int(pipelineStatus.distanceKm)) km · ran \(lastRun)"
@@ -475,6 +480,29 @@ struct SettingsView: View {
                     Text("Tracking Detail")
                 } footer: {
                     Text("Controls which countries show individual state/province tracking. Countries not tracked at state level will show as fully visited when marked.")
+                }
+
+                // Home Country Section
+                Section {
+                    NavigationLink {
+                        HomeCountryPickerView(selection: Binding(
+                            get: { appSettings.homeCountryCode },
+                            set: { appSettings.homeCountryCode = $0 }
+                        ))
+                        .navigationTitle("Home Country")
+                        .navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        HStack {
+                            Text("Home Country")
+                            Spacer()
+                            Text(homeCountryRowLabel)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } header: {
+                    Text("Home")
+                } footer: {
+                    Text("Your home country gets no flag when your journey plays back: home is not a discovery. Leave it unset and Footprint guesses from your photos.")
                 }
 
                 Section {

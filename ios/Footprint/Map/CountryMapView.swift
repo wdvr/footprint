@@ -330,11 +330,28 @@ enum JourneyTrailGeometry {
 class JourneyLegOverlay: NSObject, MKOverlay {
     private(set) var points: [CLLocationCoordinate2D] = []
 
+    /// The extent MapKit registered for this overlay when the coordinator
+    /// last added it to the map. MapKit builds the overlay's tile coverage
+    /// from `boundingMapRect` at add time and does not extend that
+    /// coverage when the points grow in place, so the reported rect is
+    /// pinned to this registered extent, and the coordinator re-registers
+    /// the overlay (remove + add, under a freshly padded extent) whenever
+    /// the points escape it. Without the pin, everything a long-lived
+    /// overlay grows into beyond its first extent is never rasterized, at
+    /// any zoom (round 5: the settled trail's legs past its first leg
+    /// never drew, so the line looked disconnected).
+    var registeredExtent: MKMapRect?
+
     var coordinate: CLLocationCoordinate2D {
         points.last ?? CLLocationCoordinate2D(latitude: 0, longitude: 0)
     }
 
     var boundingMapRect: MKMapRect {
+        registeredExtent ?? pointsExtent
+    }
+
+    /// The tight extent of the current points.
+    var pointsExtent: MKMapRect {
         guard let first = points.first else { return .null }
         var rect = MKMapRect(origin: MKMapPoint(first), size: MKMapSize(width: 0, height: 0))
         for point in points.dropFirst() {
@@ -346,9 +363,9 @@ class JourneyLegOverlay: NSObject, MKOverlay {
     /// Replaces the leg's points; returns the map rect the renderer must redraw
     /// (the union of the old and new extents, so no stale segment survives).
     func update(points newPoints: [CLLocationCoordinate2D]) -> MKMapRect {
-        let old = boundingMapRect
+        let old = pointsExtent
         points = newPoints
-        return old.isNull ? boundingMapRect : old.union(boundingMapRect)
+        return old.isNull ? pointsExtent : old.union(pointsExtent)
     }
 
     /// Replaces the points of a path that only grows by appending (the settled
@@ -409,6 +426,15 @@ final class JourneyTrailOverlay: JourneyLegOverlay {}
 /// thick from zooming in and not resizing"). A custom renderer computes its
 /// width from the live zoom scale on every draw, so it cannot drift.
 final class JourneyTrailRenderer: MKOverlayRenderer {
+    #if DEBUG
+    /// Diagnostic hook (round 5): every draw call's rect, zoom scale and the
+    /// point count it drew, so tests can verify MapKit actually asked for
+    /// tiles covering the whole trail with the CURRENT points. The owner's
+    /// disconnect reports are invisible to geometry tests: the points are
+    /// provably continuous, so the only place a leg can vanish is between
+    /// the overlay's points and the tiles MapKit chooses to (re)draw.
+    nonisolated(unsafe) static var drawCalls: [(rect: MKMapRect, zoomScale: MKZoomScale, pointCount: Int)] = []
+    #endif
     private static let gradientColors: [UIColor] = [.systemPink, .systemOrange, .systemYellow]
     private static let gradientLocations: [CGFloat] = [0, 0.6, 1]
 
@@ -419,6 +445,9 @@ final class JourneyTrailRenderer: MKOverlayRenderer {
 
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         guard let trail = overlay as? JourneyTrailOverlay, trail.points.count >= 2 else { return }
+        #if DEBUG
+        Self.drawCalls.append((rect: mapRect, zoomScale: zoomScale, pointCount: trail.points.count))
+        #endif
         let pts = trail.points.map { point(for: MKMapPoint($0)) }
         context.setLineWidth(JourneyLineStyle.width(forZoomScale: zoomScale) / zoomScale)
         context.setLineCap(.round)
@@ -964,6 +993,44 @@ struct CountryMapView: UIViewRepresentable {
         /// one world-spanning overlay every frame (the old design) never let MapKit finish
         /// rasterizing it at the current zoom, so the line trailed behind playback and was
         /// shown from coarser tiles, tens of kilometres wide.
+        /// MapKit builds an overlay's tile coverage from the bounding rect
+        /// it reports when the overlay is ADDED and does not extend that
+        /// coverage when the points grow in place: a leg settling outside
+        /// the registered extent is never rasterized, at any zoom, and
+        /// `setNeedsDisplay` out there changes nothing (round 5: the
+        /// trail's legs beyond its first leg's extent never drew, so the
+        /// line looked disconnected). When the points escape the
+        /// registered extent, pin a new padded extent and re-register the
+        /// overlay so MapKit rebuilds its coverage. Returns true when it
+        /// re-registered (the caller then skips its dirty-rect pass: the
+        /// old renderer is gone and the fresh one redraws the whole path
+        /// as its tiles load).
+        private func reregisterIfExtentEscaped(_ overlay: JourneyLegOverlay, in mapView: MKMapView) -> Bool {
+            let extent = overlay.pointsExtent
+            guard !extent.isNull else { return false }
+            if let registered = overlay.registeredExtent, registered.contains(extent) {
+                return false
+            }
+            let newRegistered = Self.registeredExtent(for: extent)
+            overlay.registeredExtent = newRegistered
+            mapView.removeOverlay(overlay)
+            mapView.addOverlay(overlay, level: .aboveLabels)
+            return true
+        }
+
+        /// The extent to register for an overlay: its points' extent grown
+        /// by half again on each axis (with a floor, so a short leg still
+        /// registers the tiles its stroke spills into), clipped to the
+        /// world. The margin keeps re-registration rare: a journey escapes
+        /// only on the legs that push its frontier, a handful of times.
+        private static func registeredExtent(for extent: MKMapRect) -> MKMapRect {
+            let growX = max(extent.size.width / 2, 250_000)
+            let growY = max(extent.size.height / 2, 250_000)
+            let padded = extent.insetBy(dx: -growX, dy: -growY)
+            let clipped = padded.intersection(MKMapRect.world)
+            return clipped.isNull ? padded : clipped
+        }
+
         func updateJourney(trail: [GeoPoint], tip: GeoPoint?, in mapView: MKMapView) {
             if trail != shownJourneyTrail {
                 shownJourneyTrail = trail
@@ -980,7 +1047,11 @@ struct CountryMapView: UIViewRepresentable {
                         // The trail only grows: invalidate just the grown tail
                         // (see updateGrowing), not the whole journey extent.
                         let dirty = journeyTrailOverlay.updateGrowing(points: coordinates)
-                        if let renderer = mapView.renderer(for: journeyTrailOverlay) as? JourneyTrailRenderer {
+                        if reregisterIfExtentEscaped(journeyTrailOverlay, in: mapView) {
+                            // Re-registered under a wider extent: the fresh
+                            // renderer redraws the whole path as its tiles
+                            // load, so no dirty-rect pass is needed here.
+                        } else if let renderer = mapView.renderer(for: journeyTrailOverlay) as? JourneyTrailRenderer {
                             if renderer.trailMode != journeyTrailMode {
                                 renderer.trailMode = journeyTrailMode
                                 renderer.setNeedsDisplay(journeyTrailOverlay.boundingMapRect)
@@ -991,6 +1062,7 @@ struct CountryMapView: UIViewRepresentable {
                     } else {
                         let overlay = JourneyTrailOverlay()
                         _ = overlay.update(points: coordinates)
+                        overlay.registeredExtent = Self.registeredExtent(for: overlay.pointsExtent)
                         journeyTrailOverlay = overlay
                         mapView.addOverlay(overlay, level: .aboveLabels)
                     }
@@ -1106,6 +1178,18 @@ struct CountryMapView: UIViewRepresentable {
             if !stale.isEmpty {
                 mapView.removeAnnotations(Array(stale.values))
                 stale.keys.forEach { entryFlagAnnotations[$0] = nil }
+            }
+            // Flags already on the map whose form changed (a flag settling
+            // into its dot, or un-settling when the user scrubs back) update
+            // in place instead of being torn down and re-added.
+            for flag in flags {
+                guard let annotation = entryFlagAnnotations[flag.stopIndex], annotation.flag != flag else { continue }
+                let wasSettled = annotation.flag.settled
+                annotation.flag = flag
+                if wasSettled != flag.settled,
+                   let view = mapView.view(for: annotation) as? EntryFlagAnnotationView {
+                    view.applySettled(flag.settled)
+                }
             }
             let added = flags.filter { entryFlagAnnotations[$0.stopIndex] == nil }.map(EntryFlagAnnotation.init)
             guard !added.isEmpty else { return }

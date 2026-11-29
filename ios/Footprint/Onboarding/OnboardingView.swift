@@ -9,8 +9,9 @@ struct OnboardingView: View {
     @State private var showPhotoSettingsAlert = false
     @State private var showLocationSettingsAlert = false
     @State private var automaticTrackingOptIn = false
+    @State private var homeCountry: String? = AppSettings.shared.homeCountryCode
 
-    private let totalPages = 4
+    private let totalPages = 5
 
     var body: some View {
         ZStack {
@@ -36,6 +37,10 @@ struct OnboardingView: View {
                     case 2:
                         AutomaticTrackingConsentPage(optIn: $automaticTrackingOptIn)
                     case 3:
+                        HomeCountryPage(selection: $homeCountry, onSkip: {
+                            withAnimation { currentPage += 1 }
+                        })
+                    case 4:
                         ReadyPage(onGetStarted: completeOnboarding)
                     default:
                         EmptyView()
@@ -158,6 +163,55 @@ struct OnboardingView: View {
     private func completeOnboarding() {
         hasCompletedOnboarding = true
         UserDefaults.standard.set(true, forKey: "hasCompletedOnboarding")
+    }
+}
+
+// MARK: - Home Country Page
+
+/// "Where is home?" (owner spec 2026-11-28): asked once in onboarding,
+/// skippable via Next or the explicit skip button. The pick is written to
+/// Settings as it is made; no pick means the app infers home from photos.
+private struct HomeCountryPage: View {
+    @Binding var selection: String?
+    let onSkip: () -> Void
+
+    var body: some View {
+        VStack(spacing: 20) {
+            ZStack {
+                Circle()
+                    .fill(Color.orange.opacity(0.1))
+                    .frame(width: 120, height: 120)
+
+                Image(systemName: "house.fill")
+                    .font(.system(size: 52))
+                    .foregroundStyle(.orange)
+            }
+            .accessibilityHidden(true)
+            .padding(.top, 24)
+
+            VStack(spacing: 12) {
+                Text("Where is home?")
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
+                    .accessibilityAddTraits(.isHeader)
+
+                Text("When your journey plays back, each new country gets a flag. Home is not a discovery, so your home country gets none.")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+
+            HomeCountryPickerView(selection: $selection)
+                .onChange(of: selection) { _, newValue in
+                    AppSettings.shared.homeCountryCode = newValue
+                }
+
+            Button("Skip for now", action: onSkip)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 8)
+        }
     }
 }
 
