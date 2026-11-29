@@ -259,7 +259,7 @@ final class ScratchPosterTests: XCTestCase {
     /// The segmented subdivision control never shows its picker title on screen,
     /// so the setting's visible label is a separate Text pinned to this constant.
     func testSubdivisionSettingHasATitle() {
-        XCTAssertEqual(ScratchPosterView.subdivisionSettingTitle, "Subdivisions")
+        XCTAssertEqual(ScratchPosterView.subdivisionSettingTitle, "States/Provinces")
     }
 
     func testSubdivisionScopeDefaultsToUSAndCanadaAndKeepsSubdivisions() {
