@@ -10,7 +10,7 @@ import Sentry
 /// Note: Firebase Crashlytics is still in the app; GlitchTip is the owner's own-box system of
 /// record from this build on. Removing Crashlytics is a separate decision.
 enum CrashTracking {
-    private static var started = false
+    nonisolated(unsafe) private static var started = false // startup-once guard, set only in start()
 
     static func start() {
         guard !started else { return }
