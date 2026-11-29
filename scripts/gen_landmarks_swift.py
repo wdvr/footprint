@@ -53,7 +53,7 @@ for section, codes in {
     "Central & Eastern Europe": "CZ PL HU HR SK SI RO BG RS BA ME AL MK",
     "Greece & Turkey": "GR TR CY",
     "Nordics & Baltics": "DK SE NO FI IS LV EE LT",
-    "Middle East & Africa": "EG MA DZ TN ZA TZ KE NA ET MG JO AE IL SA QA OM LB ZW",
+    "Middle East & Africa": "EG MA DZ TN ZA TZ KE NA ET MG JO AE IL SA QA OM LB ZW ZM",
     "Asia": "IN NP LK BT PK CN HK MO JP KR TW KH TH VN ID MY SG PH LA MM",
     "North America": "US CA",
     "Latin America": "MX GT PA CR HN BZ NI SV BR PE AR CL BO EC CO VE PY UY",

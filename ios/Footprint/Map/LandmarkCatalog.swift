@@ -2,7 +2,7 @@
 // Source of truth: scripts/landmarks_catalog.py
 // Regenerate with: python3 scripts/gen_landmarks_swift.py
 //
-// The playback landmark catalog: 390 landmarks (263 city tier, 32 subdivision, 95 country),
+// The playback landmark catalog: 390 landmarks (264 city tier, 32 subdivision, 94 country),
 // stage 1 of the expansion toward 1000+ (owner, 2026-11-28). Growing the
 // catalog is a data task: edit the Python dataset, re-run the generator
 // (it geocode-validates against the bundled GeoData), commit both files.
@@ -106,7 +106,7 @@ private enum LandmarkCatalogData {
         Landmark("radcliffecamera", "Radcliffe Camera", "GB", nil, 51.7535, -1.2540, .dome, city: "Oxford"),
         Landmark("durhamcathedral", "Durham Cathedral", "GB", nil, 54.7733, -1.5764, .spire, city: "Durham"),
         Landmark("snowdon", "Snowdon", "GB", nil, 52.9051, -4.0982, .peak),
-        Landmark("giantscauseway", "Giant's Causeway", "GB", nil, 55.2330, -6.5140, .peak),
+        Landmark("giantscauseway", "Giant's Causeway", "GB", nil, 55.2200, -6.5130, .peak),
         Landmark("blarneycastle", "Blarney Castle", "IE", nil, 51.9293, -8.5708, .wall, city: "Blarney"),
         Landmark("rockofcashel", "Rock of Cashel", "IE", nil, 52.5200, -7.8906, .temple),
         Landmark("newgrange", "Newgrange", "IE", nil, 53.6947, -6.4755, .dome),
@@ -239,7 +239,7 @@ private enum LandmarkCatalogData {
         Landmark("karnak", "Karnak Temple", "EG", nil, 25.7188, 32.6573, .temple, city: "Luxor"),
         Landmark("abusimbel", "Abu Simbel", "EG", nil, 22.3372, 31.6258, .temple),
         Landmark("koutoubia", "Koutoubia Mosque", "MA", nil, 31.6236, -7.9934, .spire, city: "Marrakech"),
-        Landmark("victoriafalls", "Victoria Falls", "ZW", nil, -17.9330, 25.8550, .peak),
+        Landmark("victoriafalls", "Victoria Falls", "ZM", nil, -17.9244, 25.8572, .peak, city: "Livingstone"),
         Landmark("ngorongoro", "Ngorongoro Crater", "TZ", nil, -3.2417, 35.4867, .peak),
         Landmark("capeofgoodhope", "Cape of Good Hope", "ZA", nil, -34.3568, 18.4974, .peak),
         Landmark("sossusvlei", "Sossusvlei", "NA", nil, -24.7391, 15.3400, .peak),
@@ -273,7 +273,7 @@ private enum LandmarkCatalogData {
         Landmark("gatewayofindia", "Gateway of India", "IN", nil, 18.9220, 72.8347, .gate, city: "Mumbai"),
         Landmark("oldgoa", "Basilica of Bom Jesus", "IN", nil, 15.5009, 73.9116, .temple, city: "Old Goa"),
         Landmark("boudhanath", "Boudhanath Stupa", "NP", nil, 27.7215, 85.3620, .pagoda, city: "Kathmandu"),
-        Landmark("everest", "Mount Everest", "NP", nil, 27.9750, 86.9050, .peak),
+        Landmark("everest", "Mount Everest", "CN", nil, 27.9881, 86.9250, .peak),
         Landmark("sigiriya", "Sigiriya", "LK", nil, 7.9570, 80.7603, .peak),
         Landmark("gallefort", "Galle Fort", "LK", nil, 6.0300, 80.2167, .wall, city: "Galle"),
         Landmark("tigersnest", "Paro Taktsang", "BT", nil, 27.4919, 89.3634, .temple, city: "Paro"),
