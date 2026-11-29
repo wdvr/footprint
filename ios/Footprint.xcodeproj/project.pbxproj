@@ -35,6 +35,7 @@
 		54FCC0286410EC9476DC7830 /* SampleDataHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AFBB039F6769669F5691981 /* SampleDataHelper.swift */; };
 		587DC996DD345157E8ADF8D4 /* FootprintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E4277758F60A4544446B42D /* FootprintTests.swift */; };
 		5A16710670AB9DD80CF11CCB /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 3BA5DD579850DE4CFE7A6577 /* FirebaseCrashlytics */; };
+		57FB000000000000000000A3 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 57FB000000000000000000A2 /* Sentry */; };
 		5AC2B791F468D8C5A32301AF /* VisitDetectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F784BFCAD6DF19C104C92BF0 /* VisitDetectionTests.swift */; };
 		5B89E30B4FE0CD618EE454DB /* GB_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 159EF48B3870D88E3A9FDE9E /* GB_states.geojson */; };
 		5C2C33CF53B35878331EC0CE /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 359321FC0DA5E20FF5AD68A5 /* ScreenshotTests.swift */; };
@@ -59,6 +60,7 @@
 		773A433151F469273A0F55E4 /* ImportState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 895B45EDCA612AF247606558 /* ImportState.swift */; };
 		7A481CFA80ACF0DEDBF67FEF /* VisitedPlace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16A790782FCA451412D6B1EA /* VisitedPlace.swift */; };
 		7E9BA923F26087F9A02CC08E /* FootprintApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0B1E5C5C1E54BF0960A8A6 /* FootprintApp.swift */; };
+		57FB000000000000000000A5 /* CrashTracking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57FB000000000000000000A4 /* CrashTracking.swift */; };
 		7F17359BDDDC544B5EE7B9C9 /* FR_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 073F04FBCC26BAFEE087E825 /* FR_states.geojson */; };
 		8233A95DFCB1DAE0FA2CEDD8 /* MapViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B15F3550FA460339C3801977 /* MapViewTests.swift */; };
 		915053CF31ACF098A3E2DF42 /* PushNotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5310B087269E2425049568DA /* PushNotificationManager.swift */; };
@@ -151,6 +153,7 @@
 		28A4A539828A9A5D0F911A32 /* LegacyPlaceMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyPlaceMigrationTests.swift; sourceTree = "<group>"; };
 		2D0C590CA81C1D3BBC0E60A7 /* StatisticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatisticsTests.swift; sourceTree = "<group>"; };
 		2F0B1E5C5C1E54BF0960A8A6 /* FootprintApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FootprintApp.swift; sourceTree = "<group>"; };
+		57FB000000000000000000A4 /* CrashTracking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/CrashTracking.swift"; sourceTree = "<group>"; };
 		300D531783D5E4F5D7547E61 /* LocationManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManagerTests.swift; sourceTree = "<group>"; };
 		359321FC0DA5E20FF5AD68A5 /* ScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
 		35E567E765765F4A6887ACF6 /* LegacyPlaceMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyPlaceMigration.swift; sourceTree = "<group>"; };
@@ -252,6 +255,7 @@
 			files = (
 				99F94CF157C58D32FF5A67D5 /* FirebaseAnalytics in Frameworks */,
 				5A16710670AB9DD80CF11CCB /* FirebaseCrashlytics in Frameworks */,
+				57FB000000000000000000A3 /* Sentry in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -512,6 +516,7 @@
 				72F43929B46C3947CB730CCC /* ContentView.swift */,
 				7B685393AE7645314C34CBC0 /* Footprint.entitlements */,
 				2F0B1E5C5C1E54BF0960A8A6 /* FootprintApp.swift */,
+				57FB000000000000000000A4 /* CrashTracking.swift */,
 				D5E8AA12D2EA00A4E45DA26D /* GoogleService-Info.plist */,
 				0E5AE1412BAE013D749B62E4 /* GoogleService-Info.plist.template */,
 				5BF04DEAA61E7C94B23511A5 /* Info.plist */,
@@ -646,6 +651,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				9867F72FA423440EB50FA0A5 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				57FB000000000000000000A1 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
 			);
 			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
@@ -770,6 +776,7 @@
 				9378E7527F8058C8D5F6FC71 /* CountryMemoriesView.swift in Sources */,
 				2A48BD23E186DF4575ACB843 /* FeedbackView.swift in Sources */,
 				7E9BA923F26087F9A02CC08E /* FootprintApp.swift in Sources */,
+				57FB000000000000000000A5 /* CrashTracking.swift in Sources */,
 				65840D2D311111A13A0E17C1 /* FriendsView.swift in Sources */,
 				EEF1C332331CD745C2E29CA5 /* GeoJSONParser.swift in Sources */,
 				2925948BBCFA8DEBC3F1E7E3 /* GeoLocationMatcher.swift in Sources */,
@@ -929,6 +936,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2026111801;
+				FOOTPRINT_GLITCHTIP_DSN = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Footprint/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -1046,6 +1054,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2026111801;
+				FOOTPRINT_GLITCHTIP_DSN = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Footprint/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -1150,6 +1159,14 @@
 				minimumVersion = 11.0.0;
 			};
 		};
+		57FB000000000000000000A1 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/getsentry/sentry-cocoa";
+			requirement = {
+				kind = exactVersion;
+				version = 8.58.4;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1162,6 +1179,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 9867F72FA423440EB50FA0A5 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseAnalytics;
+		};
+		57FB000000000000000000A2 /* Sentry */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 57FB000000000000000000A1 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
+			productName = Sentry;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

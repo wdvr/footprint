@@ -50,5 +50,7 @@
 		<string>location</string>
 		<string>remote-notification</string>
 	</array>
+	<key>FootprintGlitchTipDSN</key>
+	<string>$(FOOTPRINT_GLITCHTIP_DSN)</string>
 </dict>
 </plist>

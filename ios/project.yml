@@ -36,6 +36,9 @@ packages:
   firebase-ios-sdk:
     url: https://github.com/firebase/firebase-ios-sdk
     from: "11.0.0"
+  sentry-cocoa:
+    url: https://github.com/getsentry/sentry-cocoa
+    exactVersion: "8.58.4"
 
 settings:
   base:
@@ -53,6 +56,8 @@ targets:
         product: FirebaseAnalytics
       - package: firebase-ios-sdk
         product: FirebaseCrashlytics
+      - package: sentry-cocoa
+        product: Sentry
     postBuildScripts:
       - name: Upload dSYMs to Crashlytics
         basedOnDependencyAnalysis: false

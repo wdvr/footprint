@@ -23,6 +23,7 @@ struct FootprintApp: App {
     private let sharedModelContainer: ModelContainer?
 
     init() {
+        CrashTracking.start()   // 2026-11-28: self-hosted GlitchTip telemetry (no-op without a DSN)
         // Register background task for photo import (skip in testing)
         let isUITesting = CommandLine.arguments.contains("-UITestingMode")
         if !isUITesting {
