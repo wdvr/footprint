@@ -158,8 +158,14 @@ def validate(entries):
     return errors, warnings, unchecked
 
 
+def swift_escape(s):
+    return s.replace('\\', '\\\\').replace('\"', '\\"')
+
+
 def swift_entry(e):
     (i, name, cc, sd, city, la, ln, style) = e
+    name = swift_escape(name)
+    city = swift_escape(city) if city else city
     sd_s = 'nil' if sd is None else f'"{sd}"'
     city_s = f', city: "{city}"' if city else ''
     capital_s = ', capital: true' if city and CAPITAL_CITY.get(cc) == city else ''

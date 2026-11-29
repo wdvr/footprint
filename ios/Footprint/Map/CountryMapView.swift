@@ -656,7 +656,6 @@ enum LandmarkDisplaySelector {
         return min(d, 360 - d)
     }
 }
-}
 
 /// Which boundary overlays can change color between two snapshots of the
 /// color inputs. A boundary overlay's rendered color depends only on its own

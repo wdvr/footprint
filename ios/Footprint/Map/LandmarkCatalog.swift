@@ -130,7 +130,7 @@ private enum LandmarkCatalogData {
         Landmark("placestanislasplacedelacarrier", "Place Stanislas, Place de la Carrière and Place d'Alliance in Nancy", "FR", nil, 48.6936, 6.1833, .temple),
         Landmark("prehistoricsitesanddecoratedca", "Prehistoric Sites and Decorated Caves of the Vézère Valley", "FR", nil, 45.0575, 1.1700, .peak),
         Landmark("provinstownofmedievalfairs", "Provins, Town of Medieval Fairs", "FR", nil, 48.5597, 3.2989, .temple),
-        Landmark("romantheatreanditssurroundings", "Roman Theatre and its Surroundings and the "Triumphal Arch" of Orange", "FR", nil, 44.1357, 4.8084, .temple),
+        Landmark("romantheatreanditssurroundings", "Roman Theatre and its Surroundings and the \"Triumphal Arch\" of Orange", "FR", nil, 44.1357, 4.8084, .temple),
         Landmark("routesofsantiagodecompostelain", "Routes of Santiago de Compostela in France", "FR", nil, 45.1841, 0.7229, .temple),
         Landmark("thecaussesandthecevennesmedite", "The Causses and the Cévennes, Mediterranean agro-pastoral Cultural Landscape", "FR", nil, 44.2203, 3.4731, .peak),
         Landmark("theclimatsterroirsofburgundy", "The Climats, terroirs of Burgundy", "FR", nil, 47.0581, 4.8644, .temple),
