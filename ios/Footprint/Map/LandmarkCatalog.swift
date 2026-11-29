@@ -2,7 +2,7 @@
 // Source of truth: scripts/landmarks_catalog.py
 // Regenerate with: python3 scripts/gen_landmarks_swift.py
 //
-// The playback landmark catalog: 1165 landmarks (469 city tier, 64 subdivision, 632 country),
+// The playback landmark catalog: 1164 landmarks (469 city tier, 64 subdivision, 631 country),
 // stage 2 of the expansion toward 1000+ (owner, 2026-11-28). Growing the
 // catalog is a data task: edit the Python dataset, re-run the generator
 // (it geocode-validates against the bundled GeoData), commit both files.
@@ -994,7 +994,6 @@ private enum LandmarkCatalogData {
         Landmark("oldtownlunenburg", "Old Town Lunenburg", "CA", nil, 44.3761, -64.3092, .temple),
         Landmark("redbaybasquewhalingstation", "Red Bay Basque Whaling Station", "CA", nil, 51.7269, -56.4295, .temple),
         Landmark("rideaucanal", "Rideau Canal", "CA", nil, 44.9944, -75.7651, .temple),
-        Landmark("sganggwaay", "SGang Gwaay", "CA", nil, 52.0950, -131.2203, .temple),
         Landmark("woodbuffalonationalpark", "Wood Buffalo National Park", "CA", nil, 59.3583, -112.2933, .peak),
         Landmark("cahokiamoundsstatehistoricsite", "Cahokia Mounds State Historic Site", "US", nil, 38.6586, -90.0614, .temple, city: "St. Louis"),
         Landmark("carlsbadcavernsnationalpark", "Carlsbad Caverns National Park", "US", nil, 32.1667, -104.3833, .peak),
