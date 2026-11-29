@@ -260,6 +260,7 @@ struct TimelinePlayback: Equatable, Sendable {
         didSet {
             pacing = PlaybackPacing(stops: stops)
             rebuildLandmarkIndex()
+            rebuildEntryFlagCache()
         }
     }
 
@@ -280,14 +281,26 @@ struct TimelinePlayback: Equatable, Sendable {
     /// expensive to redo per frame, so it happens once per data change here
     /// and the per-frame query is a dictionary lookup per landmark.
     private var landmarkRevealIndex: [String: Int] = [:]
+    /// Every catalog landmark the index has judged, earned or not. This set
+    /// is what keeps the per-frame query honest: before fix round 2 the
+    /// index held only EARNED landmarks, so `visibleLandmarks()` read a
+    /// missing entry as "not indexed" and re-ran the full earning pass
+    /// (every visit point, haversine) for every unearned landmark on every
+    /// frame: ~49 ms of the ~51 ms frame in the perf repro, the actual
+    /// "performance is horrific" of build 2824. A judged landmark with no
+    /// reveal entry is simply never visible.
+    private var judgedLandmarkIDs: Set<String> = []
 
     private mutating func rebuildLandmarkIndex() {
         var index: [String: Int] = [:]
+        var judged = Set<String>()
         for landmark in Landmark.catalog {
+            judged.insert(landmark.id)
             guard let reveal = Self.revealIndex(for: landmark, stops: stops, points: visitPoints) else { continue }
             index[landmark.id] = reveal
         }
         landmarkRevealIndex = index
+        judgedLandmarkIDs = judged
     }
 
     /// The stop index at which a landmark reveals, or nil when the journey
@@ -306,7 +319,26 @@ struct TimelinePlayback: Equatable, Sendable {
     /// The user's home country (set in onboarding/Settings, or inferred from
     /// their photos), filled in by the view after creation. It earns no entry
     /// flag: arriving home is not a discovery. Nil = unknown, flag everything.
-    var homeCountryCode: String? = nil
+    var homeCountryCode: String? = nil {
+        didSet { rebuildEntryFlagCache() }
+    }
+
+    /// The entry flags for the current stops and home country, recomputed
+    /// only when one of those inputs changes. `visibleEntryFlags` is read on
+    /// every playback frame; rebuilding the flag list from the stops on
+    /// every access was a standing per-frame cost (fix round 2, Nov 29
+    /// 2026: the playback perf repro priced it into every tick).
+    private var cachedEntryFlags: [EntryFlag] = []
+
+    private mutating func rebuildEntryFlagCache() {
+        var flagged = Set<String>()
+        cachedEntryFlags = stops.enumerated().compactMap { index, stop in
+            guard let coordinate = stop.coordinate,
+                  stop.countryCode != homeCountryCode,
+                  flagged.insert(stop.countryCode).inserted else { return nil }
+            return EntryFlag(stopIndex: index, countryCode: stop.countryCode, coordinate: coordinate, date: stop.date)
+        }
+    }
     /// -1 before the first stop appears; `k + f` means stops 0...k are shown and the line is `f` of
     /// the way to stop k+1.
     private(set) var position: Double = -1
@@ -314,6 +346,8 @@ struct TimelinePlayback: Equatable, Sendable {
     init(stops: [TimelineStop]) {
         self.stops = stops
         self.pacing = PlaybackPacing(stops: stops)
+        self.rebuildEntryFlagCache()
+        self.rebuildLandmarkIndex()
     }
 
     /// Seconds at 1x for the whole timeline, as priced by the pacing.
@@ -448,7 +482,11 @@ struct TimelinePlayback: Equatable, Sendable {
     /// and never vanishes as later stops appear.
     func visibleLandmarks(from catalog: [Landmark] = Landmark.catalog) -> [Landmark] {
         catalog.filter { landmark in
-            if let reveal = landmarkRevealIndex[landmark.id] {
+            if judgedLandmarkIDs.contains(landmark.id) {
+                // Judged when the index was built: a reveal entry means
+                // earned (visible once playback passes it); no entry means
+                // never earned, and the earning pass must NOT run again.
+                guard let reveal = landmarkRevealIndex[landmark.id] else { return false }
                 return revealedCount > reveal
             }
             // A landmark outside the indexed catalog (a test fixture passed
@@ -625,25 +663,17 @@ struct Landmark: Identifiable, Hashable, Sendable {
 /// entry at the moment that entry appears, showing the country flag with the
 /// entry's month and year under it. ONE flag per country, ever (owner ruling
 /// 2026-11-28 16:54 PT, reversing round 4's flag-per-entry: repeat entries
-/// into a country plant nothing). Shortly after dropping, the flag settles
-/// into a small persistent dot that stays on the map for the rest of the
-/// playback, so flags never pile up in dense regions. The home country gets
-/// no flag at all: it is home, not a discovery.
+/// into a country plant nothing). A dropped flag stays a flag for the rest
+/// of the playback (owner ruling, Nov 29 2026: flags must not go away; only
+/// the date label may drop, and only when zoomed far out, which the map
+/// view handles by zoom). The home country gets no flag at all: it is home,
+/// not a discovery.
 struct EntryFlag: Identifiable, Equatable, Sendable {
     /// Index into `TimelinePlayback.stops` of the entry the flag drops with.
     let stopIndex: Int
     let countryCode: String
     let coordinate: GeoPoint
     let date: Date
-    /// True once the flag has settled into its persistent dot form. Set by
-    /// `TimelinePlayback.visibleEntryFlags` from the playback position; the
-    /// flag itself (as computed by `entryFlags`) is never settled.
-    var settled: Bool = false
-
-    /// How many further stops may reveal before a dropped flag settles into
-    /// its dot: the flag stands while its own stop and the next
-    /// `settleAfterStops - 1` stops play, then becomes a dot.
-    static let settleAfterStops = 3
 
     var id: Int { stopIndex }
     var flag: String { CountryFlag.emoji(for: countryCode) }
@@ -663,26 +693,18 @@ extension TimelinePlayback {
     /// claim the country: a later located entry into the same country still
     /// gets its flag. Repeat entries into an already-flagged country plant
     /// nothing. The home country (when known) is excluded entirely.
-    var entryFlags: [EntryFlag] {
-        var flagged = Set<String>()
-        return stops.enumerated().compactMap { index, stop in
-            guard let coordinate = stop.coordinate,
-                  stop.countryCode != homeCountryCode,
-                  flagged.insert(stop.countryCode).inserted else { return nil }
-            return EntryFlag(stopIndex: index, countryCode: stop.countryCode, coordinate: coordinate, date: stop.date)
-        }
-    }
+    /// Cached: recomputed only when the stops or the home country change
+    /// (see `rebuildEntryFlagCache`), never per frame.
+    var entryFlags: [EntryFlag] { cachedEntryFlags }
 
-    /// Flags whose entry has appeared; grows monotonically as playback advances,
-    /// and a dropped flag never leaves the map. A flag shows in full while it
-    /// is fresh (its own stop plus the next `EntryFlag.settleAfterStops - 1`
-    /// stops) and as a settled dot from then on.
+    /// Flags whose entry has appeared; grows monotonically as playback
+    /// advances, and a dropped flag never leaves the map and never shrinks
+    /// (owner ruling, Nov 29 2026: "flags go away. Those should stay for
+    /// sure (unless zoomed out far, then only labels disappear)"). The
+    /// earlier settle-into-a-dot behaviour is gone; the map drops only the
+    /// date label at far zooms, and does it in the view, by zoom, not here
+    /// by time.
     var visibleEntryFlags: [EntryFlag] {
-        entryFlags.compactMap { flag in
-            guard revealedCount > flag.stopIndex else { return nil }
-            var flag = flag
-            flag.settled = revealedCount - 1 - flag.stopIndex >= EntryFlag.settleAfterStops
-            return flag
-        }
+        entryFlags.filter { revealedCount > $0.stopIndex }
     }
 }

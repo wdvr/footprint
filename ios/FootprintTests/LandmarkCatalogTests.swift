@@ -125,12 +125,26 @@ final class LandmarkCatalogTests: XCTestCase {
         }
     }
 
+    /// At far zooms a glyph is a country-tier landmark or a representative
+    /// (a capital city's, or a spread country's subdivision representative):
+    /// fix round 2 (Nov 29 2026) made representatives glyph-eligible at
+    /// every gate, because the old country-tier-only rule is what made
+    /// Mount Rushmore and every state face vanish from the wide view. Any
+    /// other tier standing as a glyph here would break the density design.
+    private func isFarZoomGlyph(_ landmark: Landmark) -> Bool {
+        landmark.tier == .country
+            || landmark.isCapitalCity
+            || (landmark.subdivisionCode != nil
+                && LandmarkDisplaySelector.subdivisionSpreadCountries.contains(landmark.countryCode))
+    }
+
     func testSelectorAtWorldZoomShowsOnlyCountryTierWithoutPileUp() {
         let shown = LandmarkDisplaySelector.select(catalog, center: GeoPoint(latitude: 20, longitude: 0),
                                                    latitudeDelta: 120, longitudeDelta: 120)
         XCTAssertFalse(shown.isEmpty)
         XCTAssertLessThanOrEqual(shown.count, LandmarkDisplaySelector.maxShown)
-        XCTAssertTrue(shown.allSatisfy { $0.tier == .country })
+        XCTAssertTrue(shown.allSatisfy { isFarZoomGlyph($0) },
+                      "non-representative glyphs at world zoom: \(shown.filter { !isFarZoomGlyph($0) }.map(\.id))")
         assertNoPileUp(shown, latitudeDelta: 120, longitudeDelta: 120)
     }
 
@@ -139,7 +153,8 @@ final class LandmarkCatalogTests: XCTestCase {
                                                    latitudeDelta: 60, longitudeDelta: 60)
         XCTAssertFalse(shown.isEmpty)
         XCTAssertLessThanOrEqual(shown.count, LandmarkDisplaySelector.maxShown)
-        XCTAssertTrue(shown.allSatisfy { $0.tier == .country })
+        XCTAssertTrue(shown.allSatisfy { isFarZoomGlyph($0) },
+                      "non-representative glyphs at Europe zoom: \(shown.filter { !isFarZoomGlyph($0) }.map(\.id))")
         assertNoPileUp(shown, latitudeDelta: 60, longitudeDelta: 60)
     }
 

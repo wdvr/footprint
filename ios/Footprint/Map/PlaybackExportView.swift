@@ -11,6 +11,10 @@ struct PlaybackExportSheet: View {
     /// safe area). Frames render at 2x this size.
     let mapSize: CGSize
     @ObservedObject var exporter: PlaybackVideoExporter
+    /// The frames the live playback already rendered while the user
+    /// watched (fix round 2); the exporter reuses them and renders only
+    /// the gaps. Nil when there is nothing to reuse.
+    var frameCache: PlaybackFrameCache? = nil
 
     @Environment(\.dismiss) private var dismiss
     @State private var speed: PlaybackSpeed
@@ -21,11 +25,12 @@ struct PlaybackExportSheet: View {
 
     init(playback: TimelinePlayback, initialSpeed: PlaybackSpeed,
          trailMode: AppSettings.PlaybackTrailMode, mapSize: CGSize,
-         exporter: PlaybackVideoExporter) {
+         exporter: PlaybackVideoExporter, frameCache: PlaybackFrameCache? = nil) {
         self.playback = playback
         self.trailMode = trailMode
         self.mapSize = mapSize
         self.exporter = exporter
+        self.frameCache = frameCache
         _speed = State(initialValue: initialSpeed)
     }
 
@@ -188,7 +193,8 @@ struct PlaybackExportSheet: View {
         saveState = .idle
         Task {
             await exporter.export(playback: playback, speed: speed,
-                                  size: mapSize, scale: 2, trailMode: trailMode)
+                                  size: mapSize, scale: 2, trailMode: trailMode,
+                                  frameCache: frameCache)
         }
     }
 

@@ -19,6 +19,18 @@ struct TimelinePlaybackView: View {
     @State private var playTask: Task<Void, Never>?
     @StateObject private var exporter = PlaybackVideoExporter()
     @State private var showExportSheet = false
+    /// The frames this playback renders while the user watches, kept so
+    /// the video export can reuse them instead of re-rendering the whole
+    /// timeline (fix round 2, Nov 29 2026). Sized to the export's render:
+    /// the full screen at 2x, exactly what the export sheet asks for; if
+    /// the live map's size ever differs, the exporter's size check simply
+    /// ignores the cache.
+    @State private var frameCache = PlaybackFrameCache(
+        pixelSize: CGSize(width: UIScreen.main.bounds.width * 2,
+                          height: UIScreen.main.bounds.height * 2))
+    /// The live map view, handed over by `CountryMapView` when it is
+    /// created, so the play loop can snapshot what it actually rendered.
+    @State private var liveMapBox = WeakMapViewBox()
 
     /// How many stops of playback a new place stays in the arrivals ticker.
     private let arrivalWindow = 2.0
@@ -68,7 +80,8 @@ struct TimelinePlaybackView: View {
                 journeyTip: playback.journeyTip,
                 landmarks: playback.visibleLandmarks(),
                 entryFlags: playback.visibleEntryFlags,
-                journeyTrailMode: trailMode
+                journeyTrailMode: trailMode,
+                onMapViewReady: { mapView in liveMapBox.mapView = mapView }
             )
             .ignoresSafeArea()
 
@@ -93,6 +106,9 @@ struct TimelinePlaybackView: View {
                 playback.homeCountryCode = await AppSettings.shared.resolvedHomeCountryCode()
             }
             PerfTrace.measure(name: "footprint.playback.prepare", operation: "playback.prepare") {
+                // The timeline data is (re)built here: any frames an earlier
+                // state of it rendered name the wrong pictures now.
+                frameCache.clear()
                 let attributed = Self.attributedVisitPoints(from: visitedPlaces)
                 playback.visitPoints = attributed.map(\.plain)
                 // Stops sit where the user first entered each region, never
@@ -115,7 +131,8 @@ struct TimelinePlaybackView: View {
                 initialSpeed: playbackSpeed,
                 trailMode: trailMode,
                 mapSize: UIScreen.main.bounds.size,
-                exporter: exporter
+                exporter: exporter,
+                frameCache: frameCache
             )
         }
     }
@@ -340,6 +357,9 @@ struct TimelinePlaybackView: View {
         }
         .onChange(of: trailMode) { _, newValue in
             AppSettings.shared.playbackTrailMode = newValue
+            // Cached frames were rendered under the old trail mode; the
+            // export must not reuse them for a video in the new one.
+            frameCache.clear()
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
@@ -363,12 +383,19 @@ struct TimelinePlaybackView: View {
             var tickCount = 0
             var tickTotal = 0.0
             var tickMax = 0.0
+            // The playback time the map is currently showing. It is captured
+            // into the frame cache at the START of the next tick, once the
+            // state it names has actually been rendered (fix round 2: the
+            // export reuses the render the user just watched).
+            var shownTime: Double? = nil
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(33))
                 guard !Task.isCancelled else { break }
                 let now = clock.now
                 let tickStart = Date()
+                if let shownTime { captureLiveFrame(atPlaybackTime: shownTime) }
                 playback.advance(by: (now - last) / .seconds(1), speed: playbackSpeed.rawValue)
+                shownTime = playback.pacing.time(atPosition: playback.position)
                 let tickDuration = Date().timeIntervalSince(tickStart)
                 tickCount += 1
                 tickTotal += tickDuration
@@ -385,6 +412,11 @@ struct TimelinePlaybackView: View {
                 }
                 last = now
                 if playback.isAtEnd {
+                    // Let the final frame render, then keep it for the
+                    // export too: the last frame is the one the export
+                    // most wants to reuse.
+                    try? await Task.sleep(for: .milliseconds(120))
+                    if let shownTime { captureLiveFrame(atPlaybackTime: shownTime) }
                     isPlaying = false
                     break
                 }
@@ -397,6 +429,21 @@ struct TimelinePlaybackView: View {
         isPlaying = false
         playTask?.cancel()
         playTask = nil
+    }
+
+    /// Snapshot the live map exactly as it stands (unbranded; the exporter
+    /// burns the branding in per frame) at the export's render scale, and
+    /// file it in the frame cache under the playback time it shows.
+    private func captureLiveFrame(atPlaybackTime time: Double) {
+        guard let mapView = liveMapBox.mapView, mapView.bounds.width > 0 else { return }
+        let size = mapView.bounds.size
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            mapView.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: false)
+        }
+        frameCache.store(image, atPlaybackTime: time)
     }
 
     private func flagEmoji(for countryCode: String) -> String {
@@ -433,6 +480,12 @@ struct TimelinePlaybackView: View {
         }
         return points
     }
+}
+
+/// A weak box for the live `MKMapView`, so the playback view can snapshot
+/// the map its `CountryMapView` created without owning it.
+private final class WeakMapViewBox {
+    weak var mapView: MKMapView?
 }
 
 /// Boundary rings for the regions the timeline plays, in the shape

@@ -287,6 +287,12 @@ enum LandmarkDrawing {
 /// Map pin for a landmark during timeline playback.
 final class LandmarkAnnotation: NSObject, MKAnnotation {
     let landmark: Landmark
+    /// True when the landmark stands as a minimal dot marker instead of its
+    /// pictorial glyph (fix round 2, Nov 29 2026: at wide zooms only
+    /// representative landmarks earn a glyph; every other earned landmark
+    /// stays on the map as a dot, so icons neither repeat as wallpaper nor
+    /// disappear). Flips in place as the zoom changes.
+    var isDot = false
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: landmark.coordinate.latitude, longitude: landmark.coordinate.longitude)
     }
@@ -320,10 +326,35 @@ final class LandmarkAnnotationView: MKAnnotationView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private func configure() {
-        guard let landmark = (annotation as? LandmarkAnnotation)?.landmark else { return }
-        image = Self.image(for: landmark.style)
-        accessibilityLabel = landmark.name
+        guard let annotation = annotation as? LandmarkAnnotation else { return }
+        image = annotation.isDot ? Self.dotImage() : Self.image(for: annotation.landmark.style)
+        accessibilityLabel = annotation.landmark.name
     }
+
+    /// Re-render after the coordinator flipped this pin between its glyph
+    /// and dot forms (a zoom change crossing a display gate).
+    func applyDisplayMode() { configure() }
+
+    /// The minimal marker for a non-representative earned landmark: a small
+    /// ink dot with a white ring, drawn at the same ground anchor as the
+    /// glyphs (the coordinate sits at the glyph base, (28, 51.5) in this
+    /// 56x56 canvas), so a pin never jumps when its form flips.
+    static func dotImage() -> UIImage? {
+        if let cached = dotImageCache { return cached }
+        let renderer = UIGraphicsImageRenderer(size: size)
+        let image = renderer.image { context in
+            let cg = context.cgContext
+            let rect = CGRect(x: 28 - 6.5, y: 51.5 - 6.5, width: 13, height: 13)
+            cg.setFillColor(UIColor(red: 0.23, green: 0.16, blue: 0.13, alpha: 1).cgColor)
+            cg.fillEllipse(in: rect)
+            cg.setStrokeColor(UIColor.white.cgColor)
+            cg.setLineWidth(2)
+            cg.strokeEllipse(in: rect.insetBy(dx: 1, dy: 1))
+        }
+        dotImageCache = image
+        return image
+    }
+    private static var dotImageCache: UIImage?
 
     static func image(for style: Landmark.Style) -> UIImage? {
         if let cached = images[style] { return cached }
@@ -334,9 +365,12 @@ final class LandmarkAnnotationView: MKAnnotationView {
         return image
     }
 
-    /// Cartoon pop-in when a landmark first appears.
+    /// Cartoon pop-in when a landmark first appears. Dots do not pop: they
+    /// are quiet background markers, and dozens springing at once reads as
+    /// noise (and costs animation time on the playback frame budget).
     func popIn() {
         guard !UIAccessibility.isReduceMotionEnabled else { return }
+        guard (annotation as? LandmarkAnnotation)?.isDot == false else { return }
         transform = CGAffineTransform(scaleX: 0.05, y: 0.05).translatedBy(x: 0, y: 40)
         UIView.animate(withDuration: 0.55, delay: 0, usingSpringWithDamping: 0.5, initialSpringVelocity: 0.8) {
             self.transform = .identity
@@ -349,12 +383,22 @@ final class LandmarkAnnotationView: MKAnnotationView {
 /// under it. Just the flag, no banner or backing behind it (owner ruling
 /// 2026-11-28: the white bowed banner read as a white border around the
 /// flag). The flag glyph's own waving shape carries the 2.5D read.
+///
+/// The stack is leading-aligned and the caption is fixed-size, so the
+/// artwork's ideal size grows with the caption: the rendered image sizes
+/// to its content and the date can never ellipsize (fix round 2, Nov 29
+/// 2026: the old fixed 44 pt canvas truncated "04/2017" to "04/2...").
+/// The pole's foot sits at (6.5, 34) in artwork coordinates whatever the
+/// caption width, which is what the annotation view anchors on.
 struct EntryFlagArt: View {
     let flag: String
     let dateLabel: String
+    /// Whether the date caption shows. Zoomed far out the map drops only
+    /// the label (owner ruling, Nov 29 2026); the flag itself always stays.
+    var showsLabel = true
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(alignment: .leading, spacing: 2) {
             ZStack(alignment: .topLeading) {
                 // The flag, flying right from the pole.
                 Text(flag)
@@ -371,39 +415,37 @@ struct EntryFlagArt: View {
             .frame(width: 40, height: 34)
 
             // The caption: the entry's month and year, under the flag.
-            Text(dateLabel)
-                .font(.system(size: 9, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1.5)
-                .background(Color.black.opacity(0.55), in: Capsule())
+            if showsLabel {
+                Text(dateLabel)
+                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(Color.black.opacity(0.55), in: Capsule())
+            }
         }
     }
 }
 
-/// The settled form of an entry flag: a small dot that stays on the map for
-/// the rest of the playback once the flag has had its moment, so dozens of
-/// discovered countries stay readable in dense regions. Drawn in the same
-/// canvas as the flag art, centred, so the annotation view can swap images
-/// without moving the anchor.
-struct EntryFlagDotArt: View {
-    var body: some View {
-        ZStack {
-            Circle()
-                .fill(Color(white: 0.15))
-                .overlay(Circle().stroke(Color.white, lineWidth: 2))
-                .frame(width: 11, height: 11)
-                .shadow(color: .black.opacity(0.35), radius: 1.5, x: 0, y: 1)
-        }
-        .frame(width: EntryFlagAnnotationView.size.width, height: EntryFlagAnnotationView.size.height)
+/// Whether an entry flag shows its date label at a given map span. Pure,
+/// so the owner's zoom rule is testable without a map: labels show at all
+/// normal zooms and drop only when zoomed far out (past the selector's
+/// country-only span); the flag itself never drops.
+enum EntryFlagPresentation {
+    static func showsDateLabel(latitudeDelta: Double) -> Bool {
+        latitudeDelta <= LandmarkDisplaySelector.countryOnlySpan
     }
 }
 
 /// Map flag for one timeline entry during playback.
 final class EntryFlagAnnotation: NSObject, MKAnnotation {
-    /// Mutable: the settled bit flips as playback advances past the flag.
     var flag: EntryFlag
+    /// Whether the date caption currently renders (a function of the map's
+    /// zoom, driven by the coordinator; see `EntryFlagPresentation`).
+    var showsLabel = true
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: flag.coordinate.latitude, longitude: flag.coordinate.longitude)
     }
@@ -416,9 +458,9 @@ final class EntryFlagAnnotation: NSObject, MKAnnotation {
 
 final class EntryFlagAnnotationView: MKAnnotationView {
     static let reuseIdentifier = "EntryFlag"
+    /// Nominal size before the first configure sizes the view to its image.
     static let size = CGSize(width: 44, height: 56)
     private static var images: [String: UIImage] = [:]
-    private static var dotImage: UIImage?
 
     override var annotation: MKAnnotation? {
         didSet { configure() }
@@ -436,62 +478,36 @@ final class EntryFlagAnnotationView: MKAnnotationView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private func configure() {
-        guard let flag = (annotation as? EntryFlagAnnotation)?.flag else { return }
-        applyImage(for: flag)
+        guard let annotation = annotation as? EntryFlagAnnotation else { return }
+        let flag = annotation.flag
+        image = Self.image(for: flag, showsLabel: annotation.showsLabel)
+        if let image {
+            // The view takes the image's size (the artwork sizes to its
+            // content), and the pole's foot, not the view's middle, sits on
+            // the coordinate: the pole base is at (6.5, 34) in the artwork,
+            // the caption hangs below it.
+            frame.size = image.size
+            centerOffset = CGPoint(x: image.size.width / 2 - 6.5, y: image.size.height / 2 - 34)
+        }
         accessibilityLabel = "Visited \(flag.countryCode), \(flag.dateLabel)"
     }
 
-    private func applyImage(for flag: EntryFlag) {
-        if flag.settled {
-            image = Self.settledDotImage()
-            // The dot is centred in its canvas, so it centres on the coordinate.
-            centerOffset = .zero
-        } else {
-            image = Self.image(for: flag)
-            // The pole's foot, not the view's middle, sits on the coordinate: the
-            // pole base is at (8.5, 34) in the artwork, the caption hangs below it.
-            centerOffset = CGPoint(x: Self.size.width / 2 - 8.5, y: Self.size.height / 2 - 34)
-        }
-    }
+    /// Re-render after the coordinator flipped the date label's visibility
+    /// (the zoom crossed the far-out threshold in either direction).
+    func applyLabelVisibility() { configure() }
 
-    /// Animated settle (or un-settle, when the user scrubs back): shrink the
-    /// flag away, swap the image, and let the dot stand at full size.
-    func applySettled(_ settled: Bool) {
-        guard let flag = (annotation as? EntryFlagAnnotation)?.flag, flag.settled == settled else { return }
-        guard !UIAccessibility.isReduceMotionEnabled else {
-            applyImage(for: flag)
-            return
-        }
-        UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseIn]) {
-            self.transform = CGAffineTransform(scaleX: 0.25, y: 0.25)
-            self.alpha = 0.4
-        } completion: { _ in
-            self.applyImage(for: flag)
-            UIView.animate(withDuration: 0.28, delay: 0, usingSpringWithDamping: 0.6, initialSpringVelocity: 0.6) {
-                self.transform = .identity
-                self.alpha = 1
-            }
-        }
-    }
-
-    static func image(for flag: EntryFlag) -> UIImage? {
-        // The caption differs per entry, so the cache key carries it too.
-        let key = "\(flag.countryCode)|\(flag.dateLabel)"
+    static func image(for flag: EntryFlag, showsLabel: Bool = true) -> UIImage? {
+        // The caption differs per entry, so the cache key carries it, and
+        // the label mode, too.
+        let key = "\(flag.countryCode)|\(flag.dateLabel)|\(showsLabel ? "label" : "bare")"
         if let cached = images[key] { return cached }
-        let renderer = ImageRenderer(content: EntryFlagArt(flag: flag.flag, dateLabel: flag.dateLabel)
-            .frame(width: size.width, height: size.height))
+        // No fixed frame: the renderer takes the artwork's ideal size, so
+        // the canvas fits the full caption by construction.
+        let renderer = ImageRenderer(content: EntryFlagArt(
+            flag: flag.flag, dateLabel: flag.dateLabel, showsLabel: showsLabel))
         renderer.scale = 3
         let image = renderer.uiImage
         images[key] = image
-        return image
-    }
-
-    static func settledDotImage() -> UIImage? {
-        if let cached = dotImage { return cached }
-        let renderer = ImageRenderer(content: EntryFlagDotArt())
-        renderer.scale = 3
-        let image = renderer.uiImage
-        dotImage = image
         return image
     }
 

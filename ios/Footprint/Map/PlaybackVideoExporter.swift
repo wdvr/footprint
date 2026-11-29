@@ -64,6 +64,19 @@ struct PlaybackExportMapView: View {
 /// itself is never seen. Resolution is the map view's size in points,
 /// rendered at 2x scale. All rendering work (and every `@Published`
 /// mutation) happens in the main-actor `export`/`cancel` methods.
+///
+/// Frame reuse (fix round 2, Nov 29 2026; the owner's design: "why can't
+/// it reuse the render I just watched?"): when the caller passes the
+/// `PlaybackFrameCache` the live playback filled while the user watched,
+/// each planned frame first asks the cache for the frame the live map
+/// rendered at (nearly) that playback time, and only a miss steps the
+/// hidden map. Exporting right after a watch at the same speed is then
+/// almost all hits and finishes in seconds instead of minutes; a
+/// different speed, a scrubbed segment or a never-watched range simply
+/// renders its gaps on the same deterministic path as before. On that
+/// path, frames whose rendered state is unchanged (dwells: the head sits
+/// still and the camera has converged) also skip the settle and the
+/// snapshot and reuse the previous frame.
 final class PlaybackVideoExporter: ObservableObject {
     enum Phase: Equatable {
         case idle
@@ -93,10 +106,13 @@ final class PlaybackVideoExporter: ObservableObject {
 
     /// Renders a copy of `playback` from the start at `speed`. `size` is the
     /// map view's size in points; frames are rendered at `scale` (2 in the app).
+    /// `frameCache`, when it holds frames at this render's pixel size, is
+    /// consulted per frame before anything is re-rendered (see the type doc).
     @MainActor
     func export(playback source: TimelinePlayback, speed: PlaybackSpeed,
                 size: CGSize, scale: CGFloat,
-                trailMode: AppSettings.PlaybackTrailMode) async {
+                trailMode: AppSettings.PlaybackTrailMode,
+                frameCache: PlaybackFrameCache? = nil) async {
         guard phase != .rendering else { return }
         cancelRequested = false
         progress = 0
@@ -109,9 +125,15 @@ final class PlaybackVideoExporter: ObservableObject {
         tx?.set("framesPlanned", plan.frameCount)
         let started = Date()
         var framesWritten = 0
+        var cacheHits = 0
+        var cacheMisses = 0
+        var dedupSkips = 0
 
         func finish(_ outcome: Phase, _ label: String) {
             tx?.set("framesWritten", framesWritten)
+            tx?.set("cacheHits", cacheHits)
+            tx?.set("cacheMisses", cacheMisses)
+            tx?.set("dedupSkips", dedupSkips)
             tx?.set("videoDuration", plan.videoDuration)
             tx?.set("elapsedSeconds", Date().timeIntervalSince(started))
             tx?.set("outcome", label)
@@ -120,6 +142,11 @@ final class PlaybackVideoExporter: ObservableObject {
             self.phase = outcome
         }
 
+        let pixelSize = CGSize(width: (size.width * scale).rounded(),
+                               height: (size.height * scale).rounded())
+        // The cache is only usable when its frames are this render's size.
+        let cache = frameCache.flatMap { $0.pixelSize == pixelSize ? $0 : nil }
+
         var playback = source
         playback.rewind()
         let model = PlaybackExportMapModel(playback: playback, trailMode: trailMode)
@@ -127,9 +154,6 @@ final class PlaybackVideoExporter: ObservableObject {
             finish(.failed("Could not set up the export map."), "setupFailed")
             return
         }
-
-        let pixelSize = CGSize(width: (size.width * scale).rounded(),
-                               height: (size.height * scale).rounded())
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("footprint-playback-\(UUID().uuidString).mp4")
 
@@ -146,14 +170,47 @@ final class PlaybackVideoExporter: ObservableObject {
             }
 
             var cancelled = false
+            // The playback time the hidden map's model currently shows;
+            // cache hits in between cost the model nothing, so a miss
+            // advances by the whole delta since the last rendered frame.
+            var modelTime = 0.0
+            var lastSignature: FrameSignature?
+            var lastRawImage: UIImage?
             for frame in 0..<plan.frameCount {
                 if cancelRequested || Task.isCancelled { cancelled = true; break }
-                if frame > 0 {
-                    model.playback.advance(by: plan.stepSeconds)
-                    await settle()
+                let targetTime = plan.playbackTime(atFrame: frame)
+                let isFinalFrame = frame == plan.frameCount - 1
+                let image: UIImage
+                if let cache,
+                   let cached = cache.frame(nearPlaybackTime: targetTime,
+                                            tolerance: plan.stepSeconds * 0.75) {
+                    // The frame the user already watched, reused as-is
+                    // (branding is burned in per export frame, as before).
+                    cacheHits += 1
+                    image = branded(cached, size: size, scale: scale, isFinalFrame: isFinalFrame)
+                } else {
+                    cacheMisses += 1
+                    let delta = targetTime - modelTime
+                    if delta > 0 {
+                        model.playback.advance(by: delta)
+                        modelTime = targetTime
+                        await settle()
+                    }
+                    let signature = FrameSignature(of: model.playback, region: mapView.region)
+                    if signature == lastSignature, let lastRawImage {
+                        // Nothing the map draws has changed since the
+                        // previous frame (a dwell, with the camera
+                        // converged): reuse its pixels instead of paying
+                        // the settle and the snapshot again.
+                        dedupSkips += 1
+                        image = branded(lastRawImage, size: size, scale: scale, isFinalFrame: isFinalFrame)
+                    } else {
+                        let raw = snapshotRaw(mapView: mapView, size: size, scale: scale)
+                        lastSignature = signature
+                        lastRawImage = raw
+                        image = branded(raw, size: size, scale: scale, isFinalFrame: isFinalFrame)
+                    }
                 }
-                let image = snapshot(mapView: mapView, size: size, scale: scale,
-                                     isFinalFrame: frame == plan.frameCount - 1)
                 while !input.isReadyForMoreMediaData {
                     if cancelRequested || Task.isCancelled { cancelled = true; break }
                     try? await Task.sleep(for: .milliseconds(10))
@@ -250,14 +307,29 @@ final class PlaybackVideoExporter: ObservableObject {
 
     // MARK: - Frames
 
+    /// The map's current pixels, unbranded. Branding is burned in per
+    /// export frame by `branded(_:...)`, so cached frames and re-rendered
+    /// frames go through the exact same final step.
     @MainActor
-    private func snapshot(mapView: MKMapView, size: CGSize, scale: CGFloat, isFinalFrame: Bool) -> UIImage {
+    private func snapshotRaw(mapView: MKMapView, size: CGSize, scale: CGFloat) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
+        return renderer.image { _ in
+            mapView.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: false)
+        }
+    }
+
+    /// A frame (re-rendered or reused from the cache) with the export
+    /// branding burned in.
+    private func branded(_ base: UIImage, size: CGSize, scale: CGFloat, isFinalFrame: Bool) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
         format.opaque = true
         let renderer = UIGraphicsImageRenderer(size: size, format: format)
         return renderer.image { context in
-            mapView.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: false)
+            base.draw(in: CGRect(origin: .zero, size: size))
             drawBranding(in: context.cgContext, size: size, isFinalFrame: isFinalFrame)
         }
     }
@@ -335,6 +407,39 @@ final class PlaybackVideoExporter: ObservableObject {
         }
         writer.add(input)
         return (writer, input, adaptor)
+    }
+}
+
+/// What the export map draws for a frame, reduced to a comparable
+/// signature: when two consecutive planned frames share it, the second
+/// frame's pixels are the first's, and the exporter reuses them. The
+/// region is the map's ACTUAL camera, quantized to 0.01 degrees, so the
+/// follow camera's glide is part of the signature: reuse only engages
+/// once the camera has converged (dwells), never mid-glide.
+private struct FrameSignature: Equatable {
+    let revealedCount: Int
+    let tipLatitude: Int
+    let tipLongitude: Int
+    let trailCount: Int
+    let landmarkIDs: [String]
+    let flagStops: [Int]
+    let regionCenterLatitude: Int
+    let regionCenterLongitude: Int
+    let regionSpanLatitude: Int
+    let regionSpanLongitude: Int
+
+    init(of playback: TimelinePlayback, region: MKCoordinateRegion) {
+        revealedCount = playback.revealedCount
+        let tip = playback.journeyTip
+        tipLatitude = tip.map { Int(($0.latitude * 1000).rounded()) } ?? .min
+        tipLongitude = tip.map { Int(($0.longitude * 1000).rounded()) } ?? .min
+        trailCount = playback.journeyTrail.count
+        landmarkIDs = playback.visibleLandmarks().map(\.id)
+        flagStops = playback.visibleEntryFlags.map(\.stopIndex)
+        regionCenterLatitude = Int((region.center.latitude * 100).rounded())
+        regionCenterLongitude = Int((region.center.longitude * 100).rounded())
+        regionSpanLatitude = Int((region.span.latitudeDelta * 100).rounded())
+        regionSpanLongitude = Int((region.span.longitudeDelta * 100).rounded())
     }
 }
 

@@ -134,7 +134,18 @@ final class PlaybackFeedbackRoundTests: XCTestCase {
                                 visitPoint(37.8080, -122.4750, day: 1)]
         XCTAssertTrue(playback.visibleLandmarks().isEmpty)
         playback.seek(toProgress: 0.5)
-        XCTAssertEqual(Set(playback.visibleLandmarks().map(\.id)), ["eiffel"])
+        // Corrected expectation (fix round 2, Nov 29 2026): this test used
+        // to expect only "eiffel" here, but that contradicts the owner's
+        // own 15 km earning rule: the fixture's point stands AT the Eiffel
+        // Tower, and every central-Paris catalog landmark is within 15 km
+        // of it (Versailles, at 14.1 km, is the far one), so all seven are
+        // earned by that one visit and reveal with the France stop. The
+        // reveal index was right; the expectation was wrong. Keeping the
+        // map readable among the seven is the display selector's job, not
+        // the earning rule's.
+        XCTAssertEqual(Set(playback.visibleLandmarks().map(\.id)),
+                       ["eiffel", "arcdetriomphe", "louvre", "pantheonparis",
+                        "notredame", "sacrecoeur", "versailles"])
         playback.skipToEnd()
         XCTAssertTrue(Set(playback.visibleLandmarks().map(\.id)).isSuperset(of: ["eiffel", "liberty", "goldengate"]))
         // Reassigning the stops (what the view does when it plants their

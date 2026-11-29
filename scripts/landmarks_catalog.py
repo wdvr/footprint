@@ -2016,7 +2016,7 @@ CATALOG = [
         "statue",
     ),
     ("haleakala", "Haleakalā", "US", "HI", None, 20.7010, -156.1700, "peak"),
-    ("napalicoast", "Nāpali Coast", "US", "HI", None, 22.1841, -159.6397, "peak"),
+    ("napalicoast", "Nāpali Coast", "US", "HI", None, 22.1841, -159.6397, "island"),
     ("halfdome", "Half Dome", "US", "CA", None, 37.7460, -119.5330, "peak"),
     (
         "generalsherman",
@@ -2026,10 +2026,10 @@ CATALOG = [
         None,
         36.5819,
         -118.7510,
-        "peak",
+        "tree",
     ),
-    ("joshuatree", "Joshua Tree", "US", "CA", None, 33.8734, -115.9010, "peak"),
-    ("badwaterbasin", "Badwater Basin", "US", "CA", None, 36.2303, -116.7674, "peak"),
+    ("joshuatree", "Joshua Tree", "US", "CA", None, 33.8734, -115.9010, "dune"),
+    ("badwaterbasin", "Badwater Basin", "US", "CA", None, 36.2303, -116.7674, "dune"),
     ("laketahoe", "Lake Tahoe", "US", "CA", None, 39.0968, -120.0324, "water"),
     (
         "hollywoodsign",
@@ -3052,7 +3052,7 @@ CATALOG = [
         "Cleveland",
         41.5085,
         -81.6954,
-        "pyramid",
+        "dome",
     ),  # stage 2
     (
         "monticello",
@@ -3242,7 +3242,7 @@ CATALOG = [
         None,
         35.6118,
         -83.4895,
-        "peak",
+        "tree",
     ),  # stage 2
     (
         "shenandoahnp",
@@ -3372,7 +3372,7 @@ CATALOG = [
         None,
         59.9176,
         -149.9876,
-        "peak",
+        "water",
     ),  # stage 2
     (
         "saguaro",
@@ -3463,16 +3463,6 @@ CATALOG = [
         -2.3333,
         34.8333,
         "tree",
-    ),  # stage 2
-    (
-        "ngorongorotz",
-        "Ngorongoro Crater",
-        "TZ",
-        None,
-        None,
-        -3.2167,
-        35.5833,
-        "mesa",
     ),  # stage 2
     (
         "krugernp",
@@ -4007,16 +3997,6 @@ CATALOG = [
         "peak",
     ),  # stage 2
     (
-        "kakadunationalpark",
-        "Kakadu National Park",
-        "AU",
-        None,
-        None,
-        -12.8333,
-        132.8333,
-        "tree",
-    ),  # stage 2
-    (
         "lordhoweislandgroup",
         "Lord Howe Island Group",
         "AU",
@@ -4414,16 +4394,6 @@ CATALOG = [
         None,
         50.7678,
         -111.4922,
-        "tree",
-    ),  # stage 2
-    (
-        "grosmornenationalpark",
-        "Gros Morne National Park",
-        "CA",
-        None,
-        None,
-        49.6125,
-        -57.5314,
         "tree",
     ),  # stage 2
     (
@@ -4956,16 +4926,6 @@ CATALOG = [
         24.9233,
         110.3544,
         "temple",
-    ),  # stage 2
-    (
-        "summerpalaceanimperialgardenin",
-        "Summer Palace, an Imperial Garden in Beijing",
-        "CN",
-        None,
-        "Beijing",
-        39.9106,
-        116.1411,
-        "dome",
     ),  # stage 2
     (
         "templeandcemeteryofconfuciusan",
@@ -5652,16 +5612,6 @@ CATALOG = [
     ),  # stage 2
     ("timgad", "Timgad", "DZ", None, None, 35.4500, 6.6333, "temple"),  # stage 2
     ("tipasa", "Tipasa", "DZ", None, None, 36.5500, 2.3833, "temple"),  # stage 2
-    (
-        "galapagosislands",
-        "Galápagos Islands",
-        "EC",
-        None,
-        None,
-        -0.8167,
-        -91.0000,
-        "island",
-    ),  # stage 2
     (
         "historiccentreofsantaanadelosr",
         "Historic Centre of Santa Ana de los Ríos de Cuenca",
@@ -9047,16 +8997,6 @@ CATALOG = [
         "temple",
     ),  # stage 2
     (
-        "lakebaikalru",
-        "Lake Baikal",
-        "RU",
-        None,
-        None,
-        53.1736,
-        107.6625,
-        "water",
-    ),  # stage 2
-    (
         "lenapillarsnaturepark",
         "Lena Pillars Nature Park",
         "RU",
@@ -9549,16 +9489,6 @@ CATALOG = [
         "tree",
     ),  # stage 2
     (
-        "serengetinationalpark",
-        "Serengeti National Park",
-        "TZ",
-        None,
-        None,
-        -2.3333,
-        34.5667,
-        "tree",
-    ),  # stage 2
-    (
         "lvivtheensembleofthehistoricce",
         "L'viv – the Ensemble of the Historic Centre",
         "UA",
@@ -9589,16 +9519,6 @@ CATALOG = [
         "temple",
     ),  # stage 2
     (
-        "carlsbadcavernsnationalpark",
-        "Carlsbad Caverns National Park",
-        "US",
-        None,
-        None,
-        32.1667,
-        -104.3833,
-        "cave",
-    ),  # stage 2
-    (
         "chacoculture",
         "Chaco Culture",
         "US",
@@ -9609,26 +9529,6 @@ CATALOG = [
         "temple",
     ),  # stage 2
     (
-        "evergladesnationalpark",
-        "Everglades National Park",
-        "US",
-        None,
-        None,
-        25.5544,
-        -80.9964,
-        "tree",
-    ),  # stage 2
-    (
-        "hawaiivolcanoesnationalpark",
-        "Hawaii Volcanoes National Park",
-        "US",
-        None,
-        None,
-        19.4008,
-        -155.1236,
-        "peak",
-    ),  # stage 2
-    (
         "monumentalearthworksofpovertyp",
         "Monumental Earthworks of Poverty Point",
         "US",
@@ -9637,26 +9537,6 @@ CATALOG = [
         32.6369,
         -91.4064,
         "temple",
-    ),  # stage 2
-    (
-        "olympicnationalpark",
-        "Olympic National Park",
-        "US",
-        None,
-        None,
-        47.7483,
-        -123.4489,
-        "tree",
-    ),  # stage 2
-    (
-        "redwoodnationalandstateparks",
-        "Redwood National and State Parks",
-        "US",
-        None,
-        None,
-        41.3739,
-        -123.9981,
-        "tree",
     ),  # stage 2
     (
         "sanantoniomissions",

@@ -526,20 +526,28 @@ enum JourneyLineStyle {
     }
 }
 
-/// Which of the earned, revealed landmarks stand on the map at a given framing.
-/// Pure, so the density rules are testable without a map:
-/// - Tier gate by span: past `countryOnlySpan` degrees only country icons show;
-///   past `subdivisionSpan`, country + subdivision; closer in, all tiers.
-/// - Only landmarks inside the visible region (plus a small margin) are candidates.
-/// - At most one icon per city: landmarks that carry a city share its slot
+/// Which of the earned, revealed landmarks stand on the map at a given framing,
+/// and in which form. Pure, so the density rules are testable without a map:
+/// - Every earned landmark inside the visible region (plus a small margin)
+///   stands on the map in SOME form (fix round 2, Nov 29 2026, owner: icons
+///   must not disappear at normal zooms). What the zoom decides is only the
+///   FORM: a pictorial glyph for the landmarks that earn one here, a
+///   minimal dot for the rest.
+/// - Tier gate by span for glyphs: past `countryOnlySpan` degrees only
+///   country-tier glyphs; past `subdivisionSpan`, country + subdivision;
+///   closer in, all tiers. Landmarks past their gate stand as dots.
+/// - At most one glyph per city: landmarks that carry a city share its slot
 ///   (the highest-priority one represents it); landmarks without a city
 ///   (national parks, areal sights) are each their own place (owner,
-///   Nov 28 2026: "one per city, not 20 in St. Petersburg").
-/// - Representatives are promoted one gate early and seated first: a capital
-///   city's representative (so a capital is never crowded out) and, in the
-///   big countries of `subdivisionSpreadCountries`, one representative per
-///   subdivision (so the US spreads across states instead of showing one
-///   country landmark).
+///   Nov 28 2026: "one per city, not 20 in St. Petersburg"). The city's
+///   other landmarks stand as dots.
+/// - Representatives are glyph-eligible at EVERY gate and seated first: a
+///   capital city's representative (so a capital is never crowded out) and,
+///   in the big countries of `subdivisionSpreadCountries`, one
+///   representative per subdivision (so the US spreads across states
+///   instead of showing one country landmark). Before fix round 2 the
+///   promotion stopped at the widest gate, which is why Mount Rushmore,
+///   South Dakota's representative, vanished from the full-US view.
 /// - Priority otherwise is tier first (country before subdivision before
 ///   city), then CATALOG ORDER; a greedy spacing pass drops any icon that
 ///   would land within the icon's own footprint of an accepted one, and the
@@ -566,6 +574,18 @@ enum LandmarkDisplaySelector {
     /// overlapped (round 4).
     static let spacingXFraction = 0.15
     static let spacingYFraction = 0.075
+    /// Cap on dot markers per framing: generous (dots are cheap, quiet
+    /// markers), but bounded so a fully-earned world cannot flood the map
+    /// with annotations. Dots are seated by the standing priority.
+    static let maxDots = 160
+
+    /// The display decision for one framing: which landmarks stand as
+    /// pictorial glyphs, and which as minimal dots. Every landmark in the
+    /// region is in exactly one of the two lists.
+    struct Selection: Equatable {
+        var glyphs: [Landmark] = []
+        var dots: [Landmark] = []
+    }
 
     /// Countries large enough that one country landmark cannot stand for the
     /// whole place: at regional zooms their earned landmarks are represented
@@ -574,9 +594,15 @@ enum LandmarkDisplaySelector {
     /// obelisk for the whole country (owner, Nov 28 2026).
     static let subdivisionSpreadCountries: Set<String> = ["US", "CA", "AU", "RU", "CN", "BR", "IN"]
 
+    /// The glyph selection alone (the form most callers and tests want).
     static func select(_ landmarks: [Landmark], center: GeoPoint,
                        latitudeDelta: Double, longitudeDelta: Double) -> [Landmark] {
-        guard latitudeDelta > 0, longitudeDelta > 0 else { return [] }
+        selection(landmarks, center: center, latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta).glyphs
+    }
+
+    static func selection(_ landmarks: [Landmark], center: GeoPoint,
+                          latitudeDelta: Double, longitudeDelta: Double) -> Selection {
+        guard latitudeDelta > 0, longitudeDelta > 0 else { return Selection() }
         let maxTier: Landmark.Tier = latitudeDelta > countryOnlySpan ? .country
             : (latitudeDelta > subdivisionSpan ? .subdivision : .city)
         let halfLat = latitudeDelta * 0.6
@@ -613,15 +639,14 @@ enum LandmarkDisplaySelector {
             if let current = subdivisionReps[key], !priority(landmark, current) { continue }
             subdivisionReps[key] = landmark
         }
-        // Representatives stay eligible one tier gate earlier than their own
-        // tier (regional zooms and closer): a capital's representative is its
-        // country's face there, and a big country's subdivision
-        // representative is its state's face there. At the country-only gate
-        // the country tier still carries the view alone.
-        let representativesPromoted = maxTier >= .subdivision
+        // Representatives are glyph-eligible at EVERY tier gate (fix round
+        // 2): a capital's representative is its country's face at any zoom,
+        // and a big country's subdivision representative is its state's
+        // face at any zoom. Before, the promotion stopped at the widest
+        // gate, so at the full-US view every state representative (Mount
+        // Rushmore among them) vanished and only country-tier icons stood.
         func eligible(_ landmark: Landmark) -> Bool {
             if landmark.tier <= maxTier { return true }
-            guard representativesPromoted else { return false }
             if landmark.isCapitalCity, cityReps[cityKey(landmark)]?.id == landmark.id { return true }
             if let sub = landmark.subdivisionCode,
                subdivisionSpreadCountries.contains(landmark.countryCode),
@@ -642,24 +667,31 @@ enum LandmarkDisplaySelector {
             accepted.append(landmark)
             if landmark.cityName != nil { usedCities.insert(cityKey(landmark)) }
         }
-        if representativesPromoted {
-            // Pass 1: capital cities, so a capital is never crowded out by
-            // non-capital landmarks through the cap or the spacing pass.
-            for landmark in candidates.filter({ $0.isCapitalCity }).sorted(by: priority) {
-                accept(landmark)
-            }
-            // Pass 2: big-country subdivision representatives, so the spread
-            // is seated before any single landmark can monopolize the view.
-            let repIDs = Set(subdivisionReps.values.map(\.id))
-            for landmark in candidates.filter({ repIDs.contains($0.id) }).sorted(by: priority) {
-                accept(landmark)
-            }
+        // Pass 1: capital cities, so a capital is never crowded out by
+        // non-capital landmarks through the cap or the spacing pass.
+        for landmark in candidates.filter({ $0.isCapitalCity }).sorted(by: priority) {
+            accept(landmark)
+        }
+        // Pass 2: big-country subdivision representatives, so the spread
+        // is seated before any single landmark can monopolize the view.
+        let repIDs = Set(subdivisionReps.values.map(\.id))
+        for landmark in candidates.filter({ repIDs.contains($0.id) }).sorted(by: priority) {
+            accept(landmark)
         }
         // Pass 3: everything else, by the standing priority.
         for landmark in candidates.sorted(by: priority) {
             accept(landmark)
         }
-        return accepted
+        // Everything earned in the region that did not earn a glyph stands
+        // as a dot: icons persist at every zoom (owner, Nov 29 2026), and
+        // the pictorial glyphs stop repeating as wallpaper because a
+        // category's minor entries are dots, not more copies of the glyph.
+        let glyphIDs = Set(accepted.map(\.id))
+        let dots = inRegion
+            .filter { !glyphIDs.contains($0.id) }
+            .sorted(by: priority)
+            .prefix(maxDots)
+        return Selection(glyphs: accepted, dots: Array(dots))
     }
 
     private static func longitudeDistance(_ a: Double, _ b: Double) -> Double {
@@ -756,6 +788,10 @@ struct CountryMapView: UIViewRepresentable {
     /// older legs fade (a user setting; defaults to keep).
     var journeyTrailMode: AppSettings.PlaybackTrailMode = .keep
     var cityPins: [CityMapPin] = []
+    /// Called once with the map view when it is created. The playback view
+    /// uses it to capture the live map's rendered frames for video export
+    /// (fix round 2: export reuses the render the user just watched).
+    var onMapViewReady: ((MKMapView) -> Void)? = nil
 
     func makeUIView(context: Context) -> MKMapView {
         let mapView = MKMapView()
@@ -764,6 +800,7 @@ struct CountryMapView: UIViewRepresentable {
         mapView.showsScale = true
         mapView.mapType = .mutedStandard
         mapView.showsUserLocation = showUserLocation
+        onMapViewReady?(mapView)
 
         // Allow zooming all the way out to see the full world
         mapView.cameraZoomRange = MKMapView.CameraZoomRange(minCenterCoordinateDistance: 1000, maxCenterCoordinateDistance: 50_000_000)
@@ -893,7 +930,12 @@ struct CountryMapView: UIViewRepresentable {
         /// see `LandmarkSelectionQuantizer` for when it is recomputed.
         private var landmarkSelectionCache: (inputIDs: [String], center: GeoPoint,
                                              latitudeDelta: Double, longitudeDelta: Double,
-                                             selection: [Landmark])?
+                                             selection: LandmarkDisplaySelector.Selection)?
+        /// The camera framing actually applied to the map most recently, so
+        /// a converged follow camera is not re-applied every frame (fix
+        /// round 2: re-applying it kept MapKit re-rasterizing every overlay
+        /// through dwells and convergence tails).
+        private var appliedJourneyCamera: JourneyCamera?
 
         init(_ parent: CountryMapView) {
             self.parent = parent
@@ -1239,6 +1281,7 @@ struct CountryMapView: UIViewRepresentable {
             guard let target = JourneyCameraPlanner.camera(for: path) else {
                 journeyCamera = nil
                 journeyRegion = nil
+                appliedJourneyCamera = nil
                 journeyFollowDisabled = false
                 return
             }
@@ -1256,6 +1299,22 @@ struct CountryMapView: UIViewRepresentable {
             }
             let next = journeyCamera.map { $0.eased(toward: target, factor: 0.3) } ?? target
             journeyCamera = next
+            // Skip re-applying a camera that has effectively arrived: during
+            // a dwell (and in the tail of every glide) the eased camera
+            // converges geometrically, and applying its sub-pixel steps
+            // every frame kept MapKit's renderer permanently busy for no
+            // visible change (fix round 2 perf repro: setRegion calls drop
+            // to zero across dwell stretches). The easing state still
+            // advances, so a new target resumes the glide from the right
+            // place.
+            if let applied = appliedJourneyCamera,
+               abs(next.center.latitude - applied.center.latitude) < 0.02,
+               Self.longitudeDistance(next.center.longitude, applied.center.longitude) < 0.02,
+               abs(next.latitudeDelta - applied.latitudeDelta) < applied.latitudeDelta * 0.005,
+               abs(next.longitudeDelta - applied.longitudeDelta) < applied.longitudeDelta * 0.005 {
+                return
+            }
+            appliedJourneyCamera = next
             mapView.setRegion(MKCoordinateRegion(
                 center: CLLocationCoordinate2D(latitude: next.center.latitude, longitude: next.center.longitude),
                 span: MKCoordinateSpan(latitudeDelta: next.latitudeDelta, longitudeDelta: next.longitudeDelta)
@@ -1269,17 +1328,19 @@ struct CountryMapView: UIViewRepresentable {
         }
 
         func updateLandmarks(_ landmarks: [Landmark], in mapView: MKMapView) {
-            // Density gate: which of the earned landmarks stand at the current
-            // framing (tier by zoom, spacing, cap), so the map never piles up.
-            // The selection is cached and only recomputed when the revealed
-            // set changes or the framing moves materially (see
-            // LandmarkSelectionQuantizer): re-running it against the live
-            // region on every playback frame churned the annotations and was
-            // a standing per-frame cost over the whole revealed set.
+            // Display gate: which of the earned landmarks stand as pictorial
+            // glyphs at the current framing (tier by zoom, spacing, cap) and
+            // which stand as dots, so the map never piles up and no earned
+            // landmark ever vanishes. The selection is cached and only
+            // recomputed when the revealed set changes or the framing moves
+            // materially (see LandmarkSelectionQuantizer): re-running it
+            // against the live region on every playback frame churned the
+            // annotations and was a standing per-frame cost over the whole
+            // revealed set.
             let region = mapView.region
             let center = GeoPoint(latitude: region.center.latitude, longitude: region.center.longitude)
             let inputIDs = landmarks.map(\.id)
-            let selection: [Landmark]
+            let selection: LandmarkDisplaySelector.Selection
             if let cache = landmarkSelectionCache, cache.inputIDs == inputIDs,
                !LandmarkSelectionQuantizer.shouldRecompute(
                     cachedCenter: cache.center, cachedLatitudeDelta: cache.latitudeDelta,
@@ -1288,7 +1349,7 @@ struct CountryMapView: UIViewRepresentable {
                 selection = cache.selection
             } else {
                 let tx = PerfTrace.start(name: "footprint.map.landmarkSelection", operation: "map.selection")
-                selection = LandmarkDisplaySelector.select(
+                selection = LandmarkDisplaySelector.selection(
                     landmarks,
                     center: center,
                     latitudeDelta: region.span.latitudeDelta,
@@ -1297,42 +1358,67 @@ struct CountryMapView: UIViewRepresentable {
                 landmarkSelectionCache = (inputIDs, center, region.span.latitudeDelta,
                                           region.span.longitudeDelta, selection)
                 tx?.set("candidates", landmarks.count)
-                tx?.set("shown", selection.count)
+                tx?.set("shown", selection.glyphs.count)
+                tx?.set("dots", selection.dots.count)
                 tx?.set("span", region.span.latitudeDelta)
                 tx?.finish()
             }
-            let wanted = Set(selection.map(\.id))
-            let stale = landmarkAnnotations.filter { !wanted.contains($0.key) }
+            // The wanted display form per landmark id: glyph or dot.
+            var wanted: [String: Bool] = [:]
+            for landmark in selection.glyphs { wanted[landmark.id] = false }
+            for landmark in selection.dots { wanted[landmark.id] = true }
+            let stale = landmarkAnnotations.filter { wanted[$0.key] == nil }
             if !stale.isEmpty {
                 mapView.removeAnnotations(Array(stale.values))
                 stale.keys.forEach { landmarkAnnotations[$0] = nil }
             }
-            let added = selection.filter { landmarkAnnotations[$0.id] == nil }.map(LandmarkAnnotation.init)
+            // A landmark whose form flipped with the zoom (glyph to dot or
+            // back) swaps its image in place instead of being torn down and
+            // re-added: the pin never leaves the map.
+            for (id, isDot) in wanted {
+                guard let annotation = landmarkAnnotations[id], annotation.isDot != isDot else { continue }
+                annotation.isDot = isDot
+                (mapView.view(for: annotation) as? LandmarkAnnotationView)?.applyDisplayMode()
+            }
+            let byID = Dictionary(uniqueKeysWithValues: landmarks.map { ($0.id, $0) })
+            let added = wanted.compactMap { (id, isDot) -> LandmarkAnnotation? in
+                guard landmarkAnnotations[id] == nil, let landmark = byID[id] else { return nil }
+                let annotation = LandmarkAnnotation(landmark)
+                annotation.isDot = isDot
+                return annotation
+            }
             guard !added.isEmpty else { return }
             added.forEach { landmarkAnnotations[$0.landmark.id] = $0 }
             mapView.addAnnotations(added)
         }
 
         func updateEntryFlags(_ flags: [EntryFlag], in mapView: MKMapView) {
+            // Flags never leave the map and never shrink (owner, Nov 29
+            // 2026); the only zoom-driven change is the date label, which
+            // drops when zoomed far out and returns when zooming back in.
+            let showsLabel = EntryFlagPresentation.showsDateLabel(
+                latitudeDelta: mapView.region.span.latitudeDelta)
             let wanted = Set(flags.map(\.stopIndex))
             let stale = entryFlagAnnotations.filter { !wanted.contains($0.key) }
             if !stale.isEmpty {
                 mapView.removeAnnotations(Array(stale.values))
                 stale.keys.forEach { entryFlagAnnotations[$0] = nil }
             }
-            // Flags already on the map whose form changed (a flag settling
-            // into its dot, or un-settling when the user scrubs back) update
-            // in place instead of being torn down and re-added.
+            // Flags already on the map update in place: a changed flag
+            // value, or the label flipping with the zoom.
             for flag in flags {
-                guard let annotation = entryFlagAnnotations[flag.stopIndex], annotation.flag != flag else { continue }
-                let wasSettled = annotation.flag.settled
-                annotation.flag = flag
-                if wasSettled != flag.settled,
-                   let view = mapView.view(for: annotation) as? EntryFlagAnnotationView {
-                    view.applySettled(flag.settled)
+                guard let annotation = entryFlagAnnotations[flag.stopIndex] else { continue }
+                if annotation.flag != flag { annotation.flag = flag }
+                if annotation.showsLabel != showsLabel {
+                    annotation.showsLabel = showsLabel
+                    (mapView.view(for: annotation) as? EntryFlagAnnotationView)?.applyLabelVisibility()
                 }
             }
-            let added = flags.filter { entryFlagAnnotations[$0.stopIndex] == nil }.map(EntryFlagAnnotation.init)
+            let added = flags.filter { entryFlagAnnotations[$0.stopIndex] == nil }.map { flag in
+                let annotation = EntryFlagAnnotation(flag)
+                annotation.showsLabel = showsLabel
+                return annotation
+            }
             guard !added.isEmpty else { return }
             added.forEach { entryFlagAnnotations[$0.flag.stopIndex] = $0 }
             mapView.addAnnotations(added)
