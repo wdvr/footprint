@@ -191,10 +191,14 @@ struct ScratchPosterLayout: Sendable {
     /// Robinson-projected bounds a single-country poster fits into `mapRect`; nil on a
     /// world poster, where the map is the whole world.
     let fitBounds: CGRect?
+    /// Parts of a country poster drawn away from their true projected position
+    /// (Alaska and Hawaii on the United States poster). Empty on every other layout.
+    let insets: [Inset]
 
     init(pageSize: CGSize, includeAntarctica: Bool = false) {
         self.pageSize = pageSize
         fitBounds = nil
+        insets = []
         latitudeRange = (includeAntarctica ? -86 : -58)...84
         let margin = pageSize.width * 0.035
         titleRect = CGRect(x: margin, y: margin, width: pageSize.width - 2 * margin, height: pageSize.height * 0.11)
@@ -213,8 +217,9 @@ struct ScratchPosterLayout: Sendable {
 
     /// A single-country layout: the country's shapes, projected with the same Robinson
     /// projection, fitted into the map area instead of the whole world.
-    init(pageSize: CGSize, projectedBounds bounds: CGRect) {
+    init(pageSize: CGSize, projectedBounds bounds: CGRect, insets: [Inset] = []) {
         self.pageSize = pageSize
+        self.insets = insets
         latitudeRange = -90...90
         var bounds = bounds
         bounds = bounds.insetBy(dx: -max(bounds.width * 0.03, 0.005), dy: -max(bounds.height * 0.03, 0.005))
@@ -233,9 +238,20 @@ struct ScratchPosterLayout: Sendable {
 
     func point(latitude: Double, longitude: Double) -> CGPoint {
         if let fitBounds {
-            let p = RobinsonProjection.project(latitude: latitude, longitude: longitude)
-            return CGPoint(x: mapRect.minX + (p.x - fitBounds.minX) / fitBounds.width * mapRect.width,
-                           y: mapRect.minY + (fitBounds.maxY - p.y) / fitBounds.height * mapRect.height)
+            var projected = RobinsonProjection.project(latitude: latitude, longitude: longitude)
+            for inset in insets where inset.contains(latitude: latitude, longitude: longitude) {
+                // Part of the source data wraps the region past the antimeridian
+                // (the far Aleutians at +179° in the world boundaries); project
+                // those points from the other side so they join the rest of the
+                // region inside its inset.
+                if inset.wrapsAntimeridian, longitude > 170 {
+                    projected = RobinsonProjection.project(latitude: latitude, longitude: longitude - 360)
+                }
+                projected = inset.warp(projected)
+                break
+            }
+            return CGPoint(x: mapRect.minX + (projected.x - fitBounds.minX) / fitBounds.width * mapRect.width,
+                           y: mapRect.minY + (fitBounds.maxY - projected.y) / fitBounds.height * mapRect.height)
         }
         let p = RobinsonProjection.project(latitude: latitude, longitude: longitude)
         let top = RobinsonProjection.project(latitude: latitudeRange.upperBound, longitude: 0).y
@@ -243,6 +259,80 @@ struct ScratchPosterLayout: Sendable {
         let halfWidth = RobinsonProjection.project(latitude: 0, longitude: 180).x
         return CGPoint(x: mapRect.minX + (p.x + halfWidth) / (2 * halfWidth) * mapRect.width,
                        y: mapRect.minY + (top - p.y) / (top - bottom) * mapRect.height)
+    }
+
+    /// A part of the map drawn away from its true projected position: points
+    /// inside a geographic region are scaled and translated in projected space
+    /// before the layout's fit is applied.
+    struct Inset: Sendable {
+        let latitudeRange: ClosedRange<Double>
+        let longitudeRange: ClosedRange<Double>
+        /// The region's source data wraps part of it past the antimeridian
+        /// (the far Aleutians appear at +179° in the world boundaries): points
+        /// there match too, and are projected from 181° west instead.
+        let wrapsAntimeridian: Bool
+        /// The region's Robinson-projected bounds at its true position.
+        let sourceBounds: CGRect
+        /// How much the region shrinks (or grows) inside its inset.
+        let scale: CGFloat
+        /// Where the source bounds' min corner lands, in projected space.
+        let targetOrigin: CGPoint
+
+        func contains(latitude: Double, longitude: Double) -> Bool {
+            latitudeRange.contains(latitude)
+                && (longitudeRange.contains(longitude) || (wrapsAntimeridian && longitude > 170))
+        }
+
+        func warp(_ projected: CGPoint) -> CGPoint {
+            CGPoint(x: targetOrigin.x + (projected.x - sourceBounds.minX) * scale,
+                    y: targetOrigin.y + (projected.y - sourceBounds.minY) * scale)
+        }
+
+        /// The region's bounds once warped, in projected space.
+        var warpedBounds: CGRect {
+            CGRect(origin: targetOrigin,
+                   size: CGSize(width: sourceBounds.width * scale, height: sourceBounds.height * scale))
+        }
+    }
+
+    /// The conventional United States poster composition: the mainland fitted
+    /// large and centred, Alaska shrunk to about a third of its true scale in
+    /// an inset at the lower left, Hawaii at its true relative scale beside
+    /// it. At their true positions Alaska spans the top of the page, Hawaii
+    /// shrinks to a speck and the mainland is squeezed into a corner, which
+    /// is not how a United States poster is drawn. The arguments are the
+    /// Robinson-projected bounds of the three parts.
+    static func unitedStates(pageSize: CGSize, mainland: CGRect, alaska: CGRect, hawaii: CGRect) -> ScratchPosterLayout {
+        let alaskaScale: CGFloat = 0.35
+        let gap = mainland.width * 0.03
+        let bandHeight = max(alaska.height * alaskaScale, hawaii.height)
+        let bandBottom = mainland.minY - gap - bandHeight
+        // The compass rose sits in the map's lower-left corner (a tenth of the
+        // way across, a fifth up from the bottom); Alaska's inset starts east
+        // of it.
+        let alaskaOrigin = CGPoint(x: mainland.minX + mainland.width * 0.14, y: bandBottom)
+        let hawaiiOrigin = CGPoint(x: alaskaOrigin.x + alaska.width * alaskaScale + gap, y: bandBottom)
+        let insets = [
+            Inset(latitudeRange: 50.5...90, longitudeRange: -180...(-129), wrapsAntimeridian: true,
+                  sourceBounds: alaska, scale: alaskaScale, targetOrigin: alaskaOrigin),
+            Inset(latitudeRange: 10...30, longitudeRange: -180...(-154), wrapsAntimeridian: false,
+                  sourceBounds: hawaii, scale: 1, targetOrigin: hawaiiOrigin),
+        ]
+        let bounds = insets.reduce(mainland) { $0.union($1.warpedBounds) }
+        return ScratchPosterLayout(pageSize: pageSize, projectedBounds: bounds, insets: insets)
+    }
+
+    /// Where each inset lands on the page, in the order of `insets`.
+    var insetPageRects: [CGRect] {
+        guard let fitBounds else { return [] }
+        return insets.map { inset in
+            let warped = inset.warpedBounds
+            return CGRect(
+                x: mapRect.minX + (warped.minX - fitBounds.minX) / fitBounds.width * mapRect.width,
+                y: mapRect.minY + (fitBounds.maxY - warped.maxY) / fitBounds.height * mapRect.height,
+                width: warped.width / fitBounds.width * mapRect.width,
+                height: warped.height / fitBounds.height * mapRect.height)
+        }
     }
 }
 

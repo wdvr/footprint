@@ -491,6 +491,87 @@ final class ScratchPosterTests: XCTestCase {
         XCTAssertGreaterThan(distance(groningen, ScratchPosterTheme.revealColor(for: "NL-GR")), 0.2)
     }
 
+    // MARK: - United States poster insets
+
+    /// The owner's screenshot, 2026-11-28: at true positions Alaska sprawled
+    /// across the top of the US poster, Hawaii was a speck and the mainland
+    /// shrank into the right half. The poster must use the conventional
+    /// composition instead: mainland large, Alaska and Hawaii as insets below.
+    func testUnitedStatesPosterComposesTheMainlandLargeWithInsetsBelow() {
+        let content = ScratchPosterContent.make(title: "United States", places: [], scope: .country("US"))
+        let layout = ScratchPosterRenderer.layout(for: content, pageSize: ScratchPosterSize.a2.pointSize)
+        let map = layout.mapRect
+        XCTAssertEqual(layout.insets.count, 2)
+
+        // The mainland fills the frame: San Francisco and the Maine coast sit
+        // near its edges (the true-position fit put San Francisco past the
+        // middle), and the San Francisco to New York span covers most of it.
+        let sanFrancisco = layout.point(latitude: 37.77, longitude: -122.42)
+        let maineCoast = layout.point(latitude: 44.80, longitude: -66.95)
+        XCTAssertLessThan(sanFrancisco.x - map.minX, map.width * 0.10)
+        XCTAssertLessThan(map.maxX - maineCoast.x, map.width * 0.10)
+        let newYork = layout.point(latitude: 40.71, longitude: -74.01)
+        XCTAssertGreaterThan(newYork.x - sanFrancisco.x, map.width * 0.5)
+
+        // Alaska is an inset at a fraction of its true span (at true scale
+        // Attu to Juneau spans nearly as wide as the whole mainland), placed
+        // in the lower left of the map.
+        let attu = layout.point(latitude: 52.85, longitude: -173.18)
+        let juneau = layout.point(latitude: 58.30, longitude: -134.42)
+        let anchorage = layout.point(latitude: 61.22, longitude: -149.90)
+        let alaskaSpan = juneau.x - attu.x
+        XCTAssertGreaterThan(alaskaSpan, map.width * 0.10)
+        XCTAssertLessThan(alaskaSpan, (maineCoast.x - sanFrancisco.x) * 0.45)
+        XCTAssertLessThan(anchorage.x, map.midX)
+        XCTAssertGreaterThan(anchorage.y, map.midY)
+        XCTAssertGreaterThan(attu.y, map.midY)
+
+        // Hawaii is present as an inset beside Alaska, in the same bottom band.
+        let honolulu = layout.point(latitude: 21.31, longitude: -157.86)
+        XCTAssertTrue(map.contains(honolulu))
+        XCTAssertGreaterThan(honolulu.x, juneau.x)
+        XCTAssertGreaterThan(honolulu.y, map.midY)
+
+        // Neither inset overlaps the mainland: both inset rectangles sit
+        // entirely below the mainland's southernmost point (Key West), inside
+        // the map, and Alaska's clears the compass rose drawn in the map's
+        // lower-left corner (a tenth across, a fifth up from that corner).
+        let keyWest = layout.point(latitude: 24.55, longitude: -81.78)
+        XCTAssertEqual(layout.insetPageRects.count, 2)
+        for rect in layout.insetPageRects {
+            XCTAssertGreaterThan(rect.minY, keyWest.y)
+            XCTAssertTrue(map.contains(rect))
+        }
+        XCTAssertGreaterThan(layout.insetPageRects[0].minX, map.minX + map.width * 0.12)
+    }
+
+    /// Alaska and Hawaii keep their scratch state and colours in their insets:
+    /// a visited Alaska scratches off in the inset, and the mainland is
+    /// untouched by the move.
+    func testUnitedStatesInsetsKeepTheirScratchState() throws {
+        let content = ScratchPosterContent.make(title: "United States", places: [
+            VisitedPlace(regionType: .usState, regionCode: "AK", regionName: "Alaska"),
+            VisitedPlace(regionType: .usState, regionCode: "HI", regionName: "Hawaii"),
+        ], scope: .country("US"), subdivisionScope: .world)
+        let fairbanks = try pixel(content, at: (64.84, -147.72))
+        XCTAssertLessThan(distance(fairbanks, ScratchPosterTheme.revealColor(for: "US-AK")), 0.06)
+        let bigIsland = try pixel(content, at: (19.90, -155.58))
+        XCTAssertLessThan(distance(bigIsland, ScratchPosterTheme.revealColor(for: "US-HI")), 0.06)
+        let texas = try pixel(content, at: (31.00, -100.00))
+        XCTAssertGreaterThan(distance(texas, ScratchPosterTheme.revealColor(for: "US-TX")), 0.2)
+    }
+
+    /// The insets belong to the United States poster alone: the world poster
+    /// and every other country poster keep their true-position layouts.
+    func testInsetsAreExclusiveToTheUnitedStatesPoster() {
+        let world = ScratchPosterContent.make(title: "World", places: [], scope: .world)
+        XCTAssertTrue(ScratchPosterRenderer.layout(for: world, pageSize: ScratchPosterSize.a2.pointSize).insets.isEmpty)
+        for code in ["CA", "FR", "NL"] {
+            let content = ScratchPosterContent.make(title: code, places: [], scope: .country(code))
+            XCTAssertTrue(ScratchPosterRenderer.layout(for: content, pageSize: ScratchPosterSize.a2.pointSize).insets.isEmpty, code)
+        }
+    }
+
     // MARK: - Helpers
 
     private func pixel(_ content: ScratchPosterContent, at coordinate: (Double, Double)) throws -> ScratchPosterTheme.RGB {

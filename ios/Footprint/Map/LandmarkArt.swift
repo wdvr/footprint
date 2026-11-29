@@ -266,48 +266,85 @@ final class LandmarkAnnotationView: MKAnnotationView {
     }
 }
 
-/// The flag pin's artwork: a white badge holding the country's flag, on a small
-/// pin tail whose tip sits on the coordinate.
-struct FirstVisitPinArt: View {
+/// The entry flag's artwork: a flag flying from a short pole planted on the
+/// entry's location, with the entry's month/year captioned under it. The
+/// banner is a bowed, skewed shape rather than a flat rectangle, so it reads
+/// as a flag seen in 3/4 perspective (2.5D), waving from its pole.
+struct EntryFlagArt: View {
     let flag: String
+    let dateLabel: String
 
     var body: some View {
-        VStack(spacing: -1) {
-            ZStack {
-                Circle().fill(.white)
-                Text(flag).font(.system(size: 19))
+        VStack(spacing: 2) {
+            ZStack(alignment: .topLeading) {
+                // The banner, flying right from the pole: its top edge crests
+                // and its free edge bows back, the perspective cue.
+                EntryFlagBannerShape()
+                    .fill(LinearGradient(colors: [.white, Color(white: 0.86)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .overlay(EntryFlagBannerShape().stroke(Color.black.opacity(0.25), lineWidth: 0.75))
+                    .frame(width: 30, height: 20)
+                    .offset(x: 7, y: 1)
+                Text(flag)
+                    .font(.system(size: 13))
+                    .frame(width: 30, height: 20)
+                    .offset(x: 7, y: 1)
+                // The pole, planted at the bottom of the group.
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(Color(white: 0.22))
+                    .frame(width: 3, height: 34)
+                    .offset(x: 5, y: 0)
+                    .shadow(color: .black.opacity(0.3), radius: 1.5, x: 1, y: 1)
             }
-            .frame(width: 32, height: 32)
-            .shadow(color: .black.opacity(0.35), radius: 2.5, y: 1.5)
+            .frame(width: 40, height: 34)
 
-            Path { path in
-                path.move(to: CGPoint(x: 0, y: 0))
-                path.addLine(to: CGPoint(x: 12, y: 0))
-                path.addLine(to: CGPoint(x: 6, y: 9))
-                path.closeSubpath()
-            }
-            .fill(.white)
-            .frame(width: 12, height: 9)
+            // The caption: the entry's month and year, under the flag.
+            Text(dateLabel)
+                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1.5)
+                .background(Color.black.opacity(0.55), in: Capsule())
         }
     }
 }
 
-/// Map pin for a country's first landing during timeline playback.
-final class FirstVisitAnnotation: NSObject, MKAnnotation {
-    let pin: FirstVisitPin
-    var coordinate: CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: pin.coordinate.latitude, longitude: pin.coordinate.longitude)
-    }
-    var title: String? { pin.countryCode }
-
-    init(_ pin: FirstVisitPin) {
-        self.pin = pin
+/// The banner's outline: top edge rising into a crest, free (right) edge
+/// bowed inward, bottom edge sagging with the same wave, straight hoist edge
+/// along the pole.
+private struct EntryFlagBannerShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: h * 0.06))
+        path.addQuadCurve(to: CGPoint(x: w, y: h * 0.22),
+                          control: CGPoint(x: w * 0.5, y: -h * 0.10))
+        path.addQuadCurve(to: CGPoint(x: w, y: h * 0.80),
+                          control: CGPoint(x: w * 0.94, y: h * 0.52))
+        path.addQuadCurve(to: CGPoint(x: 0, y: h),
+                          control: CGPoint(x: w * 0.5, y: h * 0.72))
+        path.closeSubpath()
+        return path
     }
 }
 
-final class FirstVisitAnnotationView: MKAnnotationView {
-    static let reuseIdentifier = "FirstVisitPin"
-    static let size = CGSize(width: 36, height: 44)
+/// Map flag for one timeline entry during playback.
+final class EntryFlagAnnotation: NSObject, MKAnnotation {
+    let flag: EntryFlag
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: flag.coordinate.latitude, longitude: flag.coordinate.longitude)
+    }
+    var title: String? { "\(flag.countryCode) \(flag.dateLabel)" }
+
+    init(_ flag: EntryFlag) {
+        self.flag = flag
+    }
+}
+
+final class EntryFlagAnnotationView: MKAnnotationView {
+    static let reuseIdentifier = "EntryFlag"
+    static let size = CGSize(width: 44, height: 56)
     private static var images: [String: UIImage] = [:]
 
     override var annotation: MKAnnotation? {
@@ -317,8 +354,9 @@ final class FirstVisitAnnotationView: MKAnnotationView {
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
         frame = CGRect(origin: .zero, size: Self.size)
-        // The tail's tip, not the badge's middle, sits on the coordinate.
-        centerOffset = CGPoint(x: 0, y: -Self.size.height * 0.44)
+        // The pole's foot, not the view's middle, sits on the coordinate: the
+        // pole base is at (8.5, 34) in the artwork, the caption hangs below it.
+        centerOffset = CGPoint(x: Self.size.width / 2 - 8.5, y: Self.size.height / 2 - 34)
         canShowCallout = false
         displayPriority = .defaultHigh
         collisionMode = .none
@@ -328,17 +366,20 @@ final class FirstVisitAnnotationView: MKAnnotationView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private func configure() {
-        guard let pin = (annotation as? FirstVisitAnnotation)?.pin else { return }
-        image = Self.image(for: pin)
-        accessibilityLabel = "First visit: \(pin.countryCode)"
+        guard let flag = (annotation as? EntryFlagAnnotation)?.flag else { return }
+        image = Self.image(for: flag)
+        accessibilityLabel = "Visited \(flag.countryCode), \(flag.dateLabel)"
     }
 
-    static func image(for pin: FirstVisitPin) -> UIImage? {
-        if let cached = images[pin.countryCode] { return cached }
-        let renderer = ImageRenderer(content: FirstVisitPinArt(flag: pin.flag).frame(width: size.width, height: size.height))
+    static func image(for flag: EntryFlag) -> UIImage? {
+        // The caption differs per entry, so the cache key carries it too.
+        let key = "\(flag.countryCode)|\(flag.dateLabel)"
+        if let cached = images[key] { return cached }
+        let renderer = ImageRenderer(content: EntryFlagArt(flag: flag.flag, dateLabel: flag.dateLabel)
+            .frame(width: size.width, height: size.height))
         renderer.scale = 3
         let image = renderer.uiImage
-        images[pin.countryCode] = image
+        images[key] = image
         return image
     }
 
