@@ -194,6 +194,10 @@ struct TimelinePlayback: Equatable, Sendable {
     /// Recorded visits with real coordinates, filled in by the view after creation
     /// (like the stops' coordinates). Landmarks are earned against these points.
     var visitPoints: [VisitPoint] = []
+    /// The user's home country (set in onboarding/Settings, or inferred from
+    /// their photos), filled in by the view after creation. It earns no entry
+    /// flag: arriving home is not a discovery. Nil = unknown, flag everything.
+    var homeCountryCode: String? = nil
     /// -1 before the first stop appears; `k + f` means stops 0...k are shown and the line is `f` of
     /// the way to stop k+1.
     private(set) var position: Double = -1
@@ -571,17 +575,29 @@ struct Landmark: Identifiable, Hashable, Sendable {
     ]
 }
 
-/// One timeline entry's flag: dropped on the entry's location at the moment
-/// the entry appears, showing the entry's country flag with the visit's month
-/// and year under it. EVERY located entry gets one, repeat visits to a country
-/// included (round 4 replaced the per-country first-visit pins: the owner's
-/// spec is a flag per entry, not per country).
+/// A country's flag: dropped on the location of the country's FIRST located
+/// entry at the moment that entry appears, showing the country flag with the
+/// entry's month and year under it. ONE flag per country, ever (owner ruling
+/// 2026-11-28 16:54 PT, reversing round 4's flag-per-entry: repeat entries
+/// into a country plant nothing). Shortly after dropping, the flag settles
+/// into a small persistent dot that stays on the map for the rest of the
+/// playback, so flags never pile up in dense regions. The home country gets
+/// no flag at all: it is home, not a discovery.
 struct EntryFlag: Identifiable, Equatable, Sendable {
     /// Index into `TimelinePlayback.stops` of the entry the flag drops with.
     let stopIndex: Int
     let countryCode: String
     let coordinate: GeoPoint
     let date: Date
+    /// True once the flag has settled into its persistent dot form. Set by
+    /// `TimelinePlayback.visibleEntryFlags` from the playback position; the
+    /// flag itself (as computed by `entryFlags`) is never settled.
+    var settled: Bool = false
+
+    /// How many further stops may reveal before a dropped flag settles into
+    /// its dot: the flag stands while its own stop and the next
+    /// `settleAfterStops - 1` stops play, then becomes a dot.
+    static let settleAfterStops = 3
 
     var id: Int { stopIndex }
     var flag: String { CountryFlag.emoji(for: countryCode) }
@@ -595,19 +611,31 @@ struct EntryFlag: Identifiable, Equatable, Sendable {
 }
 
 extension TimelinePlayback {
-    /// One flag per located entry, in stop order. An entry with no known
-    /// location gets no flag; later entries are unaffected.
+    /// One flag per country, at that country's first LOCATED entry, in stop
+    /// order. An entry with no known location plants no flag and does not
+    /// claim the country: a later located entry into the same country still
+    /// gets its flag. Repeat entries into an already-flagged country plant
+    /// nothing. The home country (when known) is excluded entirely.
     var entryFlags: [EntryFlag] {
-        stops.enumerated().compactMap { index, stop in
-            stop.coordinate.map {
-                EntryFlag(stopIndex: index, countryCode: stop.countryCode, coordinate: $0, date: stop.date)
-            }
+        var flagged = Set<String>()
+        return stops.enumerated().compactMap { index, stop in
+            guard let coordinate = stop.coordinate,
+                  stop.countryCode != homeCountryCode,
+                  flagged.insert(stop.countryCode).inserted else { return nil }
+            return EntryFlag(stopIndex: index, countryCode: stop.countryCode, coordinate: coordinate, date: stop.date)
         }
     }
 
     /// Flags whose entry has appeared; grows monotonically as playback advances,
-    /// and a dropped flag never leaves the map.
+    /// and a dropped flag never leaves the map. A flag shows in full while it
+    /// is fresh (its own stop plus the next `EntryFlag.settleAfterStops - 1`
+    /// stops) and as a settled dot from then on.
     var visibleEntryFlags: [EntryFlag] {
-        entryFlags.filter { revealedCount > $0.stopIndex }
+        entryFlags.compactMap { flag in
+            guard revealedCount > flag.stopIndex else { return nil }
+            var flag = flag
+            flag.settled = revealedCount - 1 - flag.stopIndex >= EntryFlag.settleAfterStops
+            return flag
+        }
     }
 }

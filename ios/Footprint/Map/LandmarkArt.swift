@@ -266,10 +266,11 @@ final class LandmarkAnnotationView: MKAnnotationView {
     }
 }
 
-/// The entry flag's artwork: a flag flying from a short pole planted on the
-/// entry's location, with the entry's month/year captioned under it. The
-/// banner is a bowed, skewed shape rather than a flat rectangle, so it reads
-/// as a flag seen in 3/4 perspective (2.5D), waving from its pole.
+/// The entry flag's artwork: the flag itself flying from a short pole
+/// planted on the entry's location, with the entry's month/year captioned
+/// under it. Just the flag, no banner or backing behind it (owner ruling
+/// 2026-11-28: the white bowed banner read as a white border around the
+/// flag). The flag glyph's own waving shape carries the 2.5D read.
 struct EntryFlagArt: View {
     let flag: String
     let dateLabel: String
@@ -277,16 +278,9 @@ struct EntryFlagArt: View {
     var body: some View {
         VStack(spacing: 2) {
             ZStack(alignment: .topLeading) {
-                // The banner, flying right from the pole: its top edge crests
-                // and its free edge bows back, the perspective cue.
-                EntryFlagBannerShape()
-                    .fill(LinearGradient(colors: [.white, Color(white: 0.86)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .overlay(EntryFlagBannerShape().stroke(Color.black.opacity(0.25), lineWidth: 0.75))
-                    .frame(width: 30, height: 20)
-                    .offset(x: 7, y: 1)
+                // The flag, flying right from the pole.
                 Text(flag)
-                    .font(.system(size: 13))
+                    .font(.system(size: 19))
                     .frame(width: 30, height: 20)
                     .offset(x: 7, y: 1)
                 // The pole, planted at the bottom of the group.
@@ -310,28 +304,28 @@ struct EntryFlagArt: View {
     }
 }
 
-/// The banner's outline: top edge rising into a crest, free (right) edge
-/// bowed inward, bottom edge sagging with the same wave, straight hoist edge
-/// along the pole.
-private struct EntryFlagBannerShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        var path = Path()
-        path.move(to: CGPoint(x: 0, y: h * 0.06))
-        path.addQuadCurve(to: CGPoint(x: w, y: h * 0.22),
-                          control: CGPoint(x: w * 0.5, y: -h * 0.10))
-        path.addQuadCurve(to: CGPoint(x: w, y: h * 0.80),
-                          control: CGPoint(x: w * 0.94, y: h * 0.52))
-        path.addQuadCurve(to: CGPoint(x: 0, y: h),
-                          control: CGPoint(x: w * 0.5, y: h * 0.72))
-        path.closeSubpath()
-        return path
+/// The settled form of an entry flag: a small dot that stays on the map for
+/// the rest of the playback once the flag has had its moment, so dozens of
+/// discovered countries stay readable in dense regions. Drawn in the same
+/// canvas as the flag art, centred, so the annotation view can swap images
+/// without moving the anchor.
+struct EntryFlagDotArt: View {
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(Color(white: 0.15))
+                .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                .frame(width: 11, height: 11)
+                .shadow(color: .black.opacity(0.35), radius: 1.5, x: 0, y: 1)
+        }
+        .frame(width: EntryFlagAnnotationView.size.width, height: EntryFlagAnnotationView.size.height)
     }
 }
 
 /// Map flag for one timeline entry during playback.
 final class EntryFlagAnnotation: NSObject, MKAnnotation {
-    let flag: EntryFlag
+    /// Mutable: the settled bit flips as playback advances past the flag.
+    var flag: EntryFlag
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: flag.coordinate.latitude, longitude: flag.coordinate.longitude)
     }
@@ -346,6 +340,7 @@ final class EntryFlagAnnotationView: MKAnnotationView {
     static let reuseIdentifier = "EntryFlag"
     static let size = CGSize(width: 44, height: 56)
     private static var images: [String: UIImage] = [:]
+    private static var dotImage: UIImage?
 
     override var annotation: MKAnnotation? {
         didSet { configure() }
@@ -354,9 +349,6 @@ final class EntryFlagAnnotationView: MKAnnotationView {
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
         frame = CGRect(origin: .zero, size: Self.size)
-        // The pole's foot, not the view's middle, sits on the coordinate: the
-        // pole base is at (8.5, 34) in the artwork, the caption hangs below it.
-        centerOffset = CGPoint(x: Self.size.width / 2 - 8.5, y: Self.size.height / 2 - 34)
         canShowCallout = false
         displayPriority = .defaultHigh
         collisionMode = .none
@@ -367,8 +359,41 @@ final class EntryFlagAnnotationView: MKAnnotationView {
 
     private func configure() {
         guard let flag = (annotation as? EntryFlagAnnotation)?.flag else { return }
-        image = Self.image(for: flag)
+        applyImage(for: flag)
         accessibilityLabel = "Visited \(flag.countryCode), \(flag.dateLabel)"
+    }
+
+    private func applyImage(for flag: EntryFlag) {
+        if flag.settled {
+            image = Self.settledDotImage()
+            // The dot is centred in its canvas, so it centres on the coordinate.
+            centerOffset = .zero
+        } else {
+            image = Self.image(for: flag)
+            // The pole's foot, not the view's middle, sits on the coordinate: the
+            // pole base is at (8.5, 34) in the artwork, the caption hangs below it.
+            centerOffset = CGPoint(x: Self.size.width / 2 - 8.5, y: Self.size.height / 2 - 34)
+        }
+    }
+
+    /// Animated settle (or un-settle, when the user scrubs back): shrink the
+    /// flag away, swap the image, and let the dot stand at full size.
+    func applySettled(_ settled: Bool) {
+        guard let flag = (annotation as? EntryFlagAnnotation)?.flag, flag.settled == settled else { return }
+        guard !UIAccessibility.isReduceMotionEnabled else {
+            applyImage(for: flag)
+            return
+        }
+        UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseIn]) {
+            self.transform = CGAffineTransform(scaleX: 0.25, y: 0.25)
+            self.alpha = 0.4
+        } completion: { _ in
+            self.applyImage(for: flag)
+            UIView.animate(withDuration: 0.28, delay: 0, usingSpringWithDamping: 0.6, initialSpringVelocity: 0.6) {
+                self.transform = .identity
+                self.alpha = 1
+            }
+        }
     }
 
     static func image(for flag: EntryFlag) -> UIImage? {
@@ -380,6 +405,15 @@ final class EntryFlagAnnotationView: MKAnnotationView {
         renderer.scale = 3
         let image = renderer.uiImage
         images[key] = image
+        return image
+    }
+
+    static func settledDotImage() -> UIImage? {
+        if let cached = dotImage { return cached }
+        let renderer = ImageRenderer(content: EntryFlagDotArt())
+        renderer.scale = 3
+        let image = renderer.uiImage
+        dotImage = image
         return image
     }
 
