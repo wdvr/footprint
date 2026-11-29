@@ -564,6 +564,21 @@ enum LandmarkDisplaySelector {
     static let countryOnlySpan = 30.0
     static let subdivisionSpan = 9.0
     static let maxShown = 40
+    /// Glyph edge length in points for a framing span. Landmark icons
+    /// used to be a fixed 56 pt at every zoom: a screen-fixed size spans
+    /// more ground the further out the map is, so at the continental
+    /// framing a handful of glyphs covered whole states (owner, Nov 29
+    /// 2026: "still lots of mountains", the peak triangles huge over the
+    /// Pacific Northwest, California and the Rockies). The wide gates
+    /// shrink the glyph instead; the bands align with the tier gates
+    /// above, so a size change and a selection change land together and
+    /// the selection quantizer already forces a recompute at exactly
+    /// these boundaries. Pure, so the bands are testable without a map.
+    static func glyphSize(latitudeDelta: Double) -> CGFloat {
+        if latitudeDelta > countryOnlySpan { return 30 }
+        if latitudeDelta > subdivisionSpan { return 42 }
+        return 56
+    }
     /// Icon separation as fractions of the visible span, per axis. Landmark
     /// icons are 56 pt square: on a phone-sized map (about 400 x 850 pt),
     /// 0.15 of the width is ~60 pt and 0.075 of the height ~64 pt, so two
@@ -1660,17 +1675,31 @@ struct CountryMapView: UIViewRepresentable {
             }
             // A landmark whose form flipped with the zoom (glyph to dot or
             // back) swaps its image in place instead of being torn down and
-            // re-added: the pin never leaves the map.
+            // re-added: the pin never leaves the map. The same in-place
+            // refresh carries a glyph-size change when the framing crosses
+            // a size band (see `glyphSize`).
+            let glyphSize = LandmarkDisplaySelector.glyphSize(latitudeDelta: region.span.latitudeDelta)
             for (id, isDot) in wanted {
-                guard let annotation = landmarkAnnotations[id], annotation.isDot != isDot else { continue }
-                annotation.isDot = isDot
-                (mapView.view(for: annotation) as? LandmarkAnnotationView)?.applyDisplayMode()
+                guard let annotation = landmarkAnnotations[id] else { continue }
+                var flipped = false
+                if annotation.isDot != isDot {
+                    annotation.isDot = isDot
+                    flipped = true
+                }
+                if annotation.glyphSize != glyphSize {
+                    annotation.glyphSize = glyphSize
+                    flipped = true
+                }
+                if flipped {
+                    (mapView.view(for: annotation) as? LandmarkAnnotationView)?.applyDisplayMode()
+                }
             }
             let byID = Dictionary(uniqueKeysWithValues: landmarks.map { ($0.id, $0) })
             let added = wanted.compactMap { (id, isDot) -> LandmarkAnnotation? in
                 guard landmarkAnnotations[id] == nil, let landmark = byID[id] else { return nil }
                 let annotation = LandmarkAnnotation(landmark)
                 annotation.isDot = isDot
+                annotation.glyphSize = glyphSize
                 return annotation
             }
             guard !added.isEmpty else { return }

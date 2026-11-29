@@ -180,4 +180,48 @@ final class LandmarkCatalogTests: XCTestCase {
             }
         }
     }
+
+    // MARK: - Glyph size at wide zooms (owner, Nov 29 2026)
+
+    /// Glyphs used to be a fixed 56 pt at every zoom, so at the
+    /// continental framing a handful of them covered whole states. The
+    /// size now shrinks in bands aligned with the selector's tier gates.
+    func testGlyphSizeBands() {
+        XCTAssertEqual(LandmarkDisplaySelector.glyphSize(latitudeDelta: 120), 30)
+        XCTAssertEqual(LandmarkDisplaySelector.glyphSize(latitudeDelta: 30.1), 30)
+        XCTAssertEqual(LandmarkDisplaySelector.glyphSize(latitudeDelta: 30), 42)
+        XCTAssertEqual(LandmarkDisplaySelector.glyphSize(latitudeDelta: 9.1), 42)
+        XCTAssertEqual(LandmarkDisplaySelector.glyphSize(latitudeDelta: 9), 56)
+        XCTAssertEqual(LandmarkDisplaySelector.glyphSize(latitudeDelta: 2), 56)
+        // Never grows as the framing widens.
+        var previous = CGFloat.greatestFiniteMagnitude
+        for span in stride(from: 1.0, through: 120.0, by: 1.0) {
+            let size = LandmarkDisplaySelector.glyphSize(latitudeDelta: span)
+            XCTAssertLessThanOrEqual(size, previous, "glyph grew at span \(span)")
+            previous = size
+        }
+    }
+
+    /// The owner's screenshot framing: continental North America during
+    /// playback, where the peak glyphs stood huge over the Pacific
+    /// Northwest, California and the Rockies. The selection itself is
+    /// the designed one (country tier plus representatives, capped and
+    /// spaced); what made it read as "lots of mountains" is that the
+    /// western states' representatives are peaks AND every glyph was
+    /// 56 pt. This test logs the actual glyph set the mechanism seats
+    /// here (see the round's SUMMARY for the readout) and pins the
+    /// invariants: capped, spaced, representatives only.
+    func testSelectorAtNorthAmericaFraming() {
+        let shown = LandmarkDisplaySelector.select(
+            catalog, center: GeoPoint(latitude: 48, longitude: -100),
+            latitudeDelta: 55, longitudeDelta: 60)
+        NSLog("NA-FRAMING glyphs=\(shown.count): "
+            + shown.map { "\($0.id)[\(String(describing: $0.style))/\($0.countryCode)-\($0.subdivisionCode ?? "")]" }
+                .joined(separator: " "))
+        XCTAssertFalse(shown.isEmpty)
+        XCTAssertLessThanOrEqual(shown.count, LandmarkDisplaySelector.maxShown)
+        XCTAssertTrue(shown.allSatisfy { isFarZoomGlyph($0) },
+                      "non-representative glyphs at NA framing: \(shown.filter { !isFarZoomGlyph($0) }.map(\.id))")
+        assertNoPileUp(shown, latitudeDelta: 55, longitudeDelta: 60)
+    }
 }

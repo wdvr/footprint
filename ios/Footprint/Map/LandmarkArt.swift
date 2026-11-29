@@ -293,6 +293,13 @@ final class LandmarkAnnotation: NSObject, MKAnnotation {
     /// stays on the map as a dot, so icons neither repeat as wallpaper nor
     /// disappear). Flips in place as the zoom changes.
     var isDot = false
+    /// The glyph's edge length in points at the current framing, set by
+    /// the map coordinator from the region span (see
+    /// `LandmarkDisplaySelector.glyphSize`): full size close in, smaller
+    /// at wide zooms, where a fixed 56 pt glyph covered whole states
+    /// (owner, Nov 29 2026). Dots render at the same size so a pin's
+    /// ground anchor never jumps when its form or size flips.
+    var glyphSize: CGFloat = 56
     /// Arrival choreography (playback round 3): how long after the view
     /// is added its pop-in starts, assigned by the map coordinator so a
     /// stop's landmarks stagger in behind its flag.
@@ -310,7 +317,7 @@ final class LandmarkAnnotation: NSObject, MKAnnotation {
 final class LandmarkAnnotationView: MKAnnotationView {
     static let reuseIdentifier = "LandmarkAnnotation"
     static let size = CGSize(width: 56, height: 56)
-    private static var images: [Landmark.Style: UIImage] = [:]
+    private static var images: [String: UIImage] = [:]
 
     override var annotation: MKAnnotation? {
         didSet { configure() }
@@ -331,41 +338,53 @@ final class LandmarkAnnotationView: MKAnnotationView {
 
     private func configure() {
         guard let annotation = annotation as? LandmarkAnnotation else { return }
-        image = annotation.isDot ? Self.dotImage() : Self.image(for: annotation.landmark.style)
+        // The view takes the framing's glyph size (see
+        // `LandmarkAnnotation.glyphSize`); the ground anchor scales with
+        // it, so the pin's base stays on its coordinate at every zoom.
+        let glyphSize = annotation.glyphSize
+        frame.size = CGSize(width: glyphSize, height: glyphSize)
+        centerOffset = CGPoint(x: 0, y: -glyphSize * 0.42)
+        image = annotation.isDot ? Self.dotImage(size: glyphSize)
+            : Self.image(for: annotation.landmark.style, size: glyphSize)
         accessibilityLabel = annotation.landmark.name
     }
 
     /// Re-render after the coordinator flipped this pin between its glyph
-    /// and dot forms (a zoom change crossing a display gate).
+    /// and dot forms (a zoom change crossing a display gate), or changed
+    /// its glyph size (a zoom change crossing a size band).
     func applyDisplayMode() { configure() }
 
     /// The minimal marker for a non-representative earned landmark: a small
     /// ink dot with a white ring, drawn at the same ground anchor as the
-    /// glyphs (the coordinate sits at the glyph base, (28, 51.5) in this
-    /// 56x56 canvas), so a pin never jumps when its form flips.
-    static func dotImage() -> UIImage? {
-        if let cached = dotImageCache { return cached }
-        let renderer = UIGraphicsImageRenderer(size: size)
+    /// glyphs (the coordinate sits at the glyph base, (28, 51.5) in the
+    /// original 56x56 canvas; the geometry scales with the canvas), so a
+    /// pin never jumps when its form flips.
+    static func dotImage(size: CGFloat = 56) -> UIImage? {
+        if let cached = dotImageCache[size] { return cached }
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
         let image = renderer.image { context in
             let cg = context.cgContext
-            let rect = CGRect(x: 28 - 6.5, y: 51.5 - 6.5, width: 13, height: 13)
+            let diameter = size * 13 / 56
+            let rect = CGRect(x: size / 2 - diameter / 2, y: size * 51.5 / 56 - diameter / 2,
+                              width: diameter, height: diameter)
             cg.setFillColor(UIColor(red: 0.23, green: 0.16, blue: 0.13, alpha: 1).cgColor)
             cg.fillEllipse(in: rect)
             cg.setStrokeColor(UIColor.white.cgColor)
-            cg.setLineWidth(2)
-            cg.strokeEllipse(in: rect.insetBy(dx: 1, dy: 1))
+            cg.setLineWidth(size * 2 / 56)
+            cg.strokeEllipse(in: rect.insetBy(dx: size / 56, dy: size / 56))
         }
-        dotImageCache = image
+        dotImageCache[size] = image
         return image
     }
-    private static var dotImageCache: UIImage?
+    private static var dotImageCache: [CGFloat: UIImage] = [:]
 
-    static func image(for style: Landmark.Style) -> UIImage? {
-        if let cached = images[style] { return cached }
-        let renderer = ImageRenderer(content: LandmarkArt(style: style).frame(width: size.width, height: size.height))
+    static func image(for style: Landmark.Style, size: CGFloat = 56) -> UIImage? {
+        let key = "\(style)@\(Int(size))"
+        if let cached = images[key] { return cached }
+        let renderer = ImageRenderer(content: LandmarkArt(style: style).frame(width: size, height: size))
         renderer.scale = 3
         let image = renderer.uiImage
-        images[style] = image
+        images[key] = image
         return image
     }
 

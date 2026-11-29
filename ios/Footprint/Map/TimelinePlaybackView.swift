@@ -28,6 +28,45 @@ struct TimelinePlaybackView: View {
     @State private var frameCache = PlaybackFrameCache(
         pixelSize: CGSize(width: UIScreen.main.bounds.width * 2,
                           height: UIScreen.main.bounds.height * 2))
+    /// The last frame filed in the cache, reduced to a comparable
+    /// signature (the same ingredients the exporter's own frame reuse
+    /// keys on; see FrameSignature in PlaybackVideoExporter). While a
+    /// playback dwells, consecutive ticks draw the same frame, and
+    /// re-snapshotting it every 33 ms anyway (a full-screen map render
+    /// at 2x on the main thread, inside the measured tick) was the
+    /// tick's largest single cost (playback perf, Nov 29 2026). The
+    /// capture is skipped while the signature stands; the export loses
+    /// nothing, because its own dedup reuses one dwell frame for the
+    /// whole dwell, and any moment the cache lacks is re-rendered by
+    /// the export's deterministic path.
+    @State private var lastCaptureSignature: CaptureSignature?
+
+    private struct CaptureSignature: Equatable {
+        let revealedCount: Int
+        let tipLatitude: Int
+        let tipLongitude: Int
+        let trailCount: Int
+        let landmarkIDs: [String]
+        let flagStops: [Int]
+        let regionCenterLatitude: Int
+        let regionCenterLongitude: Int
+        let regionSpanLatitude: Int
+        let regionSpanLongitude: Int
+
+        init(of playback: TimelinePlayback, region: MKCoordinateRegion) {
+            revealedCount = playback.revealedCount
+            let tip = playback.journeyTip
+            tipLatitude = tip.map { Int(($0.latitude * 1000).rounded()) } ?? .min
+            tipLongitude = tip.map { Int(($0.longitude * 1000).rounded()) } ?? .min
+            trailCount = playback.journeyTrail.count
+            landmarkIDs = playback.visibleLandmarks().map(\.id)
+            flagStops = playback.visibleEntryFlags.map(\.stopIndex)
+            regionCenterLatitude = Int((region.center.latitude * 100).rounded())
+            regionCenterLongitude = Int((region.center.longitude * 100).rounded())
+            regionSpanLatitude = Int((region.span.latitudeDelta * 100).rounded())
+            regionSpanLongitude = Int((region.span.longitudeDelta * 100).rounded())
+        }
+    }
     /// The live map view, handed over by `CountryMapView` when it is
     /// created, so the play loop can snapshot what it actually rendered.
     @State private var liveMapBox = WeakMapViewBox()
@@ -148,6 +187,7 @@ struct TimelinePlaybackView: View {
                     // earlier state of it rendered name the wrong
                     // pictures now.
                     frameCache.clear()
+                    lastCaptureSignature = nil
                     let attributed = Self.attributedVisitPoints(from: visitedPlaces)
                     // Stops sit where the user first entered each region,
                     // never at a region center (owner ruling, Nov 28
@@ -504,6 +544,7 @@ struct TimelinePlaybackView: View {
             // Cached frames were rendered under the old trail mode; the
             // export must not reuse them for a video in the new one.
             frameCache.clear()
+            lastCaptureSignature = nil
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
@@ -597,8 +638,12 @@ struct TimelinePlaybackView: View {
     /// Snapshot the live map exactly as it stands (unbranded; the exporter
     /// burns the branding in per frame) at the export's render scale, and
     /// file it in the frame cache under the playback time it shows.
+    /// Skipped while the drawn frame is unchanged since the last filed
+    /// one (see `lastCaptureSignature`).
     private func captureLiveFrame(atPlaybackTime time: Double) {
         guard let mapView = liveMapBox.mapView, mapView.bounds.width > 0 else { return }
+        let signature = CaptureSignature(of: playback, region: mapView.region)
+        guard signature != lastCaptureSignature else { return }
         let size = mapView.bounds.size
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
@@ -607,6 +652,7 @@ struct TimelinePlaybackView: View {
             mapView.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: false)
         }
         frameCache.store(image, atPlaybackTime: time)
+        lastCaptureSignature = signature
     }
 
     private func flagEmoji(for countryCode: String) -> String {

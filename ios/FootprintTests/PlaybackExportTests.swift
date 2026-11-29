@@ -133,4 +133,86 @@ final class PlaybackExportTests: XCTestCase {
     }
 
     private enum ExportFixtureError: Error { case didNotFinish }
+
+    // MARK: - Frame orientation (owner defect, Nov 29 2026)
+
+    /// The exported video played back rotated 180 degrees and mirrored
+    /// (a vertical flip: the map upside down, text reversed). Every export
+    /// frame, rendered or cache-hit, funnels through
+    /// `PlaybackFrameEncoder.branded` and `PlaybackFrameEncoder.pixelBuffer`,
+    /// so these tests push an asymmetric image (four distinct corner
+    /// colours) through that exact conversion and read the pixel buffer
+    /// back the way a player does: first row in memory is the top.
+    func testPixelBufferConversionKeepsImageUpright() throws {
+        let image = Self.asymmetricImage()
+        let buffer = try XCTUnwrap(Self.convert(image))
+        try Self.assertCorners(buffer, context: "pixelBuffer(from:)")
+    }
+
+    func testBrandedFrameKeepsImageUpright() throws {
+        let branded = PlaybackFrameEncoder.branded(
+            Self.asymmetricImage(), size: Self.asymmetricSize, scale: 1, isFinalFrame: false)
+        let buffer = try XCTUnwrap(Self.convert(branded))
+        // Wider tolerance than the raw conversion probe: the branding
+        // renderer draws on the screen's (wide-gamut) canvas, and the
+        // round trip back shifts a saturated secondary like yellow by
+        // ~13/255. A flip moves a channel by ~255, so 20 stays decisive.
+        try Self.assertCorners(buffer, context: "branded + pixelBuffer(from:)", accuracy: 20)
+    }
+
+    private static let asymmetricSize = CGSize(width: 100, height: 80)
+
+    /// Red top-left, green top-right, blue bottom-left, yellow bottom-right.
+    private static func asymmetricImage() -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: asymmetricSize, format: format).image { context in
+            UIColor.red.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 50, height: 40))
+            UIColor.green.setFill()
+            context.fill(CGRect(x: 50, y: 0, width: 50, height: 40))
+            UIColor.blue.setFill()
+            context.fill(CGRect(x: 0, y: 40, width: 50, height: 40))
+            UIColor.yellow.setFill()
+            context.fill(CGRect(x: 50, y: 40, width: 50, height: 40))
+        }
+    }
+
+    private static func convert(_ image: UIImage) -> CVPixelBuffer? {
+        let attributes: [String: Any] = [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: Int(asymmetricSize.width),
+            kCVPixelBufferHeightKey as String: Int(asymmetricSize.height),
+        ]
+        var pool: CVPixelBufferPool?
+        guard CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &pool) == kCVReturnSuccess,
+              let pool else { return nil }
+        return PlaybackFrameEncoder.pixelBuffer(from: image, pool: pool)
+    }
+
+    /// BGRA bytes of one pixel; y = 0 is the first row in memory (the top
+    /// of the frame as players and encoders read it).
+    private static func assertCorners(_ buffer: CVPixelBuffer, context: String, accuracy: Int = 4) throws {
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(buffer))
+        let bytesPerRow = CVPixelBufferGetBytesPerRow(buffer)
+        let bytes = base.bindMemory(to: UInt8.self, capacity: bytesPerRow * CVPixelBufferGetHeight(buffer))
+        func pixel(_ x: Int, _ y: Int) -> (r: Int, g: Int, b: Int) {
+            let offset = y * bytesPerRow + x * 4
+            return (Int(bytes[offset + 2]), Int(bytes[offset + 1]), Int(bytes[offset]))
+        }
+        func check(_ x: Int, _ y: Int, _ name: String, _ expected: (Int, Int, Int)) {
+            let got = pixel(x, y)
+            XCTAssertEqual(got.r, expected.0, accuracy: accuracy, "\(context): \(name) red channel")
+            XCTAssertEqual(got.g, expected.1, accuracy: accuracy, "\(context): \(name) green channel")
+            XCTAssertEqual(got.b, expected.2, accuracy: accuracy, "\(context): \(name) blue channel")
+        }
+        check(25, 20, "top-left", (255, 0, 0))
+        check(75, 20, "top-right", (0, 255, 0))
+        // x=10 stays clear of the wordmark the branding burns in bottom-left.
+        check(10, 70, "bottom-left", (0, 0, 255))
+        check(75, 60, "bottom-right", (255, 255, 0))
+    }
 }

@@ -193,4 +193,41 @@ final class PlaybackPerfReproTests: XCTestCase {
         NSLog("REPRO export: frames=\(plan.frameCount) wallSeconds=\(elapsed) "
             + "perFrameMs=\(elapsed / Double(plan.frameCount) * 1000)")
     }
+
+    /// The live tick's capture cost: one full-screen map snapshot at 2x,
+    /// exactly what `TimelinePlaybackView.captureLiveFrame` pays on the
+    /// main thread for every frame it files in the cache. Measured so
+    /// the dwell skip (Nov 29 2026: capture only when the drawn frame
+    /// changed) has its number: this is the per-capture price the skip
+    /// avoids on unchanged ticks, which are the majority of ticks on a
+    /// real journey (every stop dwells for seconds).
+    func testReproLiveCaptureCost() {
+        let mapView = MKMapView(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        mapView.region = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: 48, longitude: -100),
+            span: MKCoordinateSpan(latitudeDelta: 55, longitudeDelta: 60))
+        if let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene }).first {
+            let window = UIWindow(windowScene: scene)
+            window.addSubview(mapView)
+            window.isHidden = false
+            addTeardownBlock { window.isHidden = true }
+        }
+        let size = mapView.bounds.size
+        func capture() -> UIImage {
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 2
+            format.opaque = true
+            return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                mapView.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: false)
+            }
+        }
+        _ = capture()
+        let captures = 30
+        let start = Date()
+        var sink = 0
+        for _ in 0..<captures { sink += Int(capture().size.height) }
+        let total = Date().timeIntervalSince(start)
+        NSLog("REPRO capture: captures=\(captures) avgMs=\(total / Double(captures) * 1000) sink=\(sink)")
+    }
 }

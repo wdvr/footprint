@@ -226,9 +226,14 @@ static func pixelBuffer(from image: UIImage, pool: CVPixelBufferPool) -> CVPixel
         space: CGColorSpaceCreateDeviceRGB(),
         bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
     ) else { return nil }
-    // The buffer is top-left origin; CGContext is bottom-left.
-    context.translateBy(x: 0, y: CGFloat(height))
-    context.scaleBy(x: 1, y: -1)
+    // No flip: the CGImage's first row is its top, and drawing it into
+    // this context as-is lands that row at the start of the buffer,
+    // which is where players and the encoder read the top of the frame.
+    // This function used to pre-flip (translateBy + scaleBy(1, -1)) on
+    // the theory that the context is bottom-left origin; that inverted
+    // every exported frame (owner, Nov 29 2026: the video played back
+    // upside down, text reversed). The orientation regression tests in
+    // PlaybackExportTests pin the correct behaviour.
     context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
     return buffer
 }
@@ -425,18 +430,31 @@ final class PlaybackVideoExporter: ObservableObject {
                     if delta > 0 {
                         model.playback.advance(by: delta)
                         modelTime = targetTime
-                        await settle()
                     }
+                    // The signature is taken BEFORE the settle (export
+                    // perf, Nov 29 2026): it reads the playback state just
+                    // advanced to and the region the map currently shows.
+                    // When both match the last rendered frame, the pixels
+                    // are that frame's, and the export skips the settle
+                    // and the snapshot entirely. It used to settle first
+                    // and only then compare, so every dwell frame paid
+                    // the full settle (33 ms) plus a snapshot before the
+                    // reuse was noticed; on a full-length timeline that
+                    // was most of the minutes a cold export took. The
+                    // comparison stays conservative: while the camera is
+                    // still gliding into an arrival, consecutive region
+                    // reads differ, so nothing is reused until the framing
+                    // has genuinely converged.
                     let signature = FrameSignature(of: model.playback, region: mapView.region)
                     let raw: UIImage
                     if signature == lastSignature, let lastRawImage {
                         // Nothing the map draws has changed since the
                         // previous frame (a dwell, with the camera
-                        // converged): reuse its pixels instead of paying
-                        // the settle and the snapshot again.
+                        // converged): reuse its pixels.
                         dedupSkips += 1
                         raw = lastRawImage
                     } else {
+                        if delta > 0 { await settle() }
                         raw = snapshotRaw(mapView: mapView, size: size, scale: scale)
                         lastSignature = signature
                         lastRawImage = raw

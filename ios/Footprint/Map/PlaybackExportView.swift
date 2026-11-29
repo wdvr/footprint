@@ -125,7 +125,7 @@ struct PlaybackExportSheet: View {
             Label("Your video is ready", systemImage: "checkmark.circle.fill")
                 .font(.headline)
                 .foregroundStyle(.green)
-            Text("About \(Self.lengthLabel(plan.videoDuration)) at \(speed.label), with a small \(PlaybackExportBranding.wordmark) in the corner.")
+            Text("About \(Self.lengthLabel(plan.videoDuration)) at \(speed.label).")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
