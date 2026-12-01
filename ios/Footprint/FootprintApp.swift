@@ -24,6 +24,9 @@ struct FootprintApp: App {
 
     init() {
         CrashTracking.start()   // 2026-11-28: self-hosted GlitchTip telemetry (no-op without a DSN)
+        // Warm the GeoJSON boundary cache on a background thread: the cold parse
+        // takes seconds and must never land on the main thread at first use.
+        Task.detached(priority: .utility) { GeoLocationMatcher.preloadBoundaries() }
         // Register background task for photo import (skip in testing)
         let isUITesting = CommandLine.arguments.contains("-UITestingMode")
         if !isUITesting {

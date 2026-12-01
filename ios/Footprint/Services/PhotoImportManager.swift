@@ -1065,8 +1065,12 @@ final class PhotoImportManager: NSObject {
         let concurrencyLimit = geocodingConcurrencyLimit
         Log.photoImport.debug("Using parallel geocoding with concurrency limit: \(concurrencyLimit)")
 
-        // Pre-load GeoJSON boundaries to avoid cold-load bottleneck during parallel geocoding
-        GeoLocationMatcher.shared.loadBoundariesIfNeeded()
+        // Pre-load GeoJSON boundaries to avoid cold-load bottleneck during parallel
+        // geocoding. The cold parse builds every boundary polygon and renderer and
+        // takes seconds, so it must not run on this (main) actor: load detached.
+        await Task.detached(priority: .userInitiated) {
+            GeoLocationMatcher.preloadBoundaries()
+        }.value
 
         // Store task for cancellation support
         currentScanTask = Task {

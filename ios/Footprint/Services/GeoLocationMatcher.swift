@@ -15,9 +15,53 @@ private final class BoundaryStorage: @unchecked Sendable {
     nonisolated(unsafe) private(set) var stateBoundariesByCountry: [String: [GeoJSONParser.StateBoundary]] = [:]
     nonisolated(unsafe) private(set) var isLoaded = false
 
+    /// One renderer per boundary polygon, built once at load time. Creating an
+    /// MKPolygonRenderer (and its CGPath) per point test was the dominant cost of
+    /// matching: a single coordinate used to build hundreds of renderers.
+    nonisolated(unsafe) private(set) var polygonRenderers: [ObjectIdentifier: MKPolygonRenderer] = [:]
+
+    /// Memoized exact-match results on a ~22 m grid, so repeated matching of the
+    /// same area (location samples cluster tightly) skips the polygon scan
+    /// entirely. Guarded by `cacheLock`; cleared wholesale when it outgrows its cap.
+    private struct CachedMatch {
+        let result: GeoLocationMatcher.MatchResult?
+    }
+    private var matchCache: [Int64: CachedMatch] = [:]
+    private let cacheLock = NSLock()
+    private static let matchCacheCap = 50_000
+    /// Grid steps per degree for the match cache (~0.0002 degrees, about 22 m).
+    private static let cacheStepsPerDegree = 5_000.0
+
     private let loadLock = NSLock()
 
     private init() {}
+
+    /// Cache key for a coordinate's grid cell, or nil when out of range.
+    func cacheKey(for coordinate: CLLocationCoordinate2D) -> Int64? {
+        guard coordinate.latitude >= -90, coordinate.latitude <= 90,
+              coordinate.longitude >= -180, coordinate.longitude <= 180 else { return nil }
+        let latCell = Int64((coordinate.latitude + 90) * Self.cacheStepsPerDegree)
+        let lonCell = Int64((coordinate.longitude + 180) * Self.cacheStepsPerDegree)
+        return latCell * 2_000_000 + lonCell
+    }
+
+    func cachedMatch(forKey key: Int64) -> CachedMatch? {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        return matchCache[key]
+    }
+
+    func storeMatch(_ result: GeoLocationMatcher.MatchResult?, forKey key: Int64) {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        if matchCache.count >= Self.matchCacheCap { matchCache.removeAll() }
+        matchCache[key] = CachedMatch(result: result)
+    }
+
+    /// The prebuilt renderer for a boundary polygon, if load built one.
+    func renderer(for polygon: MKPolygon) -> MKPolygonRenderer? {
+        polygonRenderers[ObjectIdentifier(polygon)]
+    }
 
     /// Thread-safe boundary loading - only loads once
     func loadIfNeeded() {
@@ -41,6 +85,23 @@ private final class BoundaryStorage: @unchecked Sendable {
             }
         }
 
+        // Prebuild one renderer per polygon (and touch its path) so no match
+        // ever pays renderer/path construction. Load runs on whatever thread
+        // first needs boundaries; app code preloads it off the main thread.
+        var renderers: [ObjectIdentifier: MKPolygonRenderer] = [:]
+        func collect(_ multiPolygon: MKMultiPolygon) {
+            for polygon in multiPolygon.polygons {
+                let renderer = MKPolygonRenderer(polygon: polygon)
+                _ = renderer.path
+                renderers[ObjectIdentifier(polygon)] = renderer
+            }
+        }
+        for country in countryBoundaries { collect(country.overlay) }
+        for states in stateBoundariesByCountry.values {
+            for state in states { collect(state.overlay) }
+        }
+        polygonRenderers = renderers
+
         isLoaded = true
 
         let totalStates = stateBoundariesByCountry.values.reduce(0) { $0 + $1.count }
@@ -60,6 +121,13 @@ final class GeoLocationMatcher {
 
     /// Load boundary data (call once at startup or before first use)
     func loadBoundariesIfNeeded() {
+        BoundaryStorage.shared.loadIfNeeded()
+    }
+
+    /// Loads boundary data from any thread. The cold parse builds every boundary
+    /// polygon and renderer, which takes seconds: never let it land on the main
+    /// thread. App startup and the photo import preload call this off-main.
+    static nonisolated func preloadBoundaries() {
         BoundaryStorage.shared.loadIfNeeded()
     }
 
@@ -84,6 +152,24 @@ final class GeoLocationMatcher {
         let storage = BoundaryStorage.shared
         storage.loadIfNeeded()
 
+        // Memoized results: location evidence clusters in a small area, so most
+        // lookups after the first in a grid cell are free.
+        let cacheKey = storage.cacheKey(for: coordinate)
+        if let cacheKey, let cached = storage.cachedMatch(forKey: cacheKey) {
+            return cached.result
+        }
+
+        let result = matchCoordinateUncached(coordinate, storage: storage)
+        if let cacheKey {
+            storage.storeMatch(result, forKey: cacheKey)
+        }
+        return result
+    }
+
+    private static nonisolated func matchCoordinateUncached(
+        _ coordinate: CLLocationCoordinate2D,
+        storage: BoundaryStorage
+    ) -> MatchResult? {
         let mapPoint = MKMapPoint(coordinate)
 
         // First, check countries
@@ -130,8 +216,20 @@ final class GeoLocationMatcher {
         return territory
     }
 
-    /// Check if a point is inside a multi-polygon
+    /// Whether a bounding rect is selective enough to reject points with.
+    /// Antimeridian-crossing boundaries (Russia, Fiji, Aleutians) get rects that
+    /// span much of the world; for those, skipping the rect check keeps the
+    /// renderer's verdict authoritative, exactly as before this optimization.
+    private static nonisolated func isSelective(_ rect: MKMapRect) -> Bool {
+        rect.size.width < MKMapSizeWorld.width / 2
+    }
+
+    /// Check if a point is inside a multi-polygon. The bounding-rect test rejects
+    /// almost every boundary arithmetically; the path test only runs for the one
+    /// or two boundaries whose rect actually contains the point.
     private static nonisolated func isPoint(_ point: MKMapPoint, inside multiPolygon: MKMultiPolygon) -> Bool {
+        let rect = multiPolygon.boundingMapRect
+        if isSelective(rect), !rect.contains(point) { return false }
         for polygon in multiPolygon.polygons {
             if isPoint(point, insidePolygon: polygon) {
                 return true
@@ -140,9 +238,11 @@ final class GeoLocationMatcher {
         return false
     }
 
-    /// Check if a point is inside a polygon using ray-casting algorithm
+    /// Check if a point is inside a polygon using the prebuilt renderer's path
     private static nonisolated func isPoint(_ point: MKMapPoint, insidePolygon polygon: MKPolygon) -> Bool {
-        let renderer = MKPolygonRenderer(polygon: polygon)
+        let rect = polygon.boundingMapRect
+        if isSelective(rect), !rect.contains(point) { return false }
+        let renderer = BoundaryStorage.shared.renderer(for: polygon) ?? MKPolygonRenderer(polygon: polygon)
         let mapPoint = renderer.point(for: point)
         return renderer.path?.contains(mapPoint) ?? false
     }
