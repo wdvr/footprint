@@ -40,6 +40,10 @@ struct TimelinePlaybackView: View {
     /// whole dwell, and any moment the cache lacks is re-rendered by
     /// the export's deterministic path.
     @State private var lastCaptureSignature: CaptureSignature?
+    /// When the last frame was filed in the cache. Captures are throttled
+    /// (see `captureLiveFrame`): the signature alone cannot throttle,
+    /// because a moving camera changes it on essentially every tick.
+    @State private var lastCaptureAt: Date = .distantPast
 
     private struct CaptureSignature: Equatable {
         let revealedCount: Int
@@ -188,6 +192,7 @@ struct TimelinePlaybackView: View {
                     // pictures now.
                     frameCache.clear()
                     lastCaptureSignature = nil
+                    lastCaptureAt = .distantPast
                     let attributed = Self.attributedVisitPoints(from: visitedPlaces)
                     // Stops sit where the user first entered each region,
                     // never at a region center (owner ruling, Nov 28
@@ -545,6 +550,7 @@ struct TimelinePlaybackView: View {
             // export must not reuse them for a video in the new one.
             frameCache.clear()
             lastCaptureSignature = nil
+            lastCaptureAt = .distantPast
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
@@ -566,7 +572,7 @@ struct TimelinePlaybackView: View {
             let clock = ContinuousClock()
             var last = clock.now
             // Perf tracing (feedback round, Nov 28 2026): one transaction per
-            // 300-tick window carrying the tick cost stats, so a phone run
+            // 600-tick window carrying the tick cost stats, so a phone run
             // shows what a playback frame actually costs in GlitchTip.
             var tickTx = PerfTrace.start(name: "footprint.playback.ticks", operation: "playback.tick")
             var tickCount = 0
@@ -578,7 +584,7 @@ struct TimelinePlaybackView: View {
             // export reuses the render the user just watched).
             var shownTime: Double? = nil
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(33))
+                try? await Task.sleep(for: .milliseconds(16))
                 guard !Task.isCancelled else { break }
                 let now = clock.now
                 let tickStart = Date()
@@ -594,7 +600,7 @@ struct TimelinePlaybackView: View {
                 // will need, so the pre-roll's warmth never runs out
                 // mid-journey. Fire-and-forget: the warmer dedups and
                 // caps itself, and playback never waits on it.
-                if tickCount % 30 == 0 {
+                if tickCount % 60 == 0 {
                     let aheadTime = playback.pacing.time(atPosition: playback.position)
                     let speed = playbackSpeed.rawValue
                     let plan = routePlan
@@ -604,7 +610,7 @@ struct TimelinePlaybackView: View {
                             within: 15 * speed, size: UIScreen.main.bounds.size)
                     }
                 }
-                if tickCount >= 300 {
+                if tickCount >= 600 {
                     tickTx?.set("ticks", tickCount)
                     tickTx?.set("tickAvgMs", tickTotal / Double(tickCount) * 1000)
                     tickTx?.set("tickMaxMs", tickMax * 1000)
@@ -620,7 +626,7 @@ struct TimelinePlaybackView: View {
                     // export too: the last frame is the one the export
                     // most wants to reuse.
                     try? await Task.sleep(for: .milliseconds(120))
-                    if let shownTime { captureLiveFrame(atPlaybackTime: shownTime) }
+                    if let shownTime { captureLiveFrame(atPlaybackTime: shownTime, force: true) }
                     isPlaying = false
                     break
                 }
@@ -640,8 +646,18 @@ struct TimelinePlaybackView: View {
     /// file it in the frame cache under the playback time it shows.
     /// Skipped while the drawn frame is unchanged since the last filed
     /// one (see `lastCaptureSignature`).
-    private func captureLiveFrame(atPlaybackTime time: Double) {
+    private func captureLiveFrame(atPlaybackTime time: Double, force: Bool = false) {
         guard let mapView = liveMapBox.mapView, mapView.bounds.width > 0 else { return }
+        // Throttled (playback smoothness, Dec 1 2026): a full-screen 2x
+        // drawHierarchy snapshot of the map is the play tick's largest
+        // cost by far, and while the camera travels the signature below
+        // changes on essentially every tick, so unthrottled capture ran
+        // it at the full tick rate and held playback at 5-10 fps. The
+        // export loses nothing at ~6 captures a second: its own dedup
+        // reuses one frame across a dwell, and its deterministic path
+        // re-renders any moment the cache lacks.
+        let now = Date()
+        guard force || now.timeIntervalSince(lastCaptureAt) >= 0.15 else { return }
         let signature = CaptureSignature(of: playback, region: mapView.region)
         guard signature != lastCaptureSignature else { return }
         let size = mapView.bounds.size
@@ -653,6 +669,7 @@ struct TimelinePlaybackView: View {
         }
         frameCache.store(image, atPlaybackTime: time)
         lastCaptureSignature = signature
+        lastCaptureAt = now
     }
 
     private func flagEmoji(for countryCode: String) -> String {
