@@ -23,7 +23,7 @@ private final class BoundaryStorage: @unchecked Sendable {
     /// Memoized exact-match results on a ~22 m grid, so repeated matching of the
     /// same area (location samples cluster tightly) skips the polygon scan
     /// entirely. Guarded by `cacheLock`; cleared wholesale when it outgrows its cap.
-    private struct CachedMatch {
+    struct CachedMatch {
         let result: GeoLocationMatcher.MatchResult?
     }
     private var matchCache: [Int64: CachedMatch] = [:]
