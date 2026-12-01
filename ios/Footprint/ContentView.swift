@@ -287,6 +287,8 @@ struct SettingsView: View {
     @State private var showingDeleteAccountAlert = false
     @State private var showingClearAllAlert = false
     @State private var isReprocessingBoundaries = false
+    @State private var isSendingRouteDiagnostics = false
+    @State private var routeDiagnosticsSendResult: String?
     @State private var rematchResult: RematchResult?
     @State private var showingRematchResult = false
     #if DEBUG
@@ -370,6 +372,55 @@ struct SettingsView: View {
                     } label: {
                         Label("Force Full Sync", systemImage: "arrow.triangle.2.circlepath")
                     }
+                }
+
+                // Diagnostics Section (Track B, Dec 2026): the playback
+                // route trace. Always recorded on device; the upload is
+                // opt-in and off by default. See RouteDiagnostics for the
+                // exact payload.
+                Section {
+                    Toggle(isOn: Binding(
+                        get: { AppSettings.shared.routeDiagnosticsUploadEnabled },
+                        set: { AppSettings.shared.routeDiagnosticsUploadEnabled = $0 }
+                    )) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Share Route Diagnostics")
+                            Text("Helps trace wrong jumps in playback")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Button {
+                        isSendingRouteDiagnostics = true
+                        routeDiagnosticsSendResult = nil
+                        Task {
+                            let sent = await RouteDiagnostics.sendStoredTraceNow()
+                            routeDiagnosticsSendResult = sent ? "Sent" : "Nothing to send yet, play the timeline once first"
+                            isSendingRouteDiagnostics = false
+                        }
+                    } label: {
+                        Label(isSendingRouteDiagnostics ? "Sending..." : "Send Route Diagnostics Now",
+                              systemImage: "waveform.path.ecg")
+                    }
+                    .disabled(isSendingRouteDiagnostics)
+
+                    if let routeDiagnosticsSendResult {
+                        Text(routeDiagnosticsSendResult)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if FileManager.default.fileExists(atPath: RouteTraceStore.fileURL.path) {
+                        ShareLink(item: RouteTraceStore.fileURL) {
+                            Label("Export Route Trace (this device)", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                } header: {
+                    Text("Diagnostics")
+                } footer: {
+                    Text("Playing the timeline saves a trace of the route on this device: every stop, the date it plays at and where that date came from, and the photo cluster or city that placed it. With sharing on, an anonymized copy (coordinates rounded to about 110 m, photo identifiers hashed, no names or photo content) is sent to Footprint support after playback. Off by default.")
+                        .font(.caption)
                 }
 
                 // Import Section

@@ -200,6 +200,11 @@ struct TimelinePlaybackView: View {
                             to: bareStops, points: attributed,
                             rings: RegionBoundaries.load(for: bareStops))
                     }
+                    // Route diagnostics (Dec 2026): freeze exactly what
+                    // built this route, so a wrong leg can be traced to
+                    // the record behind it. Stored on device; uploaded
+                    // only when the owner enabled it in Settings.
+                    RouteDiagnostics.record(stops: assigned, places: visitedPlaces, points: attributed)
                     return await PlaybackPrepare.run(PlaybackPrepare.Inputs(
                         stops: assigned,
                         visitPoints: attributed.map(\.plain),
@@ -676,7 +681,9 @@ struct TimelinePlaybackView: View {
                 coordinate: GeoPoint(latitude: city.latitude, longitude: city.longitude),
                 date: firstDates[id] ?? .distantPast,
                 countryCode: city.countryCode,
-                subdivisionKey: city.subdivisionCode)
+                subdivisionKey: city.subdivisionCode,
+                source: .city,
+                cityID: id)
         }
         points += PhotoLocationStore.shared.load().map { location in
             AttributedVisitPoint(
@@ -685,7 +692,12 @@ struct TimelinePlaybackView: View {
                 countryCode: location.countryCode,
                 subdivisionKey: location.countryCode.flatMap { code in
                     location.stateCode.map { "\(code)-\($0)" }
-                })
+                },
+                source: .photoCluster,
+                clusterGridKey: location.gridKey,
+                photoCount: location.photoCount,
+                firstAssetHash: location.photoAssetIDs.first.map(DiagnosticsHash.truncatedSHA256),
+                firstAssetID: location.photoAssetIDs.first)
         }
         return points
     }

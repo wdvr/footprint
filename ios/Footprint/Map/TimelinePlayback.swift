@@ -1,5 +1,11 @@
 import Foundation
 
+/// Where a timeline stop's date came from (see `TimelineStop.dateSource`).
+enum StopDateSource: String, Equatable, Sendable {
+    case visitedDate
+    case markedAt
+}
+
 /// One place appearing in timeline playback, in the order it was first visited.
 struct TimelineStop: Identifiable, Equatable, Sendable {
     let id: String
@@ -19,6 +25,12 @@ struct TimelineStop: Identifiable, Equatable, Sendable {
     /// places all share one coordinate still spanned real days.
     var spanDays: Int = 1
     var coordinate: GeoPoint?
+    /// Where `date` came from (route diagnostics, Dec 2026): the place's
+    /// recorded first-visit date, or the day the row was marked when it
+    /// carries none. A stop playing at its markedAt date is a stop whose
+    /// position in the route says "when it was entered", not "when it
+    /// happened", which is exactly the confusion the trace exists to name.
+    var dateSource: StopDateSource = .visitedDate
 
     var isCountry: Bool { regionType == VisitedPlace.RegionType.country.rawValue }
 
@@ -66,7 +78,8 @@ struct TimelineStop: Identifiable, Equatable, Sendable {
                         ? place.regionCode
                         : regionTypeToCountry[place.regionType] ?? place.regionCode,
                     weight: Self.stopWeight(for: place),
-                    spanDays: place.visitDuration ?? 1
+                    spanDays: place.visitDuration ?? 1,
+                    dateSource: place.visitedDate != nil ? .visitedDate : .markedAt
                 )
             }
             .sorted { ($0.date, $0.id) < ($1.date, $1.id) }
@@ -171,6 +184,12 @@ struct VisitPoint: Equatable, Sendable {
     let date: Date
 }
 
+/// Which evidence stream produced an `AttributedVisitPoint`.
+enum VisitPointSource: String, Equatable, Sendable {
+    case photoCluster
+    case city
+}
+
 /// A visit point with the region attribution its source carries: gazetteer
 /// cities know their country and subdivision ("US-CA"); photo clusters know
 /// their country and (where the rematch resolved it) their state code.
@@ -183,6 +202,23 @@ struct AttributedVisitPoint: Equatable, Sendable {
     var countryCode: String?
     /// "CC-SUB" key of the subdivision, when known.
     var subdivisionKey: String?
+    /// Provenance for route diagnostics (Dec 2026): which evidence stream
+    /// produced this point, and the record behind it, so a wrong point in
+    /// the playback route can be traced to the exact photo cluster or city.
+    /// All optional; points built outside the playback view carry none.
+    var source: VisitPointSource = .photoCluster
+    /// Photo cluster grid cell key (photo points only).
+    var clusterGridKey: String? = nil
+    /// Photos in the cluster (photo points only).
+    var photoCount: Int? = nil
+    /// Truncated SHA-256 of the cluster's first photo asset identifier:
+    /// upload-safe, the full identifier below never leaves the device.
+    var firstAssetHash: String? = nil
+    /// The cluster's first photo asset local identifier. ON DEVICE ONLY:
+    /// route diagnostics strips it from anything uploaded.
+    var firstAssetID: String? = nil
+    /// Gazetteer city id (city points only).
+    var cityID: String? = nil
 
     var plain: VisitPoint { VisitPoint(coordinate: coordinate, date: date) }
 }
