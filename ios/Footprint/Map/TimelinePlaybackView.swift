@@ -303,6 +303,25 @@ struct TimelinePlaybackView: View {
                         .shadow(radius: 4)
                 }
                 .accessibilityLabel("Close playback")
+
+                // Route trace export (owner request, Dec 1 2026): the
+                // trace is frozen at prepare time, so it can be shared
+                // at any point in playback, paused or playing, without
+                // watching the journey to the end. Same file and
+                // mechanism as the Settings export; the Settings toggle
+                // and the upload behaviour are untouched.
+                if FileManager.default.fileExists(atPath: RouteTraceStore.fileURL.path) {
+                    ShareLink(item: RouteTraceStore.fileURL) {
+                        Label("Export trace", systemImage: "square.and.arrow.up")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(.black.opacity(0.45), in: Capsule())
+                            .shadow(radius: 4)
+                    }
+                    .accessibilityLabel("Export route trace")
+                }
                 Spacer()
             }
 
