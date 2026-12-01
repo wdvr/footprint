@@ -130,6 +130,19 @@ struct TimelinePlaybackView: View {
         )
     }
 
+    /// Landmarks earned near the stop the journey is currently visiting,
+    /// promoted to full glyphs while the journey is there (see
+    /// LandmarkDisplaySelector). The journey camera never zooms past a
+    /// 10 degree span, so without this the city-tier sights (Taipei 101,
+    /// the Kremlin) could only ever stand as minimal dots during
+    /// playback, and the owner never saw a landmark (Dec 1 2026).
+    private var promotedLandmarkIDs: Set<String> {
+        guard let anchor = playback.latestStop?.coordinate else { return [] }
+        return Set(playback.visibleLandmarks()
+            .filter { $0.coordinate.distanceMeters(to: anchor) <= 30_000 }
+            .map(\.id))
+    }
+
     var body: some View {
         ZStack {
             // The map mounts only once the playback is prepared, at the
@@ -147,6 +160,7 @@ struct TimelinePlaybackView: View {
                     journeyTrail: playback.journeyTrail,
                     journeyTip: playback.journeyTip,
                     landmarks: playback.visibleLandmarks(),
+                    promotedLandmarkIDs: promotedLandmarkIDs,
                     entryFlags: playback.visibleEntryFlags,
                     journeyTrailMode: trailMode,
                     onMapViewReady: { mapView in liveMapBox.mapView = mapView },
@@ -197,17 +211,32 @@ struct TimelinePlaybackView: View {
                     lastCaptureSignature = nil
                     lastCaptureAt = .distantPast
                     let attributed = Self.attributedVisitPoints(from: visitedPlaces)
-                    // Stops sit where the user first entered each region,
-                    // never at a region center (owner ruling, Nov 28
-                    // 2026). See RegionEntryPoints. The attribution and
-                    // assignment stay on the main actor, as before; the
-                    // landmark index builds once, off it, in
-                    // PlaybackPrepare.
+                    // The route is the journey itself, bucketed from
+                    // the recorded points (JourneyRoute, Dec 1 2026):
+                    // every visited place on earth plays, not only the
+                    // countries with subdivision coverage, and stops sit
+                    // where the user actually went, never at a region
+                    // center (owner ruling, Nov 28 2026). A user with
+                    // no dated points at all keeps the place-row route:
+                    // RegionEntryPoints.resolveRoute dates its undated
+                    // stops by their entry evidence and drops the ones
+                    // with no dated evidence at all, so an undated
+                    // import batch cannot play at its markedAt instant.
+                    // The attribution and assignment stay on the main
+                    // actor, as before; the landmark index builds once,
+                    // off it, in PlaybackPrepare.
+                    let rings = RegionBoundaries.load(for: bareStops)
                     let assigned = PerfTrace.measure(name: "footprint.playback.prepare", operation: "playback.prepare") {
-                        RegionEntryPoints.assignCoordinates(
-                            to: bareStops, points: attributed,
-                            rings: RegionBoundaries.load(for: bareStops))
+                        let journey = JourneyRoute.stops(from: attributed, rings: rings)
+                        return journey.isEmpty
+                            ? RegionEntryPoints.resolveRoute(to: bareStops, points: attributed, rings: rings)
+                            : journey
                     }
+                    // Route diagnostics (Dec 2026): freeze exactly what
+                    // built this route, so a wrong leg can be traced to
+                    // the record behind it. Stored on device; uploaded
+                    // only when the owner enabled it in Settings.
+                    RouteDiagnostics.record(stops: assigned, places: visitedPlaces, points: attributed)
                     return await PlaybackPrepare.run(PlaybackPrepare.Inputs(
                         stops: assigned,
                         visitPoints: attributed.map(\.plain),
@@ -699,7 +728,9 @@ struct TimelinePlaybackView: View {
                 coordinate: GeoPoint(latitude: city.latitude, longitude: city.longitude),
                 date: firstDates[id] ?? .distantPast,
                 countryCode: city.countryCode,
-                subdivisionKey: city.subdivisionCode)
+                subdivisionKey: city.subdivisionCode,
+                source: .city,
+                cityID: id)
         }
         points += PhotoLocationStore.shared.load().map { location in
             AttributedVisitPoint(
@@ -708,7 +739,12 @@ struct TimelinePlaybackView: View {
                 countryCode: location.countryCode,
                 subdivisionKey: location.countryCode.flatMap { code in
                     location.stateCode.map { "\(code)-\($0)" }
-                })
+                },
+                source: .photoCluster,
+                clusterGridKey: location.gridKey,
+                photoCount: location.photoCount,
+                firstAssetHash: location.photoAssetIDs.first.map(DiagnosticsHash.truncatedSHA256),
+                firstAssetID: location.photoAssetIDs.first)
         }
         return points
     }

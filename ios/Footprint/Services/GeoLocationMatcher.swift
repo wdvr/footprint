@@ -190,7 +190,10 @@ final class GeoLocationMatcher {
                 }
 
                 return MatchResult(
-                    countryCode: country.id,
+                    // Canonical: the outlines call Taiwan "CN-TW";
+                    // every consumer downstream speaks "TW" (see
+                    // CountryCode, Dec 1 2026).
+                    countryCode: CountryCode.canonical(country.id),
                     countryName: country.name,
                     stateCode: stateCode,
                     stateName: stateName

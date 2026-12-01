@@ -224,4 +224,22 @@ final class LandmarkCatalogTests: XCTestCase {
                       "non-representative glyphs at NA framing: \(shown.filter { !isFarZoomGlyph($0) }.map(\.id))")
         assertNoPileUp(shown, latitudeDelta: 55, longitudeDelta: 60)
     }
+
+    /// Playback promotion (Dec 1 2026): a promoted landmark stands as a
+    /// glyph even at world zoom, where its city tier alone would make
+    /// it a dot; unpromoted, the same framing keeps it a dot. Playback
+    /// promotes the sights near the stop being visited, because the
+    /// journey camera never zooms close enough for city tier otherwise.
+    func testSelectorPromotionRaisesCityTierToGlyphAtWorldZoom() {
+        let sight = Landmark("promoteme", "Promoted Sight", "FR", nil, 10, 10, .dome, city: "Testville")
+        let center = GeoPoint(latitude: 10, longitude: 10)
+        let plain = LandmarkDisplaySelector.selection(
+            [sight], center: center, latitudeDelta: 120, longitudeDelta: 120)
+        XCTAssertTrue(plain.glyphs.isEmpty)
+        XCTAssertEqual(plain.dots.map(\.id), ["promoteme"])
+        let promoted = LandmarkDisplaySelector.selection(
+            [sight], center: center, latitudeDelta: 120, longitudeDelta: 120, promoted: ["promoteme"])
+        XCTAssertEqual(promoted.glyphs.map(\.id), ["promoteme"])
+        XCTAssertTrue(promoted.dots.isEmpty)
+    }
 }

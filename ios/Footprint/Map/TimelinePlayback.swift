@@ -1,5 +1,15 @@
 import Foundation
 
+/// Where a timeline stop's date came from (see `TimelineStop.dateSource`).
+enum StopDateSource: String, Equatable, Sendable {
+    case visitedDate
+    /// The place row carries no first-visit date; the stop plays at the
+    /// date of the visit point that planted it (route resolution in
+    /// `RegionEntryPoints.resolveRoute`, Dec 1 2026).
+    case entryPoint
+    case markedAt
+}
+
 /// One place appearing in timeline playback, in the order it was first visited.
 struct TimelineStop: Identifiable, Equatable, Sendable {
     let id: String
@@ -19,6 +29,15 @@ struct TimelineStop: Identifiable, Equatable, Sendable {
     /// places all share one coordinate still spanned real days.
     var spanDays: Int = 1
     var coordinate: GeoPoint?
+    /// Where `date` came from (route diagnostics, Dec 2026): the place's
+    /// recorded first-visit date; the date of the visit point that
+    /// planted the stop, when the row carries no date of its own (see
+    /// `RegionEntryPoints.resolveRoute`); or, before that resolution,
+    /// the day the row was marked. A stop playing at its markedAt date
+    /// is a stop whose position in the route says "when it was entered",
+    /// not "when it happened", which is exactly the confusion the trace
+    /// exists to name.
+    var dateSource: StopDateSource = .visitedDate
 
     var isCountry: Bool { regionType == VisitedPlace.RegionType.country.rawValue }
 
@@ -56,17 +75,24 @@ struct TimelineStop: Identifiable, Equatable, Sendable {
                         || regionTypeToCountry[place.regionType] != nil)
             }
             .map { place in
-                TimelineStop(
-                    id: "\(place.regionType):\(place.regionCode)",
+                // Country rows speak the canonical code (see CountryCode):
+                // a row the boundary matcher planted as "CN-TW" and a row
+                // sync planted as "TW" are the same place and must dedupe
+                // into one stop here even before the data migration runs.
+                let isCountry = place.regionType == VisitedPlace.RegionType.country.rawValue
+                let regionCode = isCountry ? CountryCode.canonical(place.regionCode) : place.regionCode
+                return TimelineStop(
+                    id: "\(place.regionType):\(regionCode)",
                     date: place.visitedDate ?? place.markedAt,
                     regionType: place.regionType,
-                    regionCode: place.regionCode,
+                    regionCode: regionCode,
                     regionName: place.regionName,
-                    countryCode: place.regionType == VisitedPlace.RegionType.country.rawValue
-                        ? place.regionCode
+                    countryCode: isCountry
+                        ? regionCode
                         : regionTypeToCountry[place.regionType] ?? place.regionCode,
                     weight: Self.stopWeight(for: place),
-                    spanDays: place.visitDuration ?? 1
+                    spanDays: place.visitDuration ?? 1,
+                    dateSource: place.visitedDate != nil ? .visitedDate : .markedAt
                 )
             }
             .sorted { ($0.date, $0.id) < ($1.date, $1.id) }
@@ -171,6 +197,12 @@ struct VisitPoint: Equatable, Sendable {
     let date: Date
 }
 
+/// Which evidence stream produced an `AttributedVisitPoint`.
+enum VisitPointSource: String, Equatable, Sendable {
+    case photoCluster
+    case city
+}
+
 /// A visit point with the region attribution its source carries: gazetteer
 /// cities know their country and subdivision ("US-CA"); photo clusters know
 /// their country and (where the rematch resolved it) their state code.
@@ -183,6 +215,23 @@ struct AttributedVisitPoint: Equatable, Sendable {
     var countryCode: String?
     /// "CC-SUB" key of the subdivision, when known.
     var subdivisionKey: String?
+    /// Provenance for route diagnostics (Dec 2026): which evidence stream
+    /// produced this point, and the record behind it, so a wrong point in
+    /// the playback route can be traced to the exact photo cluster or city.
+    /// All optional; points built outside the playback view carry none.
+    var source: VisitPointSource = .photoCluster
+    /// Photo cluster grid cell key (photo points only).
+    var clusterGridKey: String? = nil
+    /// Photos in the cluster (photo points only).
+    var photoCount: Int? = nil
+    /// Truncated SHA-256 of the cluster's first photo asset identifier:
+    /// upload-safe, the full identifier below never leaves the device.
+    var firstAssetHash: String? = nil
+    /// The cluster's first photo asset local identifier. ON DEVICE ONLY:
+    /// route diagnostics strips it from anything uploaded.
+    var firstAssetID: String? = nil
+    /// Gazetteer city id (city points only).
+    var cityID: String? = nil
 
     var plain: VisitPoint { VisitPoint(coordinate: coordinate, date: date) }
 }
@@ -210,46 +259,236 @@ struct RegionRings: Equatable, Sendable {
 /// in its region keeps a nil coordinate: the trail, flags and camera skip
 /// it, and the region still fills and counts when its stop reveals.
 enum RegionEntryPoints {
-    static func assignCoordinates(to stops: [TimelineStop], points: [AttributedVisitPoint],
-                                  rings: RegionRings) -> [TimelineStop] {
-        // Dated evidence first, earliest first; undated evidence last.
-        let ordered = points.sorted { a, b in
+    /// The one ordering every entry-point consumer shares: dated
+    /// evidence first, earliest first; undated evidence last (an
+    /// undated point's location is real but its place in the entry
+    /// order is unknown).
+    private static func ordered(_ points: [AttributedVisitPoint]) -> [AttributedVisitPoint] {
+        points.sorted { a, b in
             let aUndated = a.date == .distantPast, bUndated = b.date == .distantPast
             if aUndated != bUndated { return !aUndated }
             return a.date < b.date
         }
+    }
+
+    static func assignCoordinates(to stops: [TimelineStop], points: [AttributedVisitPoint],
+                                  rings: RegionRings) -> [TimelineStop] {
+        let ordered = ordered(points)
         return stops.map { stop in
             var stop = stop
-            stop.coordinate = firstEntry(for: stop, in: ordered, rings: rings)
+            stop.coordinate = entryPoint(for: stop, in: ordered, rings: rings)?.coordinate
             return stop
         }
     }
 
-    private static func firstEntry(for stop: TimelineStop, in points: [AttributedVisitPoint],
-                                   rings: RegionRings) -> GeoPoint? {
+    /// The route playback actually plays: coordinates planted exactly
+    /// as in `assignCoordinates`, and the stops dated by the evidence
+    /// that planted them.
+    ///
+    /// A stop whose place carries a recorded first-visit date plays at
+    /// that date, located or not. A stop with NO recorded date used to
+    /// play at the day its row was marked: for rows created by an
+    /// import or a sync that day is bookkeeping, not a visit, so a
+    /// batch of undated rows all landed on one instant at the end of
+    /// the timeline and the route teleported between them (the owner's
+    /// trace, Dec 1 2026: eight stops at 2026-03-16T03:06:51Z). Such a
+    /// stop now plays at the date of the point that planted it, the
+    /// same earliest attributed-or-contained evidence; and a stop with
+    /// no dated evidence at all (no entry point, or only undated
+    /// points) does not play: there is no evidence it was ever visited
+    /// at a point in time. The place still counts everywhere else
+    /// (places, stats, medals); this is the playback route only. The
+    /// result is re-sorted by (date, id), the builder's own order.
+    static func resolveRoute(to stops: [TimelineStop], points: [AttributedVisitPoint],
+                             rings: RegionRings) -> [TimelineStop] {
+        let ordered = ordered(points)
+        var resolved: [TimelineStop] = []
+        resolved.reserveCapacity(stops.count)
+        for var stop in stops {
+            let entry = entryPoint(for: stop, in: ordered, rings: rings)
+            stop.coordinate = entry?.coordinate
+            if stop.dateSource == .markedAt {
+                guard let entry = entry, entry.date != .distantPast else { continue }
+                stop = TimelineStop(
+                    id: stop.id, date: entry.date, regionType: stop.regionType,
+                    regionCode: stop.regionCode, regionName: stop.regionName,
+                    countryCode: stop.countryCode, weight: stop.weight,
+                    spanDays: stop.spanDays, coordinate: stop.coordinate,
+                    dateSource: .entryPoint)
+            }
+            resolved.append(stop)
+        }
+        return resolved.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
+    }
+
+    /// The point that plants `stop`: first by the attribution the
+    /// point carries, then by containment in the region's boundary
+    /// rings for points without attribution.
+    private static func entryPoint(for stop: TimelineStop, in points: [AttributedVisitPoint],
+                                   rings: RegionRings) -> AttributedVisitPoint? {
         if stop.isCountry {
             if let attributed = points.first(where: { $0.countryCode == stop.countryCode }) {
-                return attributed.coordinate
+                return attributed
             }
             let regionRings = rings.countries[stop.countryCode] ?? []
-            return points.first { point in regionRings.contains { GeoPoint.contains(point.coordinate, in: $0) } }?.coordinate
+            return points.first { point in regionRings.contains { GeoPoint.contains(point.coordinate, in: $0) } }
         }
         let key = "\(stop.countryCode)-\(stop.regionCode)"
         if let attributed = points.first(where: { $0.subdivisionKey == key }) {
-            return attributed.coordinate
+            return attributed
         }
         let regionRings = rings.subdivisions[key] ?? []
-        return points.first { point in regionRings.contains { GeoPoint.contains(point.coordinate, in: $0) } }?.coordinate
+        return points.first { point in regionRings.contains { GeoPoint.contains(point.coordinate, in: $0) } }
     }
 }
 
-/// Flag emoji for an ISO country code (regional indicator pair).
+/// The one country-code mapping for the whole app (Dec 1 2026). Data
+/// sources disagree on a few codes: the bundled boundary outlines call
+/// Taiwan "CN-TW" (its dataset files it under China), while ISO, the
+/// gazetteer, sync and the backend all call it "TW". Left unmapped, one
+/// place split into two rows with two flags, and the flag builder turned
+/// "CN-TW" into a China flag, a junk scalar and a Taiwan flag in a
+/// single label. Every boundary that produces or consumes a country
+/// code (matcher, photo store, place rows, stops, flags) canonicalizes
+/// through here, so a place is one code everywhere. Hong Kong and Macao
+/// need no entry: the outlines already use their ISO codes "HK"/"MO".
+enum CountryCode {
+    private static let aliases: [String: String] = [
+        "CN-TW": "TW",
+    ]
+
+    static func canonical(_ code: String) -> String {
+        let upper = code.uppercased()
+        return aliases[upper] ?? upper
+    }
+}
+
+/// Flag emoji for an ISO country code (regional indicator pair). The
+/// code is canonicalized first, and anything that is not exactly two
+/// ASCII letters yields NO flag at all: a place must never render a
+/// question-mark or garbage flag (Dec 1 2026).
 enum CountryFlag {
     static func emoji(for countryCode: String) -> String {
-        countryCode.uppercased().unicodeScalars
+        let code = CountryCode.canonical(countryCode)
+        guard code.count == 2, code.unicodeScalars.allSatisfy({ $0.isASCII && CharacterSet.uppercaseLetters.contains($0) }) else {
+            return ""
+        }
+        return code.unicodeScalars
             .compactMap { UnicodeScalar(127_397 + $0.value) }
             .map(String.init)
             .joined()
+    }
+}
+
+/// The playback route as the journey actually happened (Dec 1 2026):
+/// built from the recorded visit points themselves (photo clusters and
+/// gazetteer cities), never from the place-row list, so a visited place
+/// anywhere on earth produces a stop whether or not the app ships
+/// subdivision boundaries for its country. (Australia has no state
+/// boundaries in the app, so Western Australia never existed as a stop
+/// and the owner's whole 2011 trip, Perth and Port Hedland alike,
+/// played as one Perth dot.) Points are bucketed into place-visits:
+/// walking the dated points in time order, a point joins the open visit
+/// when it lands within `mergeRadiusMeters` of the visit's first point
+/// and within `maxGapDays` of the visit's previous point; otherwise it
+/// opens a new visit. One stop per visit, dated by its first point, so
+/// the route is chronological by construction, close clusters merge,
+/// and a return to a place plays as a new arrival instead of a
+/// flip-flop. Undated points cannot be ordered and plant nothing, the
+/// same evidence rule `RegionEntryPoints.resolveRoute` applies to
+/// place rows. VisitedPlace subdivision rows stay what they are good
+/// at (labels, stats, medals); the route no longer depends on them.
+enum JourneyRoute {
+    static let mergeRadiusMeters: Double = 75_000
+    static let maxGapDays: Double = 45
+
+    static func stops(from points: [AttributedVisitPoint], rings: RegionRings) -> [TimelineStop] {
+        let dated = points
+            .filter { $0.date != .distantPast }
+            .sorted { ($0.date, $0.clusterGridKey ?? $0.cityID ?? "") < ($1.date, $1.clusterGridKey ?? $1.cityID ?? "") }
+        var buckets: [[AttributedVisitPoint]] = []
+        for point in dated {
+            if let open = buckets.last, let anchor = open.first, let previous = open.last,
+               anchor.coordinate.distanceMeters(to: point.coordinate) <= mergeRadiusMeters,
+               point.date.timeIntervalSince(previous.date) <= maxGapDays * 86_400 {
+                buckets[buckets.count - 1].append(point)
+            } else {
+                buckets.append([point])
+            }
+        }
+        var stops: [TimelineStop] = []
+        var enteredCountries = Set<String>()
+        for (index, bucket) in buckets.enumerated() {
+            guard let first = bucket.first, let last = bucket.last else { continue }
+            guard let country = country(of: first, rings: rings) else { continue }
+            let spanDays = max(1, Int(last.date.timeIntervalSince(first.date) / 86_400) + 1)
+            var weight = enteredCountries.contains(country) ? 1.0 : 1.75
+            weight += min(0.8, Double(spanDays - 1) * 0.08)
+            enteredCountries.insert(country)
+            stops.append(stop(for: bucket, country: country, index: index,
+                              spanDays: spanDays, weight: min(3.5, weight)))
+        }
+        return stops
+    }
+
+    /// The visit's country: the entry point's own attribution,
+    /// canonicalized; for an unattributed point, the country outline
+    /// containing it (the rings are keyed by canonical code already,
+    /// see RegionBoundaries). A point with neither plants no stop: its
+    /// place cannot be named.
+    private static func country(of point: AttributedVisitPoint, rings: RegionRings) -> String? {
+        if let attributed = point.countryCode {
+            return CountryCode.canonical(attributed)
+        }
+        return rings.countries.first { entry in
+            entry.value.contains { GeoPoint.contains(point.coordinate, in: $0) }
+        }.map { CountryCode.canonical($0.key) }
+    }
+
+    private static func stop(for bucket: [AttributedVisitPoint], country: String, index: Int,
+                             spanDays: Int, weight: Double) -> TimelineStop {
+        let first = bucket[0]
+        let id = "visit:\(country):\(Int(first.date.timeIntervalSince1970)):\(index)"
+        // US and Canadian state fills key off subdivision stops (see
+        // TimelinePlayback.visibleStateCodes), so a visit whose entry
+        // point carries a US/CA subdivision keeps that shape; every
+        // other visit is a country stop standing at the place itself.
+        if let key = first.subdivisionKey, key.hasPrefix("\(country)-") {
+            let code = String(key.dropFirst(country.count + 1))
+            let type = country == "US" ? VisitedPlace.RegionType.usState.rawValue
+                : country == "CA" ? VisitedPlace.RegionType.canadianProvince.rawValue : nil
+            if let type {
+                return TimelineStop(
+                    id: id, date: first.date, regionType: type, regionCode: code,
+                    regionName: subdivisionName(country: country, code: code) ?? label(for: first, country: country),
+                    countryCode: country, weight: weight, spanDays: spanDays,
+                    coordinate: first.coordinate, dateSource: .entryPoint)
+            }
+        }
+        return TimelineStop(
+            id: id, date: first.date,
+            regionType: VisitedPlace.RegionType.country.rawValue, regionCode: country,
+            regionName: label(for: first, country: country),
+            countryCode: country, weight: weight, spanDays: spanDays,
+            coordinate: first.coordinate, dateSource: .entryPoint)
+    }
+
+    /// The name the arrivals ticker shows for a visit: the gazetteer
+    /// city when the entry point is one, else the subdivision name,
+    /// else the country name.
+    private static func label(for point: AttributedVisitPoint, country: String) -> String {
+        if let cityID = point.cityID, let city = CityGazetteer.bundled?.city(id: cityID) {
+            return city.name
+        }
+        if let key = point.subdivisionKey, key.hasPrefix("\(country)-"),
+           let name = subdivisionName(country: country, code: String(key.dropFirst(country.count + 1))) {
+            return name
+        }
+        return GeographicData.countries.first { $0.id == country }?.name ?? country
+    }
+
+    private static func subdivisionName(country: String, code: String) -> String? {
+        GeographicData.states(for: country).first { $0.id == code }?.name
     }
 }
 

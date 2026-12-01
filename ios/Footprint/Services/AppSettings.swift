@@ -23,6 +23,7 @@ final class AppSettings {
         static let stateTrackingCountries = "stateTrackingCountries"
         static let countiesEnabled = "countiesEnabled"
         static let playbackTrailMode = "playbackTrailMode"
+        static let routeDiagnosticsUploadEnabled = "routeDiagnosticsUploadEnabled"
         static let homeCountryCode = "homeCountryCode"
     }
 
@@ -64,6 +65,20 @@ final class AppSettings {
     /// `countiesEnabled` for code off the main actor (visit pipeline resolver, photo import).
     nonisolated static var isCountiesEnabled: Bool {
         UserDefaults.standard.bool(forKey: Keys.countiesEnabled)
+    }
+
+    // MARK: - Route Diagnostics
+
+    /// Route diagnostics upload (Track B, Dec 2026): when ON, the
+    /// anonymized playback-route trace (stop dates and their sources, the
+    /// photo clusters or cities behind each stop, coordinates rounded to
+    /// ~110 m, photo identifiers hashed) is sent to the Footprint backend
+    /// as a feedback item after playback is prepared, so a wrong route leg
+    /// can be traced to the record behind it. OFF by default for everyone;
+    /// the trace itself is always kept on device only. See
+    /// `RouteDiagnostics` for exactly what leaves the phone.
+    var routeDiagnosticsUploadEnabled: Bool = UserDefaults.standard.bool(forKey: Keys.routeDiagnosticsUploadEnabled) {
+        didSet { defaults.set(routeDiagnosticsUploadEnabled, forKey: Keys.routeDiagnosticsUploadEnabled) }
     }
 
     // MARK: - Country Tracking Mode
