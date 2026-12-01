@@ -221,7 +221,7 @@ final class GeoLocationMatcher {
     /// span much of the world; for those, skipping the rect check keeps the
     /// renderer's verdict authoritative, exactly as before this optimization.
     private static nonisolated func isSelective(_ rect: MKMapRect) -> Bool {
-        rect.size.width < MKMapSizeWorld.width / 2
+        rect.size.width < MKMapSize.world.width / 2
     }
 
     /// Check if a point is inside a multi-polygon. The bounding-rect test rejects
