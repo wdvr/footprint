@@ -528,18 +528,30 @@ final class FrameJobPump: @unchecked Sendable {
     /// Queue one rendered frame. Suspends while the queue is full.
     /// Returns false when the pump is closed or an earlier frame failed
     /// (the producer must stop and let `drain()` surface the error).
-    func submit(image: UIImage, presentationTime: CMTime, isFinalFrame: Bool) async -> Bool {
-        await submit(.image(image, presentationTime, isFinalFrame))
+    /// Deliberately NOT async: the queueing itself (permit + chain
+    /// link) is synchronous bookkeeping, so a producer handing frames
+    /// over from a task the caller is about to cancel is never itself
+    /// suspended mid-handoff. Waiting for queue room happens in
+    /// `awaitRoom()`, which the producer awaits BETWEEN frames.
+    func submit(image: UIImage, presentationTime: CMTime, isFinalFrame: Bool) -> Bool {
+        submit(.image(image, presentationTime, isFinalFrame))
     }
 
     /// Queue one cache-reused frame (decoded on the encoder actor).
-    func submit(cachedFrameAt url: URL, presentationTime: CMTime, isFinalFrame: Bool) async -> Bool {
-        await submit(.cached(url, presentationTime, isFinalFrame))
+    func submit(cachedFrameAt url: URL, presentationTime: CMTime, isFinalFrame: Bool) -> Bool {
+        submit(.cached(url, presentationTime, isFinalFrame))
     }
 
-    private func submit(_ job: Job) async -> Bool {
+    /// Suspend until the queue has room for one more frame (or the pump
+    /// closes). Producers call this once per frame, before producing it,
+    /// so the cancellation of their own task can land here, between
+    /// frames, instead of inside a frame handoff.
+    func awaitRoom() async -> Bool {
+        await semaphore.acquire()
+    }
+
+    private func submit(_ job: Job) -> Bool {
         guard failure.error == nil else { return false }
-        guard await semaphore.acquire() else { return false }
         let previous = chain
         let encoder = self.encoder
         let failure = self.failure
@@ -1037,6 +1049,11 @@ final class PlaybackVideoExporter: ObservableObject {
             if context.token.isCancelled || Task.isCancelled {
                 throw PlaybackFrameEncoder.Cancelled()
             }
+            // Backpressure lives here, between frames: waiting for
+            // queue room is the loop's regular suspension, and the one
+            // a cancellation of this task lands in, never a frame
+            // handoff (the pump's submit is synchronous).
+            guard await pump.awaitRoom() else { throw PlaybackFrameEncoder.Cancelled() }
             let globalFrame = segment.frameStart + local
             let targetTime = context.plan.playbackTime(atFrame: globalFrame)
             let isFinalFrame = globalFrame == context.plan.frameCount - 1
@@ -1048,9 +1065,9 @@ final class PlaybackVideoExporter: ObservableObject {
                 // The frame the user already watched, reused as-is.
                 // Decode, branding and the append all happen on the
                 // encoder actor, not here.
-                submitted = await pump.submit(cachedFrameAt: cachedURL,
-                                              presentationTime: presentationTime,
-                                              isFinalFrame: isFinalFrame)
+                submitted = pump.submit(cachedFrameAt: cachedURL,
+                                        presentationTime: presentationTime,
+                                        isFinalFrame: isFinalFrame)
                 if submitted { context.cacheHits += 1 }
             }
             if !submitted {
@@ -1080,8 +1097,8 @@ final class PlaybackVideoExporter: ObservableObject {
                     lane.lastSignature = signature
                     lane.lastRawImage = raw
                 }
-                let accepted = await pump.submit(image: raw, presentationTime: presentationTime,
-                                                 isFinalFrame: isFinalFrame)
+                let accepted = pump.submit(image: raw, presentationTime: presentationTime,
+                                           isFinalFrame: isFinalFrame)
                 if !accepted { throw PlaybackFrameEncoder.Cancelled() }
             }
             context.noteFrameWritten()
@@ -1247,7 +1264,19 @@ final class PlaybackVideoExporter: ObservableObject {
         host.view.setNeedsLayout()
         host.view.layoutIfNeeded()
         // Let the first region apply and the first tiles start painting.
-        try? await Task.sleep(for: .milliseconds(600))
+        // The wait is sliced so a cancellation lands inside it instead
+        // of behind it: the lanes' segment starts carry their own
+        // boosted settles for cold regions, and a cancel during setup
+        // must not wait out the full beat per lane (the cancel-latency
+        // regression test caught exactly that: two lanes, two 600 ms
+        // setup sleeps, cancel at 300 ms landed at 1.05 s).
+        var waited = 0
+        while waited < 600 {
+            if cancelToken.isCancelled || Task.isCancelled { break }
+            let slice = min(50, 600 - waited)
+            try? await Task.sleep(for: .milliseconds(slice))
+            waited += slice
+        }
         lane.mapView = findMapView(in: host.view)
         return lane.mapView
     }
