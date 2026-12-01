@@ -71,6 +71,7 @@ struct FootprintApp: App {
             #endif
 
             SubdivisionCodeMigration.run(in: container.mainContext)
+            CountryCodeMigration.run(in: container.mainContext)
             VisitPipeline.shared.configure(container: container)
             // Counties arrived after samples were recorded: derive county visits from them once.
             if AppSettings.isCountiesEnabled, let countyData = CountyIndex.shared?.source {

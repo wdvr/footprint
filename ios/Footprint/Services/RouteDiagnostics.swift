@@ -59,7 +59,9 @@ struct RouteTraceStop: Codable, Equatable, Sendable {
     /// The date the stop plays at.
     var date: Date
     /// "visitedDate" when the place row carries a first-visit date,
-    /// "markedAt" when playback fell back to the day the row was marked.
+    /// "entryPoint" when the stop plays at the date of the visit point
+    /// that planted it (the row itself is undated), "markedAt" when
+    /// playback fell back to the day the row was marked.
     var dateSource: String
     /// The place row behind the stop, as recorded (nil fields = not set).
     var placeVisitedDate: Date?

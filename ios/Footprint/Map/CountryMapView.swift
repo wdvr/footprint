@@ -611,12 +611,20 @@ enum LandmarkDisplaySelector {
 
     /// The glyph selection alone (the form most callers and tests want).
     static func select(_ landmarks: [Landmark], center: GeoPoint,
-                       latitudeDelta: Double, longitudeDelta: Double) -> [Landmark] {
-        selection(landmarks, center: center, latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta).glyphs
+                       latitudeDelta: Double, longitudeDelta: Double,
+                       promoted: Set<String> = []) -> [Landmark] {
+        selection(landmarks, center: center, latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta,
+                  promoted: promoted).glyphs
     }
 
+    /// `promoted` landmarks (playback only, Dec 1 2026) stand as glyphs
+    /// at any zoom and seat before everything else: they are the sights
+    /// at the place the journey is currently visiting, and the playback
+    /// camera's 10 degree floor would otherwise keep every city-tier
+    /// sight a dot for the whole show.
     static func selection(_ landmarks: [Landmark], center: GeoPoint,
-                          latitudeDelta: Double, longitudeDelta: Double) -> Selection {
+                          latitudeDelta: Double, longitudeDelta: Double,
+                          promoted: Set<String> = []) -> Selection {
         guard latitudeDelta > 0, longitudeDelta > 0 else { return Selection() }
         let maxTier: Landmark.Tier = latitudeDelta > countryOnlySpan ? .country
             : (latitudeDelta > subdivisionSpan ? .subdivision : .city)
@@ -632,6 +640,8 @@ enum LandmarkDisplaySelector {
         /// design; see the type doc for the flipping bug this fixes.
         let catalogOrder = Dictionary(uniqueKeysWithValues: landmarks.enumerated().map { ($0.element.id, $0.offset) })
         func priority(_ a: Landmark, _ b: Landmark) -> Bool {
+            let aPromoted = promoted.contains(a.id), bPromoted = promoted.contains(b.id)
+            if aPromoted != bPromoted { return aPromoted }
             if a.tier != b.tier { return a.tier < b.tier }
             return (catalogOrder[a.id] ?? 0) < (catalogOrder[b.id] ?? 0)
         }
@@ -661,6 +671,7 @@ enum LandmarkDisplaySelector {
         // gate, so at the full-US view every state representative (Mount
         // Rushmore among them) vanished and only country-tier icons stood.
         func eligible(_ landmark: Landmark) -> Bool {
+            if promoted.contains(landmark.id) { return true }
             if landmark.tier <= maxTier { return true }
             if landmark.isCapitalCity, cityReps[cityKey(landmark)]?.id == landmark.id { return true }
             if let sub = landmark.subdivisionCode,
@@ -960,6 +971,11 @@ struct CountryMapView: UIViewRepresentable {
     var journeyTip: GeoPoint? = nil
     /// Timeline playback: landmarks to stand on the map.
     var landmarks: [Landmark] = []
+    /// Timeline playback: landmarks promoted to full glyphs regardless
+    /// of the zoom tier gates (the sights near the stop the journey is
+    /// visiting; see LandmarkDisplaySelector). Only the playback view
+    /// passes any; the main map leaves it empty and behaves as before.
+    var promotedLandmarkIDs: Set<String> = []
     /// Timeline playback: entry flags for the timeline entries revealed so far.
     var entryFlags: [EntryFlag] = []
     /// Timeline playback: whether the settled trail keeps full strength or
@@ -1163,7 +1179,7 @@ struct CountryMapView: UIViewRepresentable {
         private var entryFlagAnnotations: [Int: EntryFlagAnnotation] = [:]
         /// The last landmark selection and the inputs it was computed from;
         /// see `LandmarkSelectionQuantizer` for when it is recomputed.
-        private var landmarkSelectionCache: (inputIDs: [String], center: GeoPoint,
+        private var landmarkSelectionCache: (inputIDs: [String], promotedIDs: Set<String>, center: GeoPoint,
                                              latitudeDelta: Double, longitudeDelta: Double,
                                              selection: LandmarkDisplaySelector.Selection)?
 
@@ -1641,8 +1657,10 @@ struct CountryMapView: UIViewRepresentable {
             let region = mapView.region
             let center = GeoPoint(latitude: region.center.latitude, longitude: region.center.longitude)
             let inputIDs = landmarks.map(\.id)
+            let promotedIDs = parent.promotedLandmarkIDs
             let selection: LandmarkDisplaySelector.Selection
             if let cache = landmarkSelectionCache, cache.inputIDs == inputIDs,
+               cache.promotedIDs == promotedIDs,
                !LandmarkSelectionQuantizer.shouldRecompute(
                     cachedCenter: cache.center, cachedLatitudeDelta: cache.latitudeDelta,
                     cachedLongitudeDelta: cache.longitudeDelta, center: center,
@@ -1654,9 +1672,10 @@ struct CountryMapView: UIViewRepresentable {
                     landmarks,
                     center: center,
                     latitudeDelta: region.span.latitudeDelta,
-                    longitudeDelta: region.span.longitudeDelta
+                    longitudeDelta: region.span.longitudeDelta,
+                    promoted: promotedIDs
                 )
-                landmarkSelectionCache = (inputIDs, center, region.span.latitudeDelta,
+                landmarkSelectionCache = (inputIDs, promotedIDs, center, region.span.latitudeDelta,
                                           region.span.longitudeDelta, selection)
                 tx?.set("candidates", landmarks.count)
                 tx?.set("shown", selection.glyphs.count)
