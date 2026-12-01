@@ -52,6 +52,7 @@ targets:
     sources:
       - Footprint
     dependencies:
+      - target: FootprintWidget
       - package: firebase-ios-sdk
         product: FirebaseAnalytics
       - package: firebase-ios-sdk
@@ -88,6 +89,24 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+  FootprintWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - FootprintWidget
+      - Footprint/Map/PlaybackExportActivity.swift
+    settings:
+      base:
+        INFOPLIST_FILE: FootprintWidget/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.wouterdevriendt.footprint.widget
+        CODE_SIGN_ENTITLEMENTS: FootprintWidget/FootprintWidget.entitlements
+        MARKETING_VERSION: "2.2.1"
+        CURRENT_PROJECT_VERSION: "2026111801"
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
         TARGETED_DEVICE_FAMILY: "1,2"
 
   FootprintTests:
