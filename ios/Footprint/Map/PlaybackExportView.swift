@@ -20,6 +20,9 @@ struct PlaybackExportSheet: View {
     @State private var speed: PlaybackSpeed
     @State private var showShare = false
     @State private var saveState: SaveState = .idle
+    /// Bumped when the saved job is discarded, so the saved-progress
+    /// note below recomputes (Track C).
+    @State private var savedJobTick = 0
 
     private enum SaveState { case idle, saving, saved, failed }
 
@@ -45,6 +48,8 @@ struct PlaybackExportSheet: View {
                 switch exporter.phase {
                 case .rendering:
                     renderingState
+                case .paused:
+                    pausedState
                 case .finished(let url):
                     finishedState(url: url)
                 case .failed(let message):
@@ -93,6 +98,17 @@ struct PlaybackExportSheet: View {
                     .foregroundStyle(.secondary)
             }
 
+            if let saved = savedProgress {
+                Text("An earlier export of this journey reached \(Int((saved * 100).rounded()))%. Exporting picks up from there.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Button("Start over from the beginning", role: .destructive) {
+                    discardSavedJob()
+                }
+                .font(.subheadline)
+            }
+
             Button {
                 startExport()
             } label: {
@@ -116,7 +132,40 @@ struct PlaybackExportSheet: View {
                     .monospacedDigit()
             }
             .progressViewStyle(.linear)
+            Text("You can close this sheet and keep using Footprint. Progress shows in the Dynamic Island, and if the export is interrupted it resumes where it stopped.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
             Button("Cancel", role: .destructive) { exporter.cancel() }
+        }
+    }
+
+    private var pausedState: some View {
+        VStack(spacing: 16) {
+            Label("Export paused", systemImage: "pause.circle.fill")
+                .font(.headline)
+                .foregroundStyle(.orange)
+            Text("Your progress is saved at \(Int((exporter.progress * 100).rounded()))%. Resume any time; nothing is lost.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button {
+                startExport()
+            } label: {
+                Label("Resume export", systemImage: "play.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            Button {
+                discardSavedJob()
+                startExport()
+            } label: {
+                Label("Start over", systemImage: "arrow.counterclockwise")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
         }
     }
 
@@ -176,6 +225,12 @@ struct PlaybackExportSheet: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+            if let saved = savedProgress {
+                Text("Your progress is saved at \(Int((saved * 100).rounded()))%. Trying again picks up from there.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
             Button {
                 startExport()
             } label: {
@@ -184,10 +239,36 @@ struct PlaybackExportSheet: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
+            if savedProgress != nil {
+                Button {
+                    discardSavedJob()
+                    startExport()
+                } label: {
+                    Label("Start over", systemImage: "arrow.counterclockwise")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+            }
         }
     }
 
     // MARK: - Actions
+
+    /// The saved progress of an interrupted export with the sheet's
+    /// current settings, if any (Track C: exports render in resumable
+    /// segments now, so an interruption is a pause, not a restart).
+    private var savedProgress: Double? {
+        _ = savedJobTick
+        return exporter.savedProgress(playback: playback, speed: speed,
+                                      trailMode: trailMode, size: mapSize, scale: 2)
+    }
+
+    private func discardSavedJob() {
+        exporter.discardSavedExport(playback: playback, speed: speed,
+                                    trailMode: trailMode, size: mapSize, scale: 2)
+        savedJobTick += 1
+    }
 
     private func startExport() {
         saveState = .idle

@@ -17,7 +17,10 @@ struct TimelinePlaybackView: View {
     @State private var selectedCountry: String? = nil
     @State private var centerOnUserLocation = false
     @State private var playTask: Task<Void, Never>?
-    @StateObject private var exporter = PlaybackVideoExporter()
+    // The exporter is owned app-wide (Track C, Dec 1 2026): leaving this
+    // screen no longer cancels a running export, and its progress lives
+    // in the Dynamic Island while it runs in the background.
+    @ObservedObject private var exporter = PlaybackExportCenter.shared.exporter
     @State private var showExportSheet = false
     /// The frames this playback renders while the user watches, kept so
     /// the video export can reuse them instead of re-rendering the whole
@@ -233,7 +236,10 @@ struct TimelinePlaybackView: View {
         }
         .onDisappear {
             pausePlayback()
-            exporter.cancel()
+            // A running export is NOT cancelled here anymore (Track C):
+            // it belongs to the app now, keeps rendering in the
+            // background, and resumes from its saved segments if the
+            // system interrupts it.
             preroll.stop()
         }
         .sheet(isPresented: $showExportSheet) {

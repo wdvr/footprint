@@ -31,6 +31,8 @@ struct FootprintApp: App {
         let isUITesting = CommandLine.arguments.contains("-UITestingMode")
         if !isUITesting {
             PhotoImportManager.registerBackgroundTask()
+            // Resumes an interrupted playback video export (Track C).
+            PlaybackExportCenter.registerBackgroundTasks()
         }
 
         // Disable animations in testing
