@@ -1296,11 +1296,22 @@ struct WorldMapView: View {
                             }
                             .accessibilityLabel(showPhotoPins ? "Hide photo pins" : "Show photo pins")
 
+                            // City layer toggle: labelled like the Poster button so its
+                            // purpose is clear without guessing the buildings glyph.
                             Button {
                                 showCityLayer.toggle()
                             } label: {
-                                Image(systemName: showCityLayer ? "building.2.fill" : "building.2")
-                                    .foregroundStyle(showCityLayer ? .indigo : .primary)
+                                if horizontalSizeClass == .regular {
+                                    Label("Cities", systemImage: showCityLayer ? "building.2.fill" : "building.2")
+                                        .labelStyle(.iconOnly)
+                                        .font(.subheadline)
+                                        .foregroundStyle(showCityLayer ? .indigo : .primary)
+                                } else {
+                                    Label("Cities", systemImage: showCityLayer ? "building.2.fill" : "building.2")
+                                        .labelStyle(.titleAndIcon)
+                                        .font(.subheadline)
+                                        .foregroundStyle(showCityLayer ? .indigo : .primary)
+                                }
                             }
                             .accessibilityLabel(showCityLayer ? "Hide visited cities" : "Show visited cities")
                             .accessibilityIdentifier("cityLayerToggle")
