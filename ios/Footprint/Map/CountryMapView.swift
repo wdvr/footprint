@@ -1479,10 +1479,25 @@ struct CountryMapView: UIViewRepresentable {
                 let coordinates = legPoints.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
                 if let journeyLegOverlay {
                     let dirty = journeyLegOverlay.update(points: coordinates)
-                    mapView.renderer(for: journeyLegOverlay)?.setNeedsDisplay(dirty)
+                    // The leg gets the trail's extent treatment (round 5,
+                    // applied to the leg Dec 1 2026): MapKit builds tile
+                    // coverage from the rect reported when the overlay was
+                    // added, and the leg is added with its first frame's
+                    // points, a tiny extent around the departure point. The
+                    // head then travels far past that coverage, where the
+                    // line is never rasterized: it trailed the head and
+                    // only caught up when the leg settled into the trail.
+                    // Re-registering on escape keeps the drawn line at the
+                    // head; after a re-register the fresh renderer redraws
+                    // the whole leg as its tiles load, so the dirty-rect
+                    // pass is skipped.
+                    if !reregisterIfExtentEscaped(journeyLegOverlay, in: mapView) {
+                        mapView.renderer(for: journeyLegOverlay)?.setNeedsDisplay(dirty)
+                    }
                 } else {
                     let overlay = JourneyLegOverlay()
                     _ = overlay.update(points: coordinates)
+                    overlay.registeredExtent = Self.registeredExtent(for: overlay.pointsExtent)
                     journeyLegOverlay = overlay
                     mapView.addOverlay(overlay, level: .aboveLabels)
                 }

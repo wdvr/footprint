@@ -34,11 +34,6 @@
 	<string>11</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
-	</dict>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Footprint can track your location in the background to automatically record the countries you visit during your travels.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
