@@ -557,6 +557,21 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Toggle("Cities", isOn: $appSettings.citiesEnabled)
+                        .accessibilityIdentifier("citiesToggle")
+                        .onChange(of: appSettings.citiesEnabled) { _, enabled in
+                            // Fill in cities from the visit log already on this iPhone.
+                            if enabled {
+                                CityVisitBackfill.run(in: modelContext)
+                            }
+                        }
+                } header: {
+                    Text("Cities")
+                } footer: {
+                    Text("Track the cities you visit or pass through. Fills the map's Cities layer, the Cities collection and city medals, including trips already recorded on this iPhone.")
+                }
+
+                Section {
                     Toggle("US Counties", isOn: $appSettings.countiesEnabled)
                         .accessibilityIdentifier("countiesToggle")
                         .onChange(of: appSettings.countiesEnabled) { _, enabled in

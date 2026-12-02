@@ -1,12 +1,17 @@
 import Foundation
 import SwiftData
 
-/// City layer wiring for `VisitPipeline`. An opt-in data layer, off by default like counties.
+/// City layer wiring for `VisitPipeline`. The map's Cities layer, the Cities
+/// collection and the city medals are headline features fed by this layer, so it
+/// records unless the user turns Cities off in Settings.
 struct CityLayer {
     static let enabledDefaultsKey = "citiesEnabled"
 
     static func isEnabled(_ defaults: UserDefaults) -> Bool {
-        defaults.bool(forKey: enabledDefaultsKey)
+        // An unset key means ON. Builds up to 2026120113 read this key but nothing
+        // in the app ever wrote it, so the layer stayed off forever and every city
+        // surface was empty; only an explicit false (the Settings toggle) is off.
+        defaults.object(forKey: enabledDefaultsKey) as? Bool ?? true
     }
 
     /// nil = the bundled gazetteer.

@@ -74,6 +74,12 @@ struct FootprintApp: App {
 
             SubdivisionCodeMigration.run(in: container.mainContext)
             CountryCodeMigration.run(in: container.mainContext)
+            // The city layer's enable switch was never wired before build
+            // 2026120114, so no city visits were ever recorded: derive them from
+            // the visit log. Idempotent; later launches just merge new stays.
+            if CityLayer.isEnabled(.standard) {
+                CityVisitBackfill.run(in: container.mainContext)
+            }
             VisitPipeline.shared.configure(container: container)
             // Counties arrived after samples were recorded: derive county visits from them once.
             if AppSettings.isCountiesEnabled, let countyData = CountyIndex.shared?.source {
