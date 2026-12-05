@@ -422,6 +422,20 @@ def to_geometry(geom):
     return {"type": "MultiPolygon", "coordinates": out}
 
 
+_country_outlines = {}
+
+
+def country_outline(cc):
+    if not _country_outlines:
+        data = json.loads((GEO_DIR / "countries.geojson").read_text(encoding="utf-8"))
+        for feature in data["features"]:
+            code = feature["properties"].get("iso_code")
+            _country_outlines[code] = shapely.set_precision(
+                shape(feature["geometry"]).buffer(0), GRID
+            )
+    return _country_outlines[cc]
+
+
 def encode(cc, features, tolerance, min_area):
     simplified = {}
     for code, (_, _, geom) in features.items():
@@ -456,6 +470,17 @@ def encode(cc, features, tolerance, min_area):
                 geom = unary_union([p for p in geom.geoms if p.area >= 1e-7])
         simplified[code] = geom
         placed = simplified[code] if placed is None else placed.union(simplified[code])
+    # The country outline comes from a different source, so border towns (e.g. Mengmao on the
+    # Myanmar border) can fall inside the country but outside every subdivision. Give each such
+    # gap to the nearest subdivision so a country match always yields a subdivision.
+    gaps = country_outline(cc).difference(placed)
+    for gap in getattr(gaps, "geoms", [gaps]):
+        if gap.geom_type != "Polygon" or gap.area < 1e-8:
+            continue
+        nearest = min(simplified, key=lambda c: simplified[c].distance(gap))
+        simplified[nearest] = shapely.set_precision(
+            simplified[nearest].union(gap), GRID
+        )
     out = []
     for code, ((_, name), kind, _) in sorted(features.items()):
         out.append(
