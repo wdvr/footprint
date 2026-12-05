@@ -26,8 +26,14 @@ struct TimelineImportCandidate: Identifiable, Hashable, Sendable {
     let visitCount: Int
     /// Only ever passed through (a layover or drive-through): imported as transit (§2.5).
     let isTransitOnly: Bool
+    /// Keys of the country and region holding this place; unticking either drops it too.
+    var parentIds: [String] = []
 
     var id: String { TimelineImporter.key(regionType, regionCode) }
+
+    func isIncluded(excluding excluded: Set<String>) -> Bool {
+        !excluded.contains(id) && !parentIds.contains(where: excluded.contains)
+    }
 }
 
 /// What the review screen shows before anything is written.
@@ -60,20 +66,46 @@ enum TimelineImporter {
 
     // MARK: - Analysis (off the main actor)
 
-    /// Derives visits with the same detector, thresholds and city rules as live tracking.
+    /// Live-tracking thresholds, minus the hold-back that waits for evidence an import never gets.
+    static let detectionConfig: VisitDetectionConfig = {
+        var config = VisitDetectionConfig.default
+        config.holdsBackOpenArrivals = false
+        return config
+    }()
+
+    /// Derives visits with the same detector, thresholds and city rules as live tracking. History
+    /// is analyzed per stretch of continuous data: a silence longer than `maxLayover` (missing
+    /// months, Timeline paused) separates two trips even when both sides are at the same place.
     static func analyze(
         _ samples: [EvidenceSample],
         resolve: VisitDetector.Resolver,
         cityMatcher: CityMatcher?,
-        config: VisitDetectionConfig = .default,
+        config: VisitDetectionConfig = detectionConfig,
         calendar: Calendar = .current
     ) -> TimelineImportAnalysis {
         let memo = MemoizedResolver(resolve)
-        let visits = VisitDetector.analyze(samples, resolve: memo.resolve, config: config, calendar: calendar).visits
-        let cityVisits = cityMatcher.map {
-            CityVisitDetector.detect(samples, matcher: $0, resolve: memo.resolve, config: config, calendar: calendar)
-        } ?? []
-        return TimelineImportAnalysis(visits: visits, cityVisits: cityVisits)
+        var result = TimelineImportAnalysis()
+        for stretch in stretches(samples.sorted { $0.timestamp < $1.timestamp }, maxGap: config.maxLayover) {
+            result.visits += VisitDetector.analyze(stretch, resolve: memo.resolve, config: config, calendar: calendar).visits
+            if let cityMatcher {
+                result.cityVisits += CityVisitDetector.detect(
+                    stretch, matcher: cityMatcher, resolve: memo.resolve, config: config, calendar: calendar
+                )
+            }
+        }
+        return result
+    }
+
+    static func stretches(_ sorted: [EvidenceSample], maxGap: TimeInterval) -> [[EvidenceSample]] {
+        var stretches: [[EvidenceSample]] = []
+        for sample in sorted {
+            if let last = stretches.last?.last, sample.timestamp.timeIntervalSince(last.timestamp) <= maxGap {
+                stretches[stretches.count - 1].append(sample)
+            } else {
+                stretches.append([sample])
+            }
+        }
+        return stretches
     }
 
     /// Timeline exports repeat the same snapped place coordinates (home, work) thousands of times.
@@ -101,6 +133,24 @@ enum TimelineImporter {
         let regionCode: String
         let name: String
         let countryCode: String
+        var subdivisionCode: String? = nil
+
+        var id: String { TimelineImporter.key(regionType, regionCode) }
+
+        var parentIds: [String] {
+            TimelineImporter.parentIds(category == .country ? nil : countryCode,
+                                       subdivision: category == .region ? nil : subdivisionCode)
+        }
+    }
+
+    /// Keys of the country and (when its regions are tracked) the region holding a place.
+    static func parentIds(_ countryCode: String?, subdivision: String?) -> [String] {
+        guard let countryCode else { return [] }
+        var ids = [key(VisitedPlace.RegionType.country.rawValue, countryCode)]
+        if let subdivision, let type = GeographicData.regionType(for: countryCode) {
+            ids.append(key(type.rawValue, subdivision))
+        }
+        return ids
     }
 
     /// The `VisitedPlace` a detected visit lands on, or nil where the pipeline would skip it.
@@ -120,14 +170,16 @@ enum TimelineImporter {
         case .county:
             guard let fips = visit.countyFips, let county = CountyIndex.shared?.counties[fips] else { return nil }
             return PlaceRef(category: .county, regionType: VisitedPlace.RegionType.usCounty.rawValue,
-                            regionCode: fips, name: county.name, countryCode: visit.countryCode)
+                            regionCode: fips, name: county.name, countryCode: visit.countryCode,
+                            subdivisionCode: visit.subdivisionCode)
         }
     }
 
     static func place(for visit: DetectedCityVisit, gazetteer: CityGazetteer?) -> PlaceRef? {
         guard let city = gazetteer?.city(id: visit.cityId) else { return nil }
         return PlaceRef(category: .city, regionType: VisitedPlace.RegionType.city.rawValue,
-                        regionCode: city.id, name: city.name, countryCode: city.countryCode)
+                        regionCode: city.id, name: city.name, countryCode: visit.countryCode,
+                        subdivisionCode: visit.subdivisionCode)
     }
 
     /// Splits the derived places into new ones (to review) and ones already visited (merged).
@@ -168,7 +220,7 @@ enum TimelineImporter {
                 category: ref.category, regionType: ref.regionType, regionCode: ref.regionCode,
                 name: ref.name, countryCode: ref.countryCode,
                 firstVisit: (full.isEmpty ? visits : full).map { $0.arrivedAt }.min() ?? Date(),
-                visitCount: visits.count, isTransitOnly: full.isEmpty
+                visitCount: visits.count, isTransitOnly: full.isEmpty, parentIds: ref.parentIds
             ))
         }
         candidates.sort { ($0.category, $0.name) < ($1.category, $1.name) }
@@ -183,37 +235,49 @@ enum TimelineImporter {
         gazetteer: CityGazetteer?
     ) -> TimelineImportAnalysis {
         guard !excluded.isEmpty else { return analysis }
-        let countryType = VisitedPlace.RegionType.country.rawValue
-        func isExcluded(country: String, subdivision: String?) -> Bool {
-            if excluded.contains(key(countryType, country)) { return true }
-            guard let subdivision, let type = GeographicData.regionType(for: country) else { return false }
-            return excluded.contains(key(type.rawValue, subdivision))
+        func isIncluded(_ ref: PlaceRef?, country: String, subdivision: String?) -> Bool {
+            !parentIds(country, subdivision: subdivision).contains(where: excluded.contains)
+                && !(ref.map { excluded.contains($0.id) } ?? false)
         }
         var result = analysis
         result.visits = analysis.visits.filter { visit in
-            guard !isExcluded(country: visit.countryCode, subdivision: visit.level == .country ? nil : visit.subdivisionCode)
-            else { return false }
-            guard let ref = place(for: visit) else { return true }
-            return !excluded.contains(key(ref.regionType, ref.regionCode))
+            let ref = place(for: visit)
+            return isIncluded(ref, country: visit.countryCode, subdivision: visit.level == .country ? nil : visit.subdivisionCode)
         }
         result.cityVisits = analysis.cityVisits.filter { visit in
-            guard !isExcluded(country: visit.countryCode, subdivision: visit.subdivisionCode) else { return false }
-            guard let ref = place(for: visit, gazetteer: gazetteer) else { return true }
-            return !excluded.contains(key(ref.regionType, ref.regionCode))
+            isIncluded(place(for: visit, gazetteer: gazetteer), country: visit.countryCode, subdivision: visit.subdivisionCode)
         }
         return result
     }
 
     // MARK: - Commit
 
+    /// `excludedCities`: cities the user unticked while keeping the country around them. They are
+    /// recorded as removed, like a city the user deleted, so `CityVisitBackfill` does not re-derive
+    /// them from the imported country and region stays; a later stay still brings them back.
     @MainActor
     @discardableResult
     static func commit(
         _ analysis: TimelineImportAnalysis,
+        excludedCities: [TimelineImportCandidate] = [],
         pipeline: VisitPipeline = .shared,
         defaults: UserDefaults = .standard,
         now: Date = Date()
     ) -> TimelineImportSummary {
+        if let context = pipeline.container?.mainContext {
+            for city in excludedCities where city.category == .city {
+                let type = city.regionType
+                let code = city.regionCode
+                let existing = (try? context.fetchCount(FetchDescriptor<VisitedPlace>(
+                    predicate: #Predicate { $0.regionType == type && $0.regionCode == code }
+                ))) ?? 0
+                guard existing == 0 else { continue }
+                context.insert(VisitedPlace(
+                    regionType: .city, regionCode: code, regionName: city.name,
+                    markedAt: now, lastModifiedAt: now, isDeleted: true
+                ))
+            }
+        }
         let result = pipeline.importVisits(analysis.visits, cityVisits: analysis.cityVisits, now: now)
         defaults.set(now, forKey: lastImportDefaultsKey)
         return TimelineImportSummary(

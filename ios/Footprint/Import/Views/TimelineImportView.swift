@@ -145,11 +145,14 @@ struct TimelineImportView: View {
         phase = .importing
         let gazetteer = CityLayer.isEnabled(.standard) ? CityGazetteer.bundled : nil
         let selected = TimelineImporter.filter(preview.analysis, excluding: excluded, gazetteer: gazetteer)
+        let excludedCities = preview.candidates.filter {
+            $0.category == .city && excluded.contains($0.id) && !$0.parentIds.contains(where: excluded.contains)
+        }
         Task {
             // Let the progress state render before the synchronous SwiftData writes.
             await Task.yield()
             let earnedBefore = Set(((try? modelContext.fetch(FetchDescriptor<EarnedMedal>())) ?? []).map(\.medalId))
-            let summary = TimelineImporter.commit(selected)
+            let summary = TimelineImporter.commit(selected, excludedCities: excludedCities)
             let changed = MedalService.shared.evaluate(in: modelContext)
             let newMedals = changed.filter { !earnedBefore.contains($0.medalId) }.count
             phase = .done(summary, newMedals: newMedals)
@@ -209,7 +212,7 @@ private struct TimelineReviewView: View {
     @Binding var excluded: Set<String>
     let onImport: () -> Void
 
-    private var selectedCount: Int { preview.candidates.filter { !excluded.contains($0.id) }.count }
+    private var selectedCount: Int { preview.candidates.filter { $0.isIncluded(excluding: excluded) }.count }
 
     var body: some View {
         List {
@@ -246,7 +249,11 @@ private struct TimelineReviewView: View {
                 if !rows.isEmpty {
                     Section(Self.title(category)) {
                         ForEach(rows) { candidate in
-                            CandidateRow(candidate: candidate, isSelected: !excluded.contains(candidate.id)) {
+                            CandidateRow(
+                                candidate: candidate,
+                                isSelected: candidate.isIncluded(excluding: excluded),
+                                isParentExcluded: candidate.parentIds.contains(where: excluded.contains)
+                            ) {
                                 if excluded.contains(candidate.id) {
                                     excluded.remove(candidate.id)
                                 } else {
@@ -294,6 +301,8 @@ private struct TimelineReviewView: View {
 private struct CandidateRow: View {
     let candidate: TimelineImportCandidate
     let isSelected: Bool
+    /// Its country or region is unticked, which drops it regardless of its own tick.
+    let isParentExcluded: Bool
     let onToggle: () -> Void
 
     var body: some View {
@@ -325,6 +334,7 @@ private struct CandidateRow: View {
                 }
             }
         }
+        .disabled(isParentExcluded)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 

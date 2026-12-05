@@ -37,11 +37,21 @@ final class TimelineImporterTests: XCTestCase {
 
     private func visit(
         _ level: PlaceLevel, _ country: String, _ subdivision: String? = nil,
-        from: String, to: String, kind: DetectedVisitKind = .visited
+        from: String, to: String, kind: DetectedVisitKind = .visited,
+        source: SampleSource = .timeline, centroid: (Double, Double) = (51.05, 3.72)
     ) -> DetectedVisit {
         DetectedVisit(level: level, countryCode: country, subdivisionCode: subdivision, kind: kind,
-                      arrivedAt: date(from), departedAt: date(to), centroidLatitude: 51.05, centroidLongitude: 3.72,
-                      sampleCount: 2, source: .timeline)
+                      arrivedAt: date(from), departedAt: date(to), centroidLatitude: centroid.0, centroidLongitude: centroid.1,
+                      sampleCount: 2, source: source)
+    }
+
+    private func sample(_ iso: String, _ latitude: Double, _ longitude: Double) -> EvidenceSample {
+        EvidenceSample(timestamp: date(iso), latitude: latitude, longitude: longitude, horizontalAccuracy: 50, source: .timeline)
+    }
+
+    /// Europe north of 45°N is Belgium, everything else the US.
+    private let stubResolver: VisitDetector.Resolver = { latitude, _ in
+        latitude > 45 ? PlaceKey(countryCode: "BE", subdivisionCode: "VOV") : PlaceKey(countryCode: "US", subdivisionCode: "NY")
     }
 
     private func cityVisit(from: String, to: String) -> DetectedCityVisit {
@@ -97,6 +107,27 @@ final class TimelineImporterTests: XCTestCase {
         XCTAssertEqual(countries, ["BE", "FR"])
     }
 
+    func testFinalStayAfterAFlightIsKept() {
+        // Ghent, a 7 h flight, then 3 h in New York at the very end of the export.
+        let samples = [
+            sample("2024-03-01T08:00:00Z", 51.05, 3.72), sample("2024-03-01T12:00:00Z", 51.05, 3.72),
+            sample("2024-03-01T19:00:00Z", 40.71, -74.0), sample("2024-03-01T22:00:00Z", 40.71, -74.0),
+        ]
+        let analysis = TimelineImporter.analyze(samples, resolve: stubResolver, cityMatcher: nil)
+        XCTAssertTrue(analysis.visits.contains { $0.level == .country && $0.countryCode == "US" && $0.kind == .visited })
+    }
+
+    func testMissingMonthsSeparateTripsToTheSamePlace() {
+        let samples = [
+            sample("2024-03-01T08:00:00Z", 51.05, 3.72), sample("2024-03-01T20:00:00Z", 51.05, 3.72),
+            sample("2024-05-10T08:00:00Z", 51.05, 3.72), sample("2024-05-10T20:00:00Z", 51.05, 3.72),
+        ]
+        let analysis = TimelineImporter.analyze(samples, resolve: stubResolver, cityMatcher: nil)
+        let belgium = analysis.visits.filter { $0.level == .country }
+        XCTAssertEqual(belgium.map(\.arrivedAt), [date("2024-03-01T08:00:00Z"), date("2024-05-10T08:00:00Z")])
+        XCTAssertEqual(belgium.map(\.departedAt), [date("2024-03-01T20:00:00Z"), date("2024-05-10T20:00:00Z")])
+    }
+
     // MARK: - Review
 
     func testCandidatesSplitNewFromAlreadyVisited() throws {
@@ -134,6 +165,28 @@ final class TimelineImporterTests: XCTestCase {
         let cityOnly = TimelineImporter.filter(belgiumTrip, excluding: ["city:be-ghent"], gazetteer: gazetteer)
         XCTAssertEqual(cityOnly.visits.count, 3)
         XCTAssertTrue(cityOnly.cityVisits.isEmpty)
+
+        let regionOnly = TimelineImporter.filter(belgiumTrip, excluding: ["belgian_province:VOV"], gazetteer: gazetteer)
+        XCTAssertEqual(regionOnly.visits.map(\.level), [.country, .country])
+        XCTAssertTrue(regionOnly.cityVisits.isEmpty)
+    }
+
+    func testUntickedCountryDeselectsItsRegionsAndCities() {
+        let review = TimelineImporter.candidates(for: belgiumTrip, gazetteer: gazetteer, in: context)
+        let excluded: Set<String> = ["country:BE"]
+        XCTAssertEqual(review.candidates.filter { $0.isIncluded(excluding: excluded) }.map(\.id), ["country:FR"])
+    }
+
+    func testUntickedCityStaysOutAfterCityBackfill() throws {
+        let review = TimelineImporter.candidates(for: belgiumTrip, gazetteer: gazetteer, in: context)
+        let ghentCandidate = try XCTUnwrap(review.candidates.first { $0.id == "city:be-ghent" })
+        let selected = TimelineImporter.filter(belgiumTrip, excluding: [ghentCandidate.id], gazetteer: gazetteer)
+
+        TimelineImporter.commit(selected, excludedCities: [ghentCandidate], pipeline: pipeline, defaults: defaults)
+        CityVisitBackfill.run(in: context, gazetteer: gazetteer)
+
+        XCTAssertFalse(try places().contains { $0.regionType == "city" })
+        XCTAssertTrue(try places().contains { $0.regionType == "country" && $0.regionCode == "BE" })
     }
 
     // MARK: - Commit
@@ -176,7 +229,21 @@ final class TimelineImporterTests: XCTestCase {
         XCTAssertEqual(rows.count, 1)
         XCTAssertEqual(rows.first?.arrivedAt, date("2019-04-03T08:00:00Z"))
         XCTAssertEqual(rows.first?.departedAt, date("2019-04-05T18:00:00Z"))
-        XCTAssertEqual(try places().first { $0.regionCode == "BE" && $0.regionType == "country" }?.visitCount, 1)
+        let belgium = try places().first { $0.regionCode == "BE" && $0.regionType == "country" }
+        XCTAssertEqual(belgium?.visitCount, 1)
+        XCTAssertEqual(belgium?.visitedDate, date("2019-04-03T08:00:00Z"))
+    }
+
+    func testImportKeepsTheCentroidOfATrackedGPSStay() throws {
+        pipeline.importVisits([visit(.country, "BE", from: "2019-04-04T10:00:00Z", to: "2019-04-04T20:00:00Z",
+                                     source: .gps, centroid: (50.85, 4.35))], cityVisits: [])
+        TimelineImporter.commit(belgiumTrip, pipeline: pipeline, defaults: defaults)
+
+        let row = try XCTUnwrap(try context.fetch(FetchDescriptor<Visit>())
+            .first { $0.levelRaw == PlaceLevel.country.rawValue && $0.countryCode == "BE" })
+        XCTAssertEqual(row.sourceRaw, SampleSource.gps.rawValue)
+        XCTAssertEqual(row.centroidLat, 50.85)
+        XCTAssertEqual(row.centroidLon, 4.35)
     }
 
     func testImportBackdatesAndCountsExistingPlace() throws {
