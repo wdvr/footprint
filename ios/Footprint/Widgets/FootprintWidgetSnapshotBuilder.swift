@@ -46,7 +46,7 @@ enum FootprintWidgetSnapshotBuilder {
             updatedAt: now
         )
 
-        snapshot.recentPlace = recentPlace(in: visited, countryCode: countryCode)
+        snapshot.recentPlace = recentPlace(in: visited, log: log, countryCode: countryCode)
 
         snapshot.monthStreak = streak(log, cadence: .month, calendar: calendar, now: now)
         snapshot.weekStreak = streak(log, cadence: .week, calendar: calendar, now: now)
@@ -62,26 +62,43 @@ enum FootprintWidgetSnapshotBuilder {
         return snapshot
     }
 
-    /// Latest full visit to a country or subdivision. Places with a real visit date win over
-    /// undated ones, whose only date is when they were marked (often a bulk import); on the same
-    /// date the subdivision is more specific than its country.
+    /// Latest full visit to a country or subdivision. A place's date is its latest dated stay in
+    /// the visit log (a return trip adds a new row there, while the place keeps its first
+    /// `visitedDate`), else its `visitedDate`. Dated places win over undated ones, whose only
+    /// date is when they were marked (often a bulk import); on the same date the subdivision is
+    /// more specific than its country.
     private static func recentPlace(
         in visited: [WidgetPlaceRecord],
+        log: [VisitLogEntry],
         countryCode: (WidgetPlaceRecord) -> String?
     ) -> FootprintWidgetSnapshot.Place? {
-        let candidates = visited.filter { !$0.isTransit && countryCode($0) != nil }
-        let dated = candidates.filter { $0.visitedDate != nil }
-        let pool = dated.isEmpty ? candidates : dated
+        var latestStay: [VisitLog.PlaceID: Date] = [:]
+        for entry in log where entry.kind == .visited && entry.isDateKnown {
+            latestStay[entry.placeID] = max(latestStay[entry.placeID] ?? entry.arrivedAt, entry.arrivedAt)
+        }
         let country = VisitedPlace.RegionType.country.rawValue
+        func visitDate(_ place: WidgetPlaceRecord) -> Date? {
+            guard let code = countryCode(place) else { return place.visitedDate }
+            let id = place.regionType == country
+                ? VisitLog.PlaceID(level: .country, countryCode: code, subdivisionCode: nil)
+                : VisitLog.PlaceID(level: .subdivision, countryCode: code,
+                                   subdivisionCode: String(place.regionCode.split(separator: "-").last ?? Substring(place.regionCode)))
+            return [place.visitedDate, latestStay[id]].compactMap { $0 }.max()
+        }
+
+        let candidates = visited.filter { !$0.isTransit && countryCode($0) != nil }
+            .map { (place: $0, date: visitDate($0)) }
+        let dated = candidates.filter { $0.date != nil }
+        let pool = dated.isEmpty ? candidates : dated
         let latest = pool.max { a, b in
-            let dateA = a.visitedDate ?? a.markedAt, dateB = b.visitedDate ?? b.markedAt
+            let dateA = a.date ?? a.place.markedAt, dateB = b.date ?? b.place.markedAt
             if dateA != dateB { return dateA < dateB }
-            let subA = a.regionType != country, subB = b.regionType != country
+            let subA = a.place.regionType != country, subB = b.place.regionType != country
             if subA != subB { return !subA }
-            return a.regionName > b.regionName
+            return a.place.regionName > b.place.regionName
         }
         return latest.map {
-            FootprintWidgetSnapshot.Place(name: $0.regionName, countryCode: countryCode($0), date: $0.visitedDate)
+            FootprintWidgetSnapshot.Place(name: $0.place.regionName, countryCode: countryCode($0.place), date: $0.date)
         }
     }
 

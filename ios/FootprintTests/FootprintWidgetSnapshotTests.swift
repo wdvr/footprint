@@ -108,6 +108,38 @@ final class FootprintWidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(result.recentPlace, FootprintWidgetSnapshot.Place(name: "Italy", countryCode: "IT", date: nil))
     }
 
+    func testReturnTripInTheVisitLogMakesThePlaceTheLatest() {
+        let result = snapshot(
+            [
+                place(.country, "FR", "France", visited: date(2025, 7, 1)),
+                place(.country, "JP", "Japan", visited: date(2026, 3, 1)),
+                place(.japanesePrefecture, "13", "Tokyo", visited: date(2026, 3, 1)),
+            ],
+            log: [
+                logEntry("FR", date(2025, 7, 1)),
+                logEntry("JP", date(2026, 3, 1)),
+                // Back in France: a new detected stay; the place keeps its first visitedDate.
+                logEntry("FR", date(2026, 6, 1)),
+            ]
+        )
+        XCTAssertEqual(result.recentPlace, FootprintWidgetSnapshot.Place(name: "France", countryCode: "FR", date: date(2026, 6, 1)))
+    }
+
+    func testSubdivisionReturnTripMatchesItsLogRow() {
+        var tokyoAgain = logEntry("JP", date(2026, 6, 1))
+        tokyoAgain.level = .subdivision
+        tokyoAgain.subdivisionCode = "13"
+        let result = snapshot(
+            [
+                place(.country, "FR", "France", visited: date(2026, 4, 1)),
+                place(.japanesePrefecture, "JP-13", "Tokyo", visited: date(2026, 3, 1)),
+            ],
+            log: [tokyoAgain]
+        )
+        XCTAssertEqual(result.recentPlace?.name, "Tokyo")
+        XCTAssertEqual(result.recentPlace?.date, date(2026, 6, 1))
+    }
+
     // MARK: - Bucket list
 
     func testNextBucketListPlaceIsTheFirstOneAdded() {
