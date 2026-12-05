@@ -166,3 +166,30 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - Challenges & Streaks
+"challenges.title" = "挑战与连续记录";
+"challenges.streaks" = "连续记录";
+"challenges.challenges" = "挑战";
+"challenges.streak.weekly" = "每周连续";
+"challenges.streak.monthly" = "每月连续";
+"challenges.streak.weeks" = "周";
+"challenges.streak.months" = "个月";
+"challenges.streak.best" = "最佳：%d";
+"challenges.streak.secured_week" = "本周已有新地点";
+"challenges.streak.secured_month" = "本月已有新地点";
+"challenges.streak.keep_alive" = "在 %@ 前访问一个新地点以保持连续";
+"challenges.streak.start" = "访问一个新地点来开始连续记录";
+"challenges.new_places_month.title" = "本月发现";
+"challenges.new_places_month.description" = "本月访问 %d 个新地点";
+"challenges.new_country_quarter.title" = "新旗帜";
+"challenges.new_country_quarter.description" = "本季度访问一个新国家";
+"challenges.city_hopper_year.title" = "城市漫游者";
+"challenges.city_hopper_year.description" = "今年在 %2$d 天内访问 %1$d 座城市";
+"challenges.new_places_year.title" = "探索之年";
+"challenges.new_places_year.description" = "今年访问 %d 个新地点";
+"challenges.completed_on" = "完成于 %@";
+"challenges.ends_on" = "结束于 %@";
+"challenges.completed_count" = "已完成 %1$d/%2$d";
+"challenges.progress" = "%1$d/%2$d";
+"challenges.footnote" = "新地点是指你首次访问某个国家、州或地区。挑战和连续记录在本设备上按你的本地日历计算。";

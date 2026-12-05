@@ -166,3 +166,30 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - Challenges & Streaks
+"challenges.title" = "التحديات والسلاسل";
+"challenges.streaks" = "السلاسل";
+"challenges.challenges" = "التحديات";
+"challenges.streak.weekly" = "السلسلة الأسبوعية";
+"challenges.streak.monthly" = "السلسلة الشهرية";
+"challenges.streak.weeks" = "أسابيع";
+"challenges.streak.months" = "أشهر";
+"challenges.streak.best" = "الأفضل: %d";
+"challenges.streak.secured_week" = "هذا الأسبوع فيه مكان جديد بالفعل";
+"challenges.streak.secured_month" = "هذا الشهر فيه مكان جديد بالفعل";
+"challenges.streak.keep_alive" = "زر مكانًا جديدًا قبل %@ للحفاظ على السلسلة";
+"challenges.streak.start" = "زر مكانًا جديدًا لبدء سلسلة";
+"challenges.new_places_month.title" = "اكتشافات الشهر";
+"challenges.new_places_month.description" = "زر %d أماكن جديدة هذا الشهر";
+"challenges.new_country_quarter.title" = "علم جديد";
+"challenges.new_country_quarter.description" = "زر دولة جديدة هذا الربع";
+"challenges.city_hopper_year.title" = "متنقل المدن";
+"challenges.city_hopper_year.description" = "زر %1$d مدن خلال %2$d أيام هذا العام";
+"challenges.new_places_year.title" = "عام الاستكشاف";
+"challenges.new_places_year.description" = "زر %d مكانًا جديدًا هذا العام";
+"challenges.completed_on" = "اكتمل في %@";
+"challenges.ends_on" = "ينتهي في %@";
+"challenges.completed_count" = "اكتمل %1$d من %2$d";
+"challenges.progress" = "%1$d من %2$d";
+"challenges.footnote" = "المكان الجديد هو زيارتك الأولى لدولة أو ولاية أو منطقة. تُحسب التحديات والسلاسل على هذا الجهاز وفق تقويمك المحلي.";

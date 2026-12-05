@@ -166,3 +166,30 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - Challenges & Streaks
+"challenges.title" = "챌린지 및 연속 기록";
+"challenges.streaks" = "연속 기록";
+"challenges.challenges" = "챌린지";
+"challenges.streak.weekly" = "주간 연속 기록";
+"challenges.streak.monthly" = "월간 연속 기록";
+"challenges.streak.weeks" = "주";
+"challenges.streak.months" = "개월";
+"challenges.streak.best" = "최고: %d";
+"challenges.streak.secured_week" = "이번 주에 이미 새로운 장소를 방문했습니다";
+"challenges.streak.secured_month" = "이번 달에 이미 새로운 장소를 방문했습니다";
+"challenges.streak.keep_alive" = "%@까지 새로운 장소를 방문해 기록을 이어가세요";
+"challenges.streak.start" = "새로운 장소를 방문해 연속 기록을 시작하세요";
+"challenges.new_places_month.title" = "이달의 발견";
+"challenges.new_places_month.description" = "이번 달 새로운 장소 %d곳 방문";
+"challenges.new_country_quarter.title" = "새 깃발";
+"challenges.new_country_quarter.description" = "이번 분기에 새로운 나라 방문";
+"challenges.city_hopper_year.title" = "시티 호퍼";
+"challenges.city_hopper_year.description" = "올해 %2$d일 안에 도시 %1$d곳 방문";
+"challenges.new_places_year.title" = "탐험의 해";
+"challenges.new_places_year.description" = "올해 새로운 장소 %d곳 방문";
+"challenges.completed_on" = "%@ 달성";
+"challenges.ends_on" = "%@ 종료";
+"challenges.completed_count" = "%2$d개 중 %1$d개 완료";
+"challenges.progress" = "%2$d 중 %1$d";
+"challenges.footnote" = "새로운 장소란 국가, 주 또는 지역을 처음 방문하는 것입니다. 챌린지와 연속 기록은 이 기기에서 현지 달력 기준으로 계산됩니다.";

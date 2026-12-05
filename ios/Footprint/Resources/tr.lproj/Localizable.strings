@@ -166,3 +166,30 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - Challenges & Streaks
+"challenges.title" = "Görevler ve Seriler";
+"challenges.streaks" = "Seriler";
+"challenges.challenges" = "Görevler";
+"challenges.streak.weekly" = "Haftalık Seri";
+"challenges.streak.monthly" = "Aylık Seri";
+"challenges.streak.weeks" = "hafta";
+"challenges.streak.months" = "ay";
+"challenges.streak.best" = "En iyi: %d";
+"challenges.streak.secured_week" = "Bu hafta zaten yeni bir yer var";
+"challenges.streak.secured_month" = "Bu ay zaten yeni bir yer var";
+"challenges.streak.keep_alive" = "Seriyi sürdürmek için %@ tarihine kadar yeni bir yer ziyaret et";
+"challenges.streak.start" = "Seri başlatmak için yeni bir yer ziyaret et";
+"challenges.new_places_month.title" = "Ayın Keşifleri";
+"challenges.new_places_month.description" = "Bu ay %d yeni yer ziyaret et";
+"challenges.new_country_quarter.title" = "Yeni Bayrak";
+"challenges.new_country_quarter.description" = "Bu çeyrekte yeni bir ülke ziyaret et";
+"challenges.city_hopper_year.title" = "Şehir Gezgini";
+"challenges.city_hopper_year.description" = "Bu yıl %2$d gün içinde %1$d şehir ziyaret et";
+"challenges.new_places_year.title" = "Keşif Yılı";
+"challenges.new_places_year.description" = "Bu yıl %d yeni yer ziyaret et";
+"challenges.completed_on" = "%@ tarihinde tamamlandı";
+"challenges.ends_on" = "%@ tarihinde bitiyor";
+"challenges.completed_count" = "%2$d görevden %1$d tanesi tamamlandı";
+"challenges.progress" = "%1$d / %2$d";
+"challenges.footnote" = "Yeni yer, bir ülkeye, eyalete veya bölgeye ilk ziyaretindir. Görevler ve seriler bu cihazda, yerel takvimine göre hesaplanır.";

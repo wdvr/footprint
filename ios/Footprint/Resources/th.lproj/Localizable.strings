@@ -166,3 +166,30 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - Challenges & Streaks
+"challenges.title" = "ความท้าทายและสถิติต่อเนื่อง";
+"challenges.streaks" = "สถิติต่อเนื่อง";
+"challenges.challenges" = "ความท้าทาย";
+"challenges.streak.weekly" = "ต่อเนื่องรายสัปดาห์";
+"challenges.streak.monthly" = "ต่อเนื่องรายเดือน";
+"challenges.streak.weeks" = "สัปดาห์";
+"challenges.streak.months" = "เดือน";
+"challenges.streak.best" = "ดีที่สุด: %d";
+"challenges.streak.secured_week" = "สัปดาห์นี้มีสถานที่ใหม่แล้ว";
+"challenges.streak.secured_month" = "เดือนนี้มีสถานที่ใหม่แล้ว";
+"challenges.streak.keep_alive" = "ไปสถานที่ใหม่ภายใน %@ เพื่อรักษาสถิติ";
+"challenges.streak.start" = "ไปสถานที่ใหม่เพื่อเริ่มสถิติต่อเนื่อง";
+"challenges.new_places_month.title" = "การค้นพบประจำเดือน";
+"challenges.new_places_month.description" = "ไปสถานที่ใหม่ %d แห่งในเดือนนี้";
+"challenges.new_country_quarter.title" = "ธงใหม่";
+"challenges.new_country_quarter.description" = "ไปประเทศใหม่ในไตรมาสนี้";
+"challenges.city_hopper_year.title" = "นักท่องเมือง";
+"challenges.city_hopper_year.description" = "ไป %1$d เมืองภายใน %2$d วันในปีนี้";
+"challenges.new_places_year.title" = "ปีแห่งการสำรวจ";
+"challenges.new_places_year.description" = "ไปสถานที่ใหม่ %d แห่งในปีนี้";
+"challenges.completed_on" = "สำเร็จเมื่อ %@";
+"challenges.ends_on" = "สิ้นสุด %@";
+"challenges.completed_count" = "สำเร็จ %1$d จาก %2$d";
+"challenges.progress" = "%1$d จาก %2$d";
+"challenges.footnote" = "สถานที่ใหม่คือการไปเยือนประเทศ รัฐ หรือภูมิภาคครั้งแรกของคุณ ความท้าทายและสถิติต่อเนื่องคำนวณบนอุปกรณ์นี้ตามปฏิทินท้องถิ่นของคุณ";

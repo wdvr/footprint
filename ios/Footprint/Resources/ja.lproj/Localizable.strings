@@ -166,3 +166,30 @@
 "onboarding.tip.tap_country" = "国をタップして訪問済みにマーク";
 "onboarding.tip.bucket_list" = "長押しでバケットリストに追加";
 "onboarding.tip.photo_import" = "設定から写真をインポートしてマップにピンを表示";
+
+// MARK: - Challenges & Streaks
+"challenges.title" = "チャレンジと連続記録";
+"challenges.streaks" = "連続記録";
+"challenges.challenges" = "チャレンジ";
+"challenges.streak.weekly" = "週間連続記録";
+"challenges.streak.monthly" = "月間連続記録";
+"challenges.streak.weeks" = "週";
+"challenges.streak.months" = "か月";
+"challenges.streak.best" = "最高: %d";
+"challenges.streak.secured_week" = "今週はすでに新しい場所を訪れました";
+"challenges.streak.secured_month" = "今月はすでに新しい場所を訪れました";
+"challenges.streak.keep_alive" = "%@までに新しい場所を訪れて記録を続けましょう";
+"challenges.streak.start" = "新しい場所を訪れて連続記録を始めましょう";
+"challenges.new_places_month.title" = "今月の発見";
+"challenges.new_places_month.description" = "今月新しい場所を%d か所訪れる";
+"challenges.new_country_quarter.title" = "新しい国旗";
+"challenges.new_country_quarter.description" = "今四半期に新しい国を訪れる";
+"challenges.city_hopper_year.title" = "シティホッパー";
+"challenges.city_hopper_year.description" = "今年%2$d日以内に%1$d都市を訪れる";
+"challenges.new_places_year.title" = "探検の一年";
+"challenges.new_places_year.description" = "今年新しい場所を%d か所訪れる";
+"challenges.completed_on" = "%@に達成";
+"challenges.ends_on" = "%@に終了";
+"challenges.completed_count" = "%2$d件中%1$d件達成";
+"challenges.progress" = "%2$d中%1$d";
+"challenges.footnote" = "新しい場所とは、国・州・地域への初めての訪問です。チャレンジと連続記録はこのデバイス上で、現地のカレンダーに基づいて計算されます。";

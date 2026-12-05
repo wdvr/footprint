@@ -166,3 +166,30 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - Challenges & Streaks
+"challenges.title" = "Испытания и серии";
+"challenges.streaks" = "Серии";
+"challenges.challenges" = "Испытания";
+"challenges.streak.weekly" = "Недельная серия";
+"challenges.streak.monthly" = "Месячная серия";
+"challenges.streak.weeks" = "нед.";
+"challenges.streak.months" = "мес.";
+"challenges.streak.best" = "Рекорд: %d";
+"challenges.streak.secured_week" = "На этой неделе уже есть новое место";
+"challenges.streak.secured_month" = "В этом месяце уже есть новое место";
+"challenges.streak.keep_alive" = "Посетите новое место до %@, чтобы продолжить серию";
+"challenges.streak.start" = "Посетите новое место, чтобы начать серию";
+"challenges.new_places_month.title" = "Открытия месяца";
+"challenges.new_places_month.description" = "Посетите %d новых места в этом месяце";
+"challenges.new_country_quarter.title" = "Новый флаг";
+"challenges.new_country_quarter.description" = "Посетите новую страну в этом квартале";
+"challenges.city_hopper_year.title" = "Городской путешественник";
+"challenges.city_hopper_year.description" = "Посетите %1$d городов за %2$d дней в этом году";
+"challenges.new_places_year.title" = "Год открытий";
+"challenges.new_places_year.description" = "Посетите %d новых мест в этом году";
+"challenges.completed_on" = "Выполнено %@";
+"challenges.ends_on" = "Заканчивается %@";
+"challenges.completed_count" = "Выполнено %1$d из %2$d";
+"challenges.progress" = "%1$d из %2$d";
+"challenges.footnote" = "Новое место — это ваш первый визит в страну, штат или регион. Испытания и серии рассчитываются на этом устройстве по вашему местному календарю.";
