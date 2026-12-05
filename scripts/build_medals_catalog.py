@@ -40,6 +40,13 @@ SUBDIVISION_REGION_TYPES = {
     "japanese_prefecture": "JP",
     "south_korean_province": "KR",
     "norwegian_county": "NO",
+    "turkish_province": "TR",
+    "swedish_county": "SE",
+    "chinese_province": "CN",
+    "indian_state": "IN",
+    "indonesian_province": "ID",
+    "polish_voivodeship": "PL",
+    "czech_region": "CZ",
 }
 # Opt-in completionist layer (PR #128); regionCode is the 5-digit county FIPS.
 COUNTY_REGION_TYPE = "us_county"
@@ -1007,9 +1014,9 @@ def build():
     assert len(ids) == len(set(ids)), "duplicate medal ids"
     for m in M:
         ts = [t["threshold"] for t in m["tiers"]]
-        assert ts == sorted(ts) and len(set(ts)) == len(ts), (
-            f"{m['id']}: tiers must increase"
-        )
+        assert ts == sorted(ts) and len(set(ts)) == len(
+            ts
+        ), f"{m['id']}: tiers must increase"
     return {
         "catalogVersion": CATALOG_VERSION,
         "tierLevels": TIER_LEVELS,

@@ -116,6 +116,13 @@ enum RegionResolver {
         "japanese_prefecture": "JP",
         "south_korean_province": "KR",
         "norwegian_county": "NO",
+        "turkish_province": "TR",
+        "swedish_county": "SE",
+        "chinese_province": "CN",
+        "indian_state": "IN",
+        "indonesian_province": "ID",
+        "polish_voivodeship": "PL",
+        "czech_region": "CZ",
     ]
     static let countryType = "country"
     static let usCountyType = "us_county"

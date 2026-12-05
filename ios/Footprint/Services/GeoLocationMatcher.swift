@@ -8,7 +8,7 @@ private final class BoundaryStorage: @unchecked Sendable {
     static let shared = BoundaryStorage()
 
     /// Countries that have state/province GeoJSON data available
-    static let countriesWithStates = ["US", "CA", "RU", "FR", "DE", "ES", "IT", "NL", "BE", "GB", "AR"]
+    static let countriesWithStates = ["US", "CA", "RU", "FR", "DE", "ES", "IT", "NL", "BE", "GB", "AR", "TR", "SE", "CN", "IN", "ID", "PL", "CZ"]
 
     // These are only written once during initialization, then read-only
     nonisolated(unsafe) private(set) var countryBoundaries: [GeoJSONParser.CountryBoundary] = []

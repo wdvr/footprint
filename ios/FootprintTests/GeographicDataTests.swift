@@ -43,7 +43,7 @@ final class GeographicDataTests: XCTestCase {
         })
         XCTAssertEqual(countriesWithStates, countriesWithStateLists, "hasStates should match countries with a subdivision list")
 
-        let expectedCountries = ["US", "CA", "AU", "MX", "BR", "DE", "FR", "ES", "IT", "NL", "BE", "GB", "RU", "AR", "JP", "KR", "NO"]
+        let expectedCountries = ["US", "CA", "AU", "MX", "BR", "DE", "FR", "ES", "IT", "NL", "BE", "GB", "RU", "AR", "JP", "KR", "NO", "TR", "SE", "CN", "IN", "ID", "PL", "CZ"]
         for code in expectedCountries {
             XCTAssertTrue(countriesWithStates.contains(code), "Country \(code) should have states/provinces")
         }
@@ -204,7 +204,7 @@ final class GeographicDataTests: XCTestCase {
                 "\(country.id) boundary features without a GeographicData subdivision"
             )
         }
-        XCTAssertGreaterThanOrEqual(countriesChecked, 13, "Boundary files should load for every mapped country")
+        XCTAssertGreaterThanOrEqual(countriesChecked, 20, "Boundary files should load for every mapped country")
     }
 
     // MARK: - Continent Emoji Tests

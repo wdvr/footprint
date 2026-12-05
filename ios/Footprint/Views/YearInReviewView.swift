@@ -70,6 +70,13 @@ struct YearInReviewData {
         VisitedPlace.RegionType.japanesePrefecture.rawValue: "JP",
         VisitedPlace.RegionType.southKoreanProvince.rawValue: "KR",
         VisitedPlace.RegionType.norwegianCounty.rawValue: "NO",
+        VisitedPlace.RegionType.turkishProvince.rawValue: "TR",
+        VisitedPlace.RegionType.swedishCounty.rawValue: "SE",
+        VisitedPlace.RegionType.chineseProvince.rawValue: "CN",
+        VisitedPlace.RegionType.indianState.rawValue: "IN",
+        VisitedPlace.RegionType.indonesianProvince.rawValue: "ID",
+        VisitedPlace.RegionType.polishVoivodeship.rawValue: "PL",
+        VisitedPlace.RegionType.czechRegion.rawValue: "CZ",
     ]
 
     /// Convert country code to flag emoji
@@ -170,6 +177,13 @@ struct YearInReviewData {
             (.japanesePrefecture, "Japanese Prefectures", "map.fill", "red"),
             (.southKoreanProvince, "South Korean Provinces", "map.fill", "blue"),
             (.norwegianCounty, "Norwegian Counties", "map.fill", "blue"),
+            (.turkishProvince, "Turkish Provinces", "map.fill", "red"),
+            (.swedishCounty, "Swedish Counties", "map.fill", "blue"),
+            (.chineseProvince, "Chinese Provinces", "map.fill", "red"),
+            (.indianState, "Indian States", "map.fill", "orange"),
+            (.indonesianProvince, "Indonesian Provinces", "map.fill", "red"),
+            (.polishVoivodeship, "Polish Voivodeships", "map.fill", "red"),
+            (.czechRegion, "Czech Regions", "map.fill", "blue"),
         ]
 
         var result: [(label: String, icon: String, color: String, count: Int, newCount: Int, places: [VisitedPlace], newPlaces: [VisitedPlace])] = []
@@ -244,6 +258,13 @@ struct YearInReviewData {
             VisitedPlace.RegionType.japanesePrefecture.rawValue: "JP",
             VisitedPlace.RegionType.southKoreanProvince.rawValue: "KR",
             VisitedPlace.RegionType.norwegianCounty.rawValue: "NO",
+            VisitedPlace.RegionType.turkishProvince.rawValue: "TR",
+            VisitedPlace.RegionType.swedishCounty.rawValue: "SE",
+            VisitedPlace.RegionType.chineseProvince.rawValue: "CN",
+            VisitedPlace.RegionType.indianState.rawValue: "IN",
+            VisitedPlace.RegionType.indonesianProvince.rawValue: "ID",
+            VisitedPlace.RegionType.polishVoivodeship.rawValue: "PL",
+            VisitedPlace.RegionType.czechRegion.rawValue: "CZ",
         ]
         guard let countryCode = regionToCountry[regionType] else { return false }
         return MainActor.assumeIsolated {

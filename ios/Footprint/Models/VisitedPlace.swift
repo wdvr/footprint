@@ -28,6 +28,13 @@ final class VisitedPlace {
         case japanesePrefecture = "japanese_prefecture"
         case southKoreanProvince = "south_korean_province"
         case norwegianCounty = "norwegian_county"
+        case turkishProvince = "turkish_province"
+        case swedishCounty = "swedish_county"
+        case chineseProvince = "chinese_province"
+        case indianState = "indian_state"
+        case indonesianProvince = "indonesian_province"
+        case polishVoivodeship = "polish_voivodeship"
+        case czechRegion = "czech_region"
         case usCounty = "us_county"
 
         var displayName: String {
@@ -52,6 +59,13 @@ final class VisitedPlace {
             case .japanesePrefecture: return "Japanese Prefecture"
             case .southKoreanProvince: return "South Korean Province"
             case .norwegianCounty: return "Norwegian County"
+            case .turkishProvince: return "Turkish Province"
+            case .swedishCounty: return "Swedish County"
+            case .chineseProvince: return "Chinese Province"
+            case .indianState: return "Indian State"
+            case .indonesianProvince: return "Indonesian Province"
+            case .polishVoivodeship: return "Polish Voivodeship"
+            case .czechRegion: return "Czech Region"
             case .usCounty: return "US County"
             }
         }

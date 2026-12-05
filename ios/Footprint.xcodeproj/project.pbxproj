@@ -13,6 +13,13 @@
 		0199A64A69EC8814EFD4DC56 /* GoogleService-Info.plist.template in Resources */ = {isa = PBXBuildFile; fileRef = 0E5AE1412BAE013D749B62E4 /* GoogleService-Info.plist.template */; };
 		0737BB1F9D86379154F9D0A4 /* SyncManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C78AD6C2BFDF458E421F0A /* SyncManagerTests.swift */; };
 		1422EE7E2E4EE9BC742FD37F /* CountryMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F77B77706A1622EA6FF7F3AB /* CountryMapView.swift */; };
+		6DA01405638B6C60FE425BE3 /* TR_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 94EABE2E48D25A027F8D7BDC /* TR_states.geojson */; };
+		9A7A201FC0AF0E49336FD8F9 /* SE_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = DEBE19B5541024FACED50687 /* SE_states.geojson */; };
+		A04AA9E1BFD17EACCA5C24D6 /* CN_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = BB4901D46E6A1EC8D64432CB /* CN_states.geojson */; };
+		71ECE8B1809E41E0ED3569B2 /* IN_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 569DD200FAB5E3E6165DAACB /* IN_states.geojson */; };
+		EC703E478D4CCEFDA48A1CD2 /* ID_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 0211133874A994DD42C16AC0 /* ID_states.geojson */; };
+		DAA466B3C356A171D04941AA /* PL_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 26579A47370E81184C53E616 /* PL_states.geojson */; };
+		B46CE90CE39F92319CC75F88 /* CZ_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 1A0CD30991BBA22DF2CB82C3 /* CZ_states.geojson */; };
 		150A55D6DD7CC4941B818BDD /* NO_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 3EF9885B3503717799261D95 /* NO_states.geojson */; };
 		1C4F3F89AA8C54F38236C5B6 /* ES_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 663EE1FA3A86A62EF60C0174 /* ES_states.geojson */; };
 		2380ECFDA64406A97C13EBC5 /* SamplingPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CF398029624D6DEBADB54C3 /* SamplingPolicyTests.swift */; };
@@ -160,6 +167,13 @@
 		3CF398029624D6DEBADB54C3 /* SamplingPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SamplingPolicyTests.swift; sourceTree = "<group>"; };
 		3D816ABE4E00F4419CA68B4C /* GeoLocationMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeoLocationMatcher.swift; sourceTree = "<group>"; };
 		3E2F5F601FD2C9BEA04178E5 /* GeoJSONParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeoJSONParserTests.swift; sourceTree = "<group>"; };
+		94EABE2E48D25A027F8D7BDC /* TR_states.geojson */ = {isa = PBXFileReference; path = TR_states.geojson; sourceTree = "<group>"; };
+		DEBE19B5541024FACED50687 /* SE_states.geojson */ = {isa = PBXFileReference; path = SE_states.geojson; sourceTree = "<group>"; };
+		BB4901D46E6A1EC8D64432CB /* CN_states.geojson */ = {isa = PBXFileReference; path = CN_states.geojson; sourceTree = "<group>"; };
+		569DD200FAB5E3E6165DAACB /* IN_states.geojson */ = {isa = PBXFileReference; path = IN_states.geojson; sourceTree = "<group>"; };
+		0211133874A994DD42C16AC0 /* ID_states.geojson */ = {isa = PBXFileReference; path = ID_states.geojson; sourceTree = "<group>"; };
+		26579A47370E81184C53E616 /* PL_states.geojson */ = {isa = PBXFileReference; path = PL_states.geojson; sourceTree = "<group>"; };
+		1A0CD30991BBA22DF2CB82C3 /* CZ_states.geojson */ = {isa = PBXFileReference; path = CZ_states.geojson; sourceTree = "<group>"; };
 		3EF9885B3503717799261D95 /* NO_states.geojson */ = {isa = PBXFileReference; path = NO_states.geojson; sourceTree = "<group>"; };
 		3FCF981354B215AB7A5DA685 /* AccessibleMapSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibleMapSummary.swift; sourceTree = "<group>"; };
 		402281F748E3B204BABDD824 /* JP_states.geojson */ = {isa = PBXFileReference; path = JP_states.geojson; sourceTree = "<group>"; };
@@ -344,6 +358,13 @@
 				402281F748E3B204BABDD824 /* JP_states.geojson */,
 				AB2916AD982D98F36E2771C9 /* KR_states.geojson */,
 				4C1A4A4234DF0AC33F9927E7 /* NL_states.geojson */,
+				94EABE2E48D25A027F8D7BDC /* TR_states.geojson */,
+				DEBE19B5541024FACED50687 /* SE_states.geojson */,
+				BB4901D46E6A1EC8D64432CB /* CN_states.geojson */,
+				569DD200FAB5E3E6165DAACB /* IN_states.geojson */,
+				0211133874A994DD42C16AC0 /* ID_states.geojson */,
+				26579A47370E81184C53E616 /* PL_states.geojson */,
+				1A0CD30991BBA22DF2CB82C3 /* CZ_states.geojson */,
 				3EF9885B3503717799261D95 /* NO_states.geojson */,
 				DE7EC785890217FE1AA98051 /* RU_states.geojson */,
 				271EBF4A0BAE88344F55C1E6 /* us_states.geojson */,
@@ -677,6 +698,13 @@
 				421C73DA8A94F009B803E1F0 /* KR_states.geojson in Resources */,
 				CB8EA3875361055C55630ADE /* Localizable.strings in Resources */,
 				A341E8530E976ADDD724F0B7 /* NL_states.geojson in Resources */,
+				6DA01405638B6C60FE425BE3 /* TR_states.geojson in Resources */,
+				9A7A201FC0AF0E49336FD8F9 /* SE_states.geojson in Resources */,
+				A04AA9E1BFD17EACCA5C24D6 /* CN_states.geojson in Resources */,
+				71ECE8B1809E41E0ED3569B2 /* IN_states.geojson in Resources */,
+				EC703E478D4CCEFDA48A1CD2 /* ID_states.geojson in Resources */,
+				DAA466B3C356A171D04941AA /* PL_states.geojson in Resources */,
+				B46CE90CE39F92319CC75F88 /* CZ_states.geojson in Resources */,
 				150A55D6DD7CC4941B818BDD /* NO_states.geojson in Resources */,
 				A95D597E70AB4BCDED45BA2E /* RU_states.geojson in Resources */,
 				473B2873036A2DFFA76C637A /* canadian_provinces.geojson in Resources */,
