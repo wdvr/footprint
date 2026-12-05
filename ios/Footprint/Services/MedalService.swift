@@ -262,7 +262,7 @@ final class MedalService {
         input.places = Self.placeFacts(counted)
 
         let visits = (try? context.fetch(FetchDescriptor<Visit>())) ?? []
-        input.coordinates = visits.filter { $0.kind == .visited }.map { visit in
+        input.coordinates = visits.filter { $0.kind == .visited && !$0.isSyncedCopy }.map { visit in
             MedalEngine.CoordinateFact(
                 latitude: visit.centroidLat, longitude: visit.centroidLon, date: visit.arrivedAt,
                 label: GeographicData.countries.first { $0.id == visit.countryCode }?.name ?? "Visit"

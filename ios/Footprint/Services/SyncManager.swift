@@ -131,6 +131,8 @@ class SyncManager {
             lastSyncAt = response.syncedAt
             UserDefaults.standard.set(response.syncedAt, forKey: "lastSyncAt")
 
+            try await syncRecords(in: context)
+
         } catch {
             self.error = "Sync failed: \(error.localizedDescription)"
         }
@@ -138,10 +140,25 @@ class SyncManager {
         isSyncing = false
     }
 
+    /// Visits (keys-only) and earned medals (§5.3), on their own watermark so records that predate
+    /// this sync path upload on the first run even when places have synced before.
+    private func syncRecords(in context: ModelContext) async throws {
+        let defaults = UserDefaults.standard
+        let since = defaults.object(forKey: RecordSync.lastSyncDefaultsKey) as? Date
+        let request = RecordSync.pendingRequest(in: context, since: since, defaults: defaults)
+        let response = try await APIClient.shared.syncRecords(request)
+        let catalog = MedalService.shared.catalog
+        RecordSync.apply(response, in: context, rank: { catalog?.rank(of: $0) ?? 0 })
+        defaults.removeObject(forKey: RecordSync.visitTombstonesKey)
+        defaults.set(Date(timeIntervalSinceReferenceDate: response.syncedAt), forKey: RecordSync.lastSyncDefaultsKey)
+    }
+
     /// Reset sync state without triggering a sync. Call on account deletion / clear all data.
     func forceResetSyncState() {
         lastSyncAt = nil
         UserDefaults.standard.removeObject(forKey: "lastSyncAt")
+        UserDefaults.standard.removeObject(forKey: RecordSync.lastSyncDefaultsKey)
+        UserDefaults.standard.removeObject(forKey: RecordSync.visitTombstonesKey)
         error = nil
     }
 
