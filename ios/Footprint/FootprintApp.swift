@@ -49,9 +49,12 @@ struct FootprintApp: App {
             EarnedMedal.self,
         ])
 
+        // CloudMirror mirrors a keys-only projection; SwiftData's own CloudKit sync (which the
+        // iCloud entitlement would otherwise turn on) would upload samples and centroids.
         let modelConfiguration = ModelConfiguration(
             schema: schema,
-            isStoredInMemoryOnly: isUITesting
+            isStoredInMemoryOnly: isUITesting,
+            cloudKitDatabase: .none
         )
 
         do {
@@ -278,11 +281,12 @@ struct RootView: View {
                         // Skip network operations in UI testing
                         if !isUITesting {
                             // Configure sync manager and start sync
-                            SyncManager.shared.configure(modelContext: modelContext)
-                            await SyncManager.shared.sync()
-                            // iCloud mirror of the same records, independent of backend sign-in
+                            // iCloud mirror first, so a restored device holds its full records
+                            // before the backend's place-only copy is merged in
                             CloudMirror.shared.configure(modelContext: modelContext)
                             await CloudMirror.shared.sync()
+                            SyncManager.shared.configure(modelContext: modelContext)
+                            await SyncManager.shared.sync()
 
                             // Request push notification permission once
                             if !hasRequestedNotifications {

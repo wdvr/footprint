@@ -11,8 +11,10 @@ struct CloudKitMirrorTransport: CloudMirrorTransport {
     private var database: CKDatabase { CKContainer(identifier: Self.containerIdentifier).privateCloudDatabase }
     private var zoneID: CKRecordZone.ID { CKRecordZone.ID(zoneName: Self.zoneName, ownerName: CKCurrentUserDefaultName) }
 
-    func isAvailable() async -> Bool {
-        (try? await CKContainer(identifier: Self.containerIdentifier).accountStatus()) == .available
+    func accountID() async -> String? {
+        let container = CKContainer(identifier: Self.containerIdentifier)
+        guard (try? await container.accountStatus()) == .available else { return nil }
+        return try? await container.userRecordID().recordName
     }
 
     func fetchChanges(since token: Data?) async throws -> CloudMirrorChanges {
@@ -52,13 +54,19 @@ struct CloudKitMirrorTransport: CloudMirrorTransport {
         return changes
     }
 
-    func save(_ records: [MirrorRecord]) async throws -> [MirrorRecord] {
+    func save(_ records: [MirrorRecord], createZone: Bool) async throws -> [MirrorRecord] {
         guard !records.isEmpty else { return [] }
-        _ = try await database.save(CKRecordZone(zoneID: zoneID))
+        if createZone {
+            _ = try await database.save(CKRecordZone(zoneID: zoneID))
+        }
         var serverWins: [MirrorRecord] = []
-        for start in stride(from: 0, to: records.count, by: Self.batchSize) {
-            let batch = Array(records[start..<min(start + Self.batchSize, records.count)])
-            serverWins += try await saveBatch(batch)
+        do {
+            for start in stride(from: 0, to: records.count, by: Self.batchSize) {
+                let batch = Array(records[start..<min(start + Self.batchSize, records.count)])
+                serverWins += try await saveBatch(batch)
+            }
+        } catch let error as CKError where error.code == .zoneNotFound || error.code == .userDeletedZone {
+            throw CloudMirrorError.zoneMissing
         }
         return serverWins
     }

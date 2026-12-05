@@ -114,6 +114,8 @@ class SyncManager {
                     )
                     newPlace.visitedDate = serverPlace.visitedDate
                     newPlace.notes = serverPlace.notes
+                    // The server's edit time, as for updated rows: a restored row is not a new edit
+                    newPlace.lastModifiedAt = serverPlace.updatedAt
                     newPlace.isSynced = true
                     context.insert(newPlace)
                 }

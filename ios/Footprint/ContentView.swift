@@ -961,7 +961,7 @@ struct CloudMirrorStatusRow: View {
 
             Group {
                 if !mirror.isEnabled {
-                    Text("Off: this device's places, visits and medals stay out of iCloud")
+                    Text("Off: keep places, visits and medals on this device. On: mirror them to your private iCloud so your devices stay in sync; location samples never leave the device.")
                 } else if mirror.isAccountAvailable == false {
                     Text("Sign in to iCloud to mirror your places across devices")
                 } else if mirror.isSyncing {

@@ -263,7 +263,86 @@ final class CloudMirrorTests: XCTestCase {
         XCTAssertTrue(names.isEmpty)
     }
 
-    // MARK: - Restored visits on this device
+    // MARK: - Review round 1
+
+    func testOlderRemoteEarlierFirstVisitDateIsKept() async throws {
+        let transport = InMemoryMirrorTransport()
+        let phone = try MirrorDevice(transport: transport)
+        let pad = try MirrorDevice(transport: transport)
+        phone.addPlace("FR", visitedDate: at(0), modifiedAt: at(10))
+        await phone.mirror.sync()
+        // The pad's edit is newer but carries a later first-visit date.
+        pad.addPlace("FR", visitedDate: at(1000), notes: "pad", modifiedAt: at(30))
+        await pad.mirror.sync()
+        await phone.mirror.sync()
+
+        XCTAssertEqual(try pad.place("FR").visitedDate, at(0))
+        XCTAssertEqual(try pad.place("FR").notes, "pad")
+        XCTAssertEqual(try phone.place("FR").visitedDate, at(0))
+        XCTAssertEqual(phone.snapshot(), pad.snapshot())
+    }
+
+    func testDismissingAnOlderTierDoesNotEraseNewerTiers() async throws {
+        let transport = InMemoryMirrorTransport()
+        let phone = try MirrorDevice(transport: transport)
+        let pad = try MirrorDevice(transport: transport)
+        let medal = phone.addMedal("countries.10", modifiedAt: at(10))
+        medal.tierHistory += [EarnedMedalTier(level: "silver", earnedAt: at(20), trigger: "JP")]
+        medal.tierLevel = "silver"
+        medal.lastModifiedAt = at(20)
+        await phone.mirror.sync()
+
+        // The pad only knows bronze and dismisses it later, offline.
+        let old = pad.addMedal("countries.10", modifiedAt: at(10))
+        old.surfacedAt = at(40)
+        old.lastModifiedAt = at(40)
+        await pad.mirror.sync()
+        await phone.mirror.sync()
+        await pad.mirror.sync()
+
+        for device in [phone, pad] {
+            let row = try XCTUnwrap(try device.context.fetch(FetchDescriptor<EarnedMedal>()).first)
+            XCTAssertEqual(row.tierHistory.map(\.level), ["bronze", "silver"])
+            XCTAssertEqual(row.tierLevel, "silver")
+        }
+        XCTAssertEqual(phone.snapshot(), pad.snapshot())
+    }
+
+    func testPeerEraseAfterPullIsNotUndone() async throws {
+        let transport = InMemoryMirrorTransport()
+        let phone = try MirrorDevice(transport: transport)
+        phone.addPlace("FR", visitedDate: at(0), modifiedAt: at(10))
+        await phone.mirror.sync()
+
+        // Another device erased the mirror; the phone's next upload must not re-create it.
+        try await transport.eraseAll()
+        phone.addPlace("JP", visitedDate: at(0), modifiedAt: at(20))
+        do {
+            _ = try await transport.save([CloudMirror.record(for: try phone.place("JP"), isDeleted: false)], createZone: false)
+            XCTFail("save into an erased zone must throw")
+        } catch CloudMirrorError.zoneMissing {}
+        await phone.mirror.sync()
+        let names = await transport.recordNames()
+        XCTAssertTrue(names.isEmpty, "residual records: \(names)")
+        XCTAssertFalse(phone.mirror.isEnabled)
+    }
+
+    func testAccountSwitchStopsUploads() async throws {
+        let transport = InMemoryMirrorTransport()
+        let phone = try MirrorDevice(transport: transport)
+        phone.addPlace("FR", visitedDate: at(0), modifiedAt: at(10))
+        await phone.mirror.sync()
+
+        await transport.setAccount("user-2")
+        try await transport.eraseAll()
+        phone.addPlace("JP", visitedDate: at(0), modifiedAt: at(20))
+        await phone.mirror.sync()
+
+        let names = await transport.recordNames()
+        XCTAssertTrue(names.isEmpty, "uploaded into another account: \(names)")
+        XCTAssertFalse(phone.mirror.isEnabled)
+    }
+
 
     func testRestoredVisitAddsNoTrackDistance() {
         var entry = VisitLogEntry(
@@ -296,13 +375,14 @@ private final class MirrorDevice {
     init(transport: (any CloudMirrorTransport)? = nil) throws {
         container = try ModelContainer(
             for: Schema([VisitedPlace.self, LocationSample.self, Visit.self, EarnedMedal.self]),
-            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+            configurations: [ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)]
         )
         context = container.mainContext
         let suite = "CloudMirrorTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         let stateURL = FileManager.default.temporaryDirectory.appending(path: "\(suite).json")
         mirror = CloudMirror(transport: transport, stateURL: stateURL, defaults: defaults)
+        mirror.isEnabled = true
         mirror.configure(modelContext: context)
     }
 
@@ -371,7 +451,9 @@ private actor InMemoryMirrorTransport: CloudMirrorTransport {
     func recordNames() -> [String] { records.keys.sorted() }
     func record(named name: String) -> MirrorRecord? { records[name] }
 
-    func isAvailable() async -> Bool { !offline }
+    private(set) var account = "user-1"
+    func setAccount(_ value: String) { account = value }
+    func accountID() async -> String? { offline ? nil : account }
 
     func fetchChanges(since token: Data?) async throws -> CloudMirrorChanges {
         if offline { throw Offline() }
@@ -384,9 +466,10 @@ private actor InMemoryMirrorTransport: CloudMirrorTransport {
         )
     }
 
-    func save(_ incoming: [MirrorRecord]) async throws -> [MirrorRecord] {
+    func save(_ incoming: [MirrorRecord], createZone: Bool) async throws -> [MirrorRecord] {
         if offline { throw Offline() }
-        zoneExists = true
+        if createZone { zoneExists = true }
+        guard zoneExists else { throw CloudMirrorError.zoneMissing }
         var serverWins: [MirrorRecord] = []
         for record in incoming {
             if let server = records[record.name], !CloudMirrorRules.incomingWins(record, over: server) {

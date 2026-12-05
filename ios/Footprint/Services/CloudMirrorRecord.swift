@@ -105,14 +105,21 @@ struct CloudMirrorChanges: Sendable, Equatable {
 /// The remote side of the mirror. The CloudKit implementation is `CloudKitMirrorTransport`;
 /// tests use an in-memory one.
 protocol CloudMirrorTransport: Sendable {
-    func isAvailable() async -> Bool
+    /// The signed-in iCloud account's stable id, or nil when iCloud is unavailable.
+    func accountID() async -> String?
     func fetchChanges(since token: Data?) async throws -> CloudMirrorChanges
     /// Saves under last-write-wins and returns the server copies that won instead (newer, or
-    /// equally new: the server keeps ties so every device converges on one copy).
-    func save(_ records: [MirrorRecord]) async throws -> [MirrorRecord]
+    /// equally new: the server keeps ties so every device converges on one copy). Creates the
+    /// mirror zone only when `createZone` is set; otherwise a missing zone (erased by another
+    /// device) fails the save with `CloudMirrorError.zoneMissing` instead of re-creating it.
+    func save(_ records: [MirrorRecord], createZone: Bool) async throws -> [MirrorRecord]
     func delete(_ names: [String]) async throws
     /// Hard-deletes every mirrored record (account deletion, §6.2).
     func eraseAll() async throws
+}
+
+enum CloudMirrorError: Error {
+    case zoneMissing
 }
 
 /// The pure rules of the mirror, shared by the store, the CloudKit transport and the tests.

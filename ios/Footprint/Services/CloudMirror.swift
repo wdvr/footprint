@@ -32,6 +32,8 @@ final class CloudMirror {
         /// Record name -> fingerprint of the copy last known to be in the mirror.
         var manifest: [String: String] = [:]
         var lastMirrorAt: Date?
+        /// The iCloud account this state (and the records it describes) belongs to.
+        var accountID: String?
         /// An erase that has not reached iCloud yet (e.g. offline); retried before any upload.
         var pendingErase = false
     }
@@ -52,7 +54,8 @@ final class CloudMirror {
         self.transport = transport
         self.stateURL = stateURL
         self.defaults = defaults
-        self.isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
+        // Opt-in: travel records leave the device only after the user turns the mirror on.
+        self.isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? false
         let saved = (try? Data(contentsOf: stateURL)).flatMap { try? JSONDecoder().decode(State.self, from: $0) }
         self.state = saved ?? State()
         self.lastMirrorAt = state.lastMirrorAt
@@ -81,9 +84,19 @@ final class CloudMirror {
         isSyncing = true
         defer { isSyncing = false }
 
-        let available = await transport.isAvailable()
-        isAccountAvailable = available
-        guard available, generation == self.generation else { return }
+        let account = await transport.accountID()
+        isAccountAvailable = account != nil
+        guard let account, generation == self.generation else { return }
+        if let previous = state.accountID, previous != account {
+            // A different iCloud account: this device's records belong to the previous one, so
+            // nothing uploads until the user turns the mirror back on for this account.
+            state = State(accountID: account)
+            persist()
+            isEnabled = false
+            error = "The iCloud account changed. Turn iCloud mirror back on to use it with this account."
+            return
+        }
+        state.accountID = account
 
         do {
             if state.pendingErase {
@@ -113,7 +126,7 @@ final class CloudMirror {
 
             let plan = CloudMirrorRules.plan(local: Self.localRecords(in: context), manifest: state.manifest)
             if !plan.save.isEmpty {
-                let serverWins = try await transport.save(plan.save)
+                let serverWins = try await transport.save(plan.save, createZone: changes.zoneMissing)
                 guard generation == self.generation else { return }
                 for record in plan.save { state.manifest[record.name] = record.fingerprint }
                 apply(serverWins, in: context)
@@ -130,6 +143,10 @@ final class CloudMirror {
             lastMirrorAt = now
             error = nil
             persist()
+        } catch CloudMirrorError.zoneMissing {
+            // Erased by another device since the pull; the next sync sees it and stops.
+            state.token = nil
+            persist()
         } catch {
             self.error = "iCloud mirror failed: \(error.localizedDescription)"
             persist()
@@ -141,7 +158,7 @@ final class CloudMirror {
     /// Local samples are not touched; deleting them is the user's separate choice.
     func eraseMirror() async {
         generation += 1
-        state = State(pendingErase: true)
+        state = State(accountID: state.accountID, pendingErase: true)
         lastMirrorAt = nil
         persist()
         guard let transport else { return }
@@ -168,6 +185,9 @@ final class CloudMirror {
                 case .visit: Self.applyVisit(remote, in: context)
                 case .medal: Self.applyMedal(remote, in: context)
                 }
+            } else if remote.kind == .place {
+                // The local edit wins, but the earlier first-visit date survives either side.
+                Self.keepEarlierVisitedDate(of: remote, in: context)
             }
             // What the mirror holds now. A losing (older) remote copy therefore differs from the
             // local record, which the push step sends.
@@ -228,6 +248,21 @@ final class CloudMirror {
         }
     }
 
+    static func keepEarlierVisitedDate(of remote: MirrorRecord, in context: ModelContext) {
+        typealias F = CloudMirrorRules.PlaceFields
+        guard let remoteDate = remote.date(F.visitedDate), let typeRaw = remote.string(F.regionType),
+              let code = remote.string(F.regionCode)
+        else { return }
+        let rows = (try? context.fetch(FetchDescriptor<VisitedPlace>(
+            predicate: #Predicate { $0.regionType == typeRaw && $0.regionCode == code }
+        ))) ?? []
+        for place in rows where place.visitedDate.map({ remoteDate < $0 }) ?? true {
+            place.visitedDate = remoteDate
+            place.lastModifiedAt = max(Date(), place.lastModifiedAt.addingTimeInterval(0.001))
+            place.isSynced = false
+        }
+    }
+
     static func applyVisit(_ remote: MirrorRecord, in context: ModelContext) {
         typealias F = CloudMirrorRules.VisitFields
         guard let id = UUID(uuidString: String(remote.name.dropFirst(MirrorRecord.Kind.visit.namePrefix.count))) else { return }
@@ -264,23 +299,52 @@ final class CloudMirror {
         typealias F = CloudMirrorRules.MedalFields
         guard let medalId = remote.string(F.medalId) else { return }
         var rows = (try? context.fetch(FetchDescriptor<EarnedMedal>(predicate: #Predicate { $0.medalId == medalId }))) ?? []
-        if rows.isEmpty {
+        let isNew = rows.isEmpty
+        if isNew {
             let medal = EarnedMedal(medalId: medalId, tierLevel: remote.string(F.tierLevel) ?? MedalTierLevel.bronze.rawValue,
                                     earnedAt: remote.date(F.earnedAt) ?? .distantPast, isRetroactive: remote.bool(F.isRetroactive),
                                     catalogVersion: remote.int(F.catalogVersion) ?? 1, triggerName: remote.string(F.triggerName))
             context.insert(medal)
             rows = [medal]
         }
+        let remoteData = remote[F.tierHistory]?.dataValue
+        let remoteHistory = remoteData.flatMap { try? JSONDecoder().decode([EarnedMedalTier].self, from: $0) } ?? []
         for medal in rows {
-            medal.tierLevel = remote.string(F.tierLevel) ?? medal.tierLevel
-            medal.earnedAt = remote.date(F.earnedAt) ?? medal.earnedAt
+            // Medals are never revoked: tiers earned on either side survive (as first-visit dates
+            // do for places), and a dismissal stays dismissed unless a higher tier arrived.
+            let localHistory = isNew ? [] : medal.tierHistory
+            let merged = mergedTierHistory(local: localHistory, remote: remoteHistory)
+            let remoteSurfacedAt = remote.date(F.surfacedAt)
+            let keptSurfacedAt = merged.last?.level != remoteHistory.last?.level
+                || (remoteSurfacedAt == nil && medal.surfacedAt != nil && merged.last?.level == localHistory.last?.level)
+            medal.tierLevel = merged.last?.level ?? remote.string(F.tierLevel) ?? medal.tierLevel
+            medal.earnedAt = merged.map(\.earnedAt).min() ?? remote.date(F.earnedAt) ?? medal.earnedAt
             medal.isRetroactive = remote.bool(F.isRetroactive)
-            medal.surfacedAt = remote.date(F.surfacedAt)
+            if !keptSurfacedAt { medal.surfacedAt = remoteSurfacedAt }
             medal.catalogVersion = remote.int(F.catalogVersion) ?? medal.catalogVersion
             medal.triggerName = remote.string(F.triggerName)
-            medal.tierHistoryData = remote[F.tierHistory]?.dataValue
-            medal.lastModifiedAt = remote.modifiedAt
+            if merged == remoteHistory {
+                medal.tierHistoryData = remoteData
+                medal.tierLevel = remote.string(F.tierLevel) ?? medal.tierLevel
+                medal.earnedAt = remote.date(F.earnedAt) ?? medal.earnedAt
+            } else {
+                medal.tierHistory = merged
+            }
+            medal.lastModifiedAt = merged == remoteHistory && medal.surfacedAt == remoteSurfacedAt
+                ? remote.modifiedAt : max(Date(), remote.modifiedAt.addingTimeInterval(0.001))
         }
+    }
+
+    /// Union of both tier histories, one award per level (the earliest), lowest tier first.
+    static func mergedTierHistory(local: [EarnedMedalTier], remote: [EarnedMedalTier]) -> [EarnedMedalTier] {
+        guard !local.isEmpty else { return remote }
+        var byLevel: [String: EarnedMedalTier] = [:]
+        for award in remote + local where byLevel[award.level].map({ award.earnedAt < $0.earnedAt }) ?? true {
+            byLevel[award.level] = award
+        }
+        guard byLevel.count != remote.count || remote.contains(where: { byLevel[$0.level] != $0 }) else { return remote }
+        let rank = { (level: String) in MedalTierLevel.allCases.firstIndex { $0.rawValue == level } ?? Int.max }
+        return byLevel.values.sorted { (rank($0.level), $0.earnedAt) < (rank($1.level), $1.earnedAt) }
     }
 
     // MARK: - Local projection
