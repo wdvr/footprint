@@ -104,6 +104,16 @@ final class OnThisDayTests: XCTestCase {
         XCTAssertEqual(years(stay(date(2024, 2, 20), date(2024, 3, 10)), on: date(2028, 2, 29)), [2024])
     }
 
+    func testEraBasedCalendarComparesGregorianYears() {
+        var japanese = Calendar(identifier: .japanese)
+        japanese.timeZone = utc.timeZone
+        // Heisei 30 (2018) is before Reiwa 8 (2026), though 30 > 8.
+        XCTAssertEqual(OnThisDay.matchingYears(of: stay(date(2018, 12, 5)), today: date(2026, 12, 5), calendar: japanese),
+                       [2018])
+        XCTAssertEqual(OnThisDay.matches([(key: "JP", stay: stay(date(2018, 12, 5)))],
+                                         today: date(2026, 12, 5), calendar: japanese).map(\.yearsAgo), [8])
+    }
+
     func testAnniversaryDays() {
         XCTAssertEqual(OnThisDay.anniversaryDays(on: date(2027, 2, 28), calendar: utc).map(\.day), [28, 29])
         XCTAssertEqual(OnThisDay.anniversaryDays(on: date(2028, 2, 28), calendar: utc).map(\.day), [28])

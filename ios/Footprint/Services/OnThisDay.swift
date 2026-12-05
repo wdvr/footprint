@@ -28,6 +28,7 @@ enum OnThisDay {
     /// would otherwise only resurface once every four years, so in a common year Feb 28 also
     /// shows Feb 29 visits. On Feb 29 itself only Feb 29 visits match.
     static func anniversaryDays(on today: Date, calendar: Calendar = .current) -> [(month: Int, day: Int)] {
+        let calendar = gregorian(calendar)
         let month = calendar.component(.month, from: today)
         let day = calendar.component(.day, from: today)
         var days = [(month: month, day: day)]
@@ -41,6 +42,7 @@ enum OnThisDay {
     /// A stay counts on every day from its arrival day through its departure day, so a trip that
     /// spans New Year matches in both years it touches.
     static func matchingYears(of stay: Stay, today: Date, calendar: Calendar = .current) -> [Int] {
+        let calendar = gregorian(calendar)
         let todayYear = calendar.component(.year, from: today)
         let start = calendar.startOfDay(for: stay.arrivedAt)
         let end = calendar.startOfDay(for: max(stay.departedAt ?? stay.arrivedAt, stay.arrivedAt))
@@ -65,6 +67,7 @@ enum OnThisDay {
         today: Date,
         calendar: Calendar = .current
     ) -> [Match<Key>] {
+        let calendar = gregorian(calendar)
         let todayYear = calendar.component(.year, from: today)
         var best: [Pair<Key>: Match<Key>] = [:]
         for (key, stay) in stays {
@@ -78,6 +81,16 @@ enum OnThisDay {
             if $0.year != $1.year { return $0.year > $1.year }
             return $0.stay.arrivedAt < $1.stay.arrivedAt
         }
+    }
+
+    /// Years are Gregorian whatever calendar the user picked: era-based calendars (Japanese)
+    /// restart their year numbers, so Heisei 30 would compare as later than Reiwa 8.
+    static func gregorian(_ calendar: Calendar) -> Calendar {
+        guard calendar.identifier != .gregorian else { return calendar }
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        gregorian.locale = calendar.locale
+        return gregorian
     }
 
     private struct Pair<Key: Hashable>: Hashable {
