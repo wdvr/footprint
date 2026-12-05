@@ -370,18 +370,21 @@ final class PhotoImportManager: NSObject {
     /// Register background task handler - call from app delegate
     static func registerBackgroundTask() {
         #if !targetEnvironment(macCatalyst)
+        // The handler must not be a closure written here: this type is
+        // @MainActor, so it would inherit main-actor isolation and trap when
+        // the system calls it off the main queue (Dec 5 2026 background
+        // crash, see BackgroundTaskLaunch).
         BGTaskScheduler.shared.register(
             forTaskWithIdentifier: backgroundTaskIdentifier,
-            using: nil
-        ) { task in
-            Task { @MainActor in
+            using: BackgroundTaskLaunch.launchQueue,
+            launchHandler: BackgroundTaskLaunch.onMainActor { task in
                 guard let processingTask = task as? BGProcessingTask else {
                     task.setTaskCompleted(success: false)
                     return
                 }
-                await PhotoImportManager.handleBackgroundTask(processingTask)
+                Task { await PhotoImportManager.handleBackgroundTask(processingTask) }
             }
-        }
+        )
         #endif
     }
 
@@ -390,7 +393,7 @@ final class PhotoImportManager: NSObject {
     private static func handleBackgroundTask(_ task: BGProcessingTask) async {
         let manager = PhotoImportManager()
 
-        task.expirationHandler = {
+        task.expirationHandler = BackgroundTaskLaunch.onMainActor {
             manager.currentScanTask?.cancel()
         }
 

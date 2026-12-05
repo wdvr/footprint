@@ -32,17 +32,19 @@ final class PlaybackExportCenter {
     private init() {}
 
     static func registerBackgroundTasks() {
+        // Same shape as the photo import task: a closure written here would
+        // be main-actor isolated and trap off the main queue.
         BGTaskScheduler.shared.register(
-            forTaskWithIdentifier: backgroundTaskIdentifier, using: nil
-        ) { task in
-            guard let processingTask = task as? BGProcessingTask else {
-                task.setTaskCompleted(success: false)
-                return
-            }
-            Task { @MainActor in
+            forTaskWithIdentifier: backgroundTaskIdentifier,
+            using: BackgroundTaskLaunch.launchQueue,
+            launchHandler: BackgroundTaskLaunch.onMainActor { task in
+                guard let processingTask = task as? BGProcessingTask else {
+                    task.setTaskCompleted(success: false)
+                    return
+                }
                 shared.handleBackgroundResume(processingTask)
             }
-        }
+        )
     }
 
     /// Queue the resume task. iOS decides when it runs (typically when
@@ -64,7 +66,7 @@ final class PlaybackExportCenter {
             task.setTaskCompleted(success: true)
             return
         }
-        task.expirationHandler = { [weak self] in
+        task.expirationHandler = BackgroundTaskLaunch.onMainActor { [weak self] in
             self?.exporter.cancel()
         }
         if exporter.resumeLastRequestIfPossible() {
