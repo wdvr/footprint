@@ -78,7 +78,7 @@ enum TimelineImporter {
     /// months, Timeline paused) separates two trips even when both sides are at the same place.
     static func analyze(
         _ samples: [EvidenceSample],
-        resolve: VisitDetector.Resolver,
+        resolve: @escaping VisitDetector.Resolver,
         cityMatcher: CityMatcher?,
         config: VisitDetectionConfig = detectionConfig,
         calendar: Calendar = .current
