@@ -13,7 +13,7 @@ import SwiftData
 final class CloudMirror {
     static let shared = CloudMirror(transport: CloudMirror.isRunningTests ? nil : CloudKitMirrorTransport())
 
-    static let enabledKey = "cloudMirrorEnabled"
+    nonisolated static let enabledKey = "cloudMirrorEnabled"
 
     var isSyncing = false
     var lastMirrorAt: Date?
@@ -43,7 +43,7 @@ final class CloudMirror {
     /// For a local store that was deleted (Reset Database): forget what the mirror holds, so the
     /// next sync restores from iCloud instead of uploading deletions, but keep the account
     /// binding, a pending erase and the knowledge that this device has mirrored before.
-    nonisolated static func forgetMirroredRecords(stateURL: URL = defaultStateURL) {
+    nonisolated static func forgetMirroredRecords(stateURL: URL = defaultStateURL, defaults: UserDefaults = .standard) {
         guard let data = try? Data(contentsOf: stateURL),
               var state = try? JSONDecoder().decode(State.self, from: data)
         else { return }
@@ -53,9 +53,11 @@ final class CloudMirror {
         do {
             try JSONEncoder().encode(state).write(to: stateURL, options: .atomic)
         } catch {
-            // A stale manifest would turn the emptied store into deletions; dropping the whole
-            // state instead makes the next sync restore.
-            try? FileManager.default.removeItem(at: stateURL)
+            // The mirror stops until the user turns it back on (a fresh opt-in for the current
+            // account). A pending erase keeps its state, whose manifest is already empty;
+            // otherwise the stale manifest goes, so it cannot turn the emptied store into deletions.
+            defaults.set(false, forKey: enabledKey)
+            if !state.pendingErase { try? FileManager.default.removeItem(at: stateURL) }
         }
     }
 
