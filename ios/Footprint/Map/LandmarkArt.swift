@@ -23,12 +23,18 @@ enum LandmarkDrawing {
         switch style {
         case .latticeTower: (Color(red: 0.76, green: 0.52, blue: 0.34), Color(red: 0.50, green: 0.32, blue: 0.19))
         case .statue: (Color(red: 0.52, green: 0.80, blue: 0.67), Color(red: 0.31, green: 0.58, blue: 0.47))
-        case .pyramid, .peak, .wall, .arena, .gate: (Color(red: 0.93, green: 0.79, blue: 0.50), Color(red: 0.72, green: 0.57, blue: 0.30))
+        case .pyramid, .peak, .wall, .arena, .gate, .island: (Color(red: 0.93, green: 0.79, blue: 0.50), Color(red: 0.72, green: 0.57, blue: 0.30))
         case .bridge: (Color(red: 0.91, green: 0.36, blue: 0.22), Color(red: 0.64, green: 0.22, blue: 0.12))
         case .pagoda: (Color(red: 0.88, green: 0.30, blue: 0.27), Color(red: 0.60, green: 0.16, blue: 0.15))
         case .spire, .atomium: (Color(red: 0.80, green: 0.85, blue: 0.92), Color(red: 0.52, green: 0.58, blue: 0.68))
         case .windmill: (Color(red: 0.97, green: 0.62, blue: 0.30), Color(red: 0.72, green: 0.40, blue: 0.16))
         case .clockTower, .dome, .temple, .sails: (Color(red: 0.97, green: 0.95, blue: 0.90), Color(red: 0.78, green: 0.74, blue: 0.67))
+        case .falls: (Color(red: 0.80, green: 0.72, blue: 0.62), Color(red: 0.58, green: 0.50, blue: 0.42))
+        case .tree: (Color(red: 0.42, green: 0.68, blue: 0.38), Color(red: 0.28, green: 0.50, blue: 0.26))
+        case .water: (Color(red: 0.45, green: 0.72, blue: 0.95), Color(red: 0.30, green: 0.55, blue: 0.80))
+        case .cave: (Color(red: 0.62, green: 0.58, blue: 0.55), Color(red: 0.44, green: 0.41, blue: 0.39))
+        case .mesa: (Color(red: 0.85, green: 0.48, blue: 0.32), Color(red: 0.62, green: 0.32, blue: 0.19))
+        case .dune: (Color(red: 0.96, green: 0.84, blue: 0.58), Color(red: 0.80, green: 0.66, blue: 0.40))
         }
     }
 
@@ -147,6 +153,43 @@ enum LandmarkDrawing {
             var path = Path()
             for (x, y) in atomiumNodes { path.addEllipse(in: CGRect(x: x - 8, y: y - 8, width: 16, height: 16)) }
             return path
+        case .falls:
+            // Two rock shoulders; the water sheet between them is a detail.
+            var path = rect(6, 26, 34, 64)
+            path.addPath(rect(60, 26, 34, 64))
+            path.addPath(rect(6, 20, 88, 10))
+            return path
+        case .tree:
+            var path = polygon([(50, 6), (63, 40), (57, 40), (69, 72), (31, 72), (43, 40), (37, 40)])
+            path.addPath(rect(46, 72, 8, 18))
+            path.addPath(polygon([(24, 34), (33, 58), (29, 58), (37, 80), (11, 80), (21, 58), (17, 58)]))
+            path.addPath(rect(21, 80, 6, 10))
+            path.addPath(polygon([(76, 34), (85, 58), (81, 58), (89, 80), (63, 80), (71, 58), (67, 58)]))
+            path.addPath(rect(73, 80, 6, 10))
+            return path
+        case .water:
+            var path = polygon([(28, 60), (47, 34), (66, 60)])
+            path.addPath(Path(roundedRect: CGRect(x: 8, y: 58, width: 84, height: 30), cornerSize: CGSize(width: 14, height: 14)))
+            return path
+        case .island:
+            var path = polygon([(16, 76), (50, 46), (84, 76)])
+            path.addPath(Path(roundedRect: CGRect(x: 6, y: 74, width: 88, height: 15), cornerSize: CGSize(width: 7, height: 7)))
+            return path
+        case .cave:
+            // Rock dome with an arched mouth (darkened in details).
+            var path = polygon([(10, 90), (14, 46), (30, 22), (70, 22), (86, 46), (90, 90)])
+            path.addPath(Path(roundedRect: CGRect(x: 38, y: 52, width: 24, height: 38), cornerSize: CGSize(width: 12, height: 12)))
+            return path
+        case .mesa:
+            var path = polygon([(16, 90), (23, 42), (77, 42), (84, 90)])
+            path.addPath(rect(19, 32, 62, 12))
+            return path
+        case .dune:
+            var path = Path()
+            path.move(to: CGPoint(x: 4, y: 90))
+            path.addQuadCurve(to: CGPoint(x: 96, y: 90), control: CGPoint(x: 40, y: 22))
+            path.closeSubpath()
+            return path
         }
     }
 
@@ -200,6 +243,41 @@ enum LandmarkDrawing {
             for (x, y) in atomiumNodes {
                 context.fill(Path(ellipseIn: CGRect(x: x - 3, y: y - 5, width: 5, height: 5)), with: .color(.white.opacity(0.9)))
             }
+        case .falls:
+            context.fill(rect(40, 26, 20, 64), with: .color(Color(red: 0.62, green: 0.83, blue: 0.97)))
+            for x in [CGFloat(46), 54] {
+                var p = Path(); p.move(to: CGPoint(x: x, y: 32)); p.addLine(to: CGPoint(x: x, y: 82))
+                context.stroke(p, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            }
+        case .water:
+            context.fill(polygon([(28, 60), (47, 34), (66, 60)]), with: .color(Color(red: 0.42, green: 0.68, blue: 0.38)))
+            for (x, y) in [(CGFloat(24), CGFloat(72)), (58, 80)] {
+                var p = Path()
+                p.move(to: CGPoint(x: x, y: y))
+                p.addQuadCurve(to: CGPoint(x: x + 18, y: y), control: CGPoint(x: x + 9, y: y - 6))
+                context.stroke(p, with: .color(.white.opacity(0.9)), style: line)
+            }
+        case .island:
+            context.fill(Path(roundedRect: CGRect(x: 6, y: 74, width: 88, height: 15), cornerSize: CGSize(width: 7, height: 7)),
+                         with: .color(Color(red: 0.45, green: 0.72, blue: 0.95)))
+            var palm = Path()
+            palm.move(to: CGPoint(x: 50, y: 48))
+            palm.addQuadCurve(to: CGPoint(x: 57, y: 28), control: CGPoint(x: 50, y: 36))
+            for dx in [CGFloat(-13), -4, 6, 14] {
+                palm.move(to: CGPoint(x: 57, y: 28))
+                palm.addQuadCurve(to: CGPoint(x: 57 + dx, y: 36), control: CGPoint(x: 57 + dx * 0.6, y: 24))
+            }
+            context.stroke(palm, with: .color(Color(red: 0.28, green: 0.50, blue: 0.26)), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+        case .cave:
+            context.fill(Path(roundedRect: CGRect(x: 38, y: 52, width: 24, height: 38), cornerSize: CGSize(width: 12, height: 12)),
+                         with: .color(ink))
+        case .mesa:
+            for (y, inset) in [(CGFloat(56), CGFloat(26)), (70, 21)] {
+                var p = Path(); p.move(to: CGPoint(x: inset, y: y)); p.addLine(to: CGPoint(x: 100 - inset, y: y))
+                context.stroke(p, with: .color(ink.opacity(0.45)), style: StrokeStyle(lineWidth: 2.5))
+            }
+        case .dune:
+            context.fill(Path(ellipseIn: CGRect(x: 64, y: 8, width: 17, height: 17)), with: .color(.yellow))
         default:
             break
         }
@@ -209,6 +287,23 @@ enum LandmarkDrawing {
 /// Map pin for a landmark during timeline playback.
 final class LandmarkAnnotation: NSObject, MKAnnotation {
     let landmark: Landmark
+    /// True when the landmark stands as a minimal dot marker instead of its
+    /// pictorial glyph (fix round 2, Nov 29 2026: at wide zooms only
+    /// representative landmarks earn a glyph; every other earned landmark
+    /// stays on the map as a dot, so icons neither repeat as wallpaper nor
+    /// disappear). Flips in place as the zoom changes.
+    var isDot = false
+    /// The glyph's edge length in points at the current framing, set by
+    /// the map coordinator from the region span (see
+    /// `LandmarkDisplaySelector.glyphSize`): full size close in, smaller
+    /// at wide zooms, where a fixed 56 pt glyph covered whole states
+    /// (owner, Nov 29 2026). Dots render at the same size so a pin's
+    /// ground anchor never jumps when its form or size flips.
+    var glyphSize: CGFloat = 56
+    /// Arrival choreography (playback round 3): how long after the view
+    /// is added its pop-in starts, assigned by the map coordinator so a
+    /// stop's landmarks stagger in behind its flag.
+    var popInDelay: TimeInterval = 0
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: landmark.coordinate.latitude, longitude: landmark.coordinate.longitude)
     }
@@ -222,7 +317,7 @@ final class LandmarkAnnotation: NSObject, MKAnnotation {
 final class LandmarkAnnotationView: MKAnnotationView {
     static let reuseIdentifier = "LandmarkAnnotation"
     static let size = CGSize(width: 56, height: 56)
-    private static var images: [Landmark.Style: UIImage] = [:]
+    private static var images: [String: UIImage] = [:]
 
     override var annotation: MKAnnotation? {
         didSet { configure() }
@@ -242,25 +337,67 @@ final class LandmarkAnnotationView: MKAnnotationView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private func configure() {
-        guard let landmark = (annotation as? LandmarkAnnotation)?.landmark else { return }
-        image = Self.image(for: landmark.style)
-        accessibilityLabel = landmark.name
+        guard let annotation = annotation as? LandmarkAnnotation else { return }
+        // The view takes the framing's glyph size (see
+        // `LandmarkAnnotation.glyphSize`); the ground anchor scales with
+        // it, so the pin's base stays on its coordinate at every zoom.
+        let glyphSize = annotation.glyphSize
+        frame.size = CGSize(width: glyphSize, height: glyphSize)
+        centerOffset = CGPoint(x: 0, y: -glyphSize * 0.42)
+        image = annotation.isDot ? Self.dotImage(size: glyphSize)
+            : Self.image(for: annotation.landmark.style, size: glyphSize)
+        accessibilityLabel = annotation.landmark.name
     }
 
-    static func image(for style: Landmark.Style) -> UIImage? {
-        if let cached = images[style] { return cached }
-        let renderer = ImageRenderer(content: LandmarkArt(style: style).frame(width: size.width, height: size.height))
+    /// Re-render after the coordinator flipped this pin between its glyph
+    /// and dot forms (a zoom change crossing a display gate), or changed
+    /// its glyph size (a zoom change crossing a size band).
+    func applyDisplayMode() { configure() }
+
+    /// The minimal marker for a non-representative earned landmark: a small
+    /// ink dot with a white ring, drawn at the same ground anchor as the
+    /// glyphs (the coordinate sits at the glyph base, (28, 51.5) in the
+    /// original 56x56 canvas; the geometry scales with the canvas), so a
+    /// pin never jumps when its form flips.
+    static func dotImage(size: CGFloat = 56) -> UIImage? {
+        if let cached = dotImageCache[size] { return cached }
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
+        let image = renderer.image { context in
+            let cg = context.cgContext
+            let diameter = size * 13 / 56
+            let rect = CGRect(x: size / 2 - diameter / 2, y: size * 51.5 / 56 - diameter / 2,
+                              width: diameter, height: diameter)
+            cg.setFillColor(UIColor(red: 0.23, green: 0.16, blue: 0.13, alpha: 1).cgColor)
+            cg.fillEllipse(in: rect)
+            cg.setStrokeColor(UIColor.white.cgColor)
+            cg.setLineWidth(size * 2 / 56)
+            cg.strokeEllipse(in: rect.insetBy(dx: size / 56, dy: size / 56))
+        }
+        dotImageCache[size] = image
+        return image
+    }
+    private static var dotImageCache: [CGFloat: UIImage] = [:]
+
+    static func image(for style: Landmark.Style, size: CGFloat = 56) -> UIImage? {
+        let key = "\(style)@\(Int(size))"
+        if let cached = images[key] { return cached }
+        let renderer = ImageRenderer(content: LandmarkArt(style: style).frame(width: size, height: size))
         renderer.scale = 3
         let image = renderer.uiImage
-        images[style] = image
+        images[key] = image
         return image
     }
 
-    /// Cartoon pop-in when a landmark first appears.
-    func popIn() {
+    /// Cartoon pop-in when a landmark first appears. Dots do not pop: they
+    /// are quiet background markers, and dozens springing at once reads as
+    /// noise (and costs animation time on the playback frame budget).
+    /// `delay` staggers a stop's landmarks in behind its flag (playback
+    /// round 3 arrival choreography).
+    func popIn(delay: TimeInterval = 0) {
         guard !UIAccessibility.isReduceMotionEnabled else { return }
+        guard (annotation as? LandmarkAnnotation)?.isDot == false else { return }
         transform = CGAffineTransform(scaleX: 0.05, y: 0.05).translatedBy(x: 0, y: 40)
-        UIView.animate(withDuration: 0.55, delay: 0, usingSpringWithDamping: 0.5, initialSpringVelocity: 0.8) {
+        UIView.animate(withDuration: 0.55, delay: delay, usingSpringWithDamping: 0.5, initialSpringVelocity: 0.8) {
             self.transform = .identity
         }
     }
@@ -271,12 +408,22 @@ final class LandmarkAnnotationView: MKAnnotationView {
 /// under it. Just the flag, no banner or backing behind it (owner ruling
 /// 2026-11-28: the white bowed banner read as a white border around the
 /// flag). The flag glyph's own waving shape carries the 2.5D read.
+///
+/// The stack is leading-aligned and the caption is fixed-size, so the
+/// artwork's ideal size grows with the caption: the rendered image sizes
+/// to its content and the date can never ellipsize (fix round 2, Nov 29
+/// 2026: the old fixed 44 pt canvas truncated "04/2017" to "04/2...").
+/// The pole's foot sits at (6.5, 34) in artwork coordinates whatever the
+/// caption width, which is what the annotation view anchors on.
 struct EntryFlagArt: View {
     let flag: String
     let dateLabel: String
+    /// Whether the date caption shows. Zoomed far out the map drops only
+    /// the label (owner ruling, Nov 29 2026); the flag itself always stays.
+    var showsLabel = true
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(alignment: .leading, spacing: 2) {
             ZStack(alignment: .topLeading) {
                 // The flag, flying right from the pole.
                 Text(flag)
@@ -293,39 +440,40 @@ struct EntryFlagArt: View {
             .frame(width: 40, height: 34)
 
             // The caption: the entry's month and year, under the flag.
-            Text(dateLabel)
-                .font(.system(size: 9, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1.5)
-                .background(Color.black.opacity(0.55), in: Capsule())
+            if showsLabel {
+                Text(dateLabel)
+                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(Color.black.opacity(0.55), in: Capsule())
+            }
         }
     }
 }
 
-/// The settled form of an entry flag: a small dot that stays on the map for
-/// the rest of the playback once the flag has had its moment, so dozens of
-/// discovered countries stay readable in dense regions. Drawn in the same
-/// canvas as the flag art, centred, so the annotation view can swap images
-/// without moving the anchor.
-struct EntryFlagDotArt: View {
-    var body: some View {
-        ZStack {
-            Circle()
-                .fill(Color(white: 0.15))
-                .overlay(Circle().stroke(Color.white, lineWidth: 2))
-                .frame(width: 11, height: 11)
-                .shadow(color: .black.opacity(0.35), radius: 1.5, x: 0, y: 1)
-        }
-        .frame(width: EntryFlagAnnotationView.size.width, height: EntryFlagAnnotationView.size.height)
+/// Whether an entry flag shows its date label at a given map span. Pure,
+/// so the owner's zoom rule is testable without a map: labels show at all
+/// normal zooms and drop only when zoomed far out (past the selector's
+/// country-only span); the flag itself never drops.
+enum EntryFlagPresentation {
+    static func showsDateLabel(latitudeDelta: Double) -> Bool {
+        latitudeDelta <= LandmarkDisplaySelector.countryOnlySpan
     }
 }
 
 /// Map flag for one timeline entry during playback.
 final class EntryFlagAnnotation: NSObject, MKAnnotation {
-    /// Mutable: the settled bit flips as playback advances past the flag.
     var flag: EntryFlag
+    /// Whether the date caption currently renders (a function of the map's
+    /// zoom, driven by the coordinator; see `EntryFlagPresentation`).
+    var showsLabel = true
+    /// Arrival choreography (playback round 3): the flag pops first when
+    /// its stop lands; see `LandmarkAnnotation.popInDelay`.
+    var popInDelay: TimeInterval = 0
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: flag.coordinate.latitude, longitude: flag.coordinate.longitude)
     }
@@ -338,9 +486,9 @@ final class EntryFlagAnnotation: NSObject, MKAnnotation {
 
 final class EntryFlagAnnotationView: MKAnnotationView {
     static let reuseIdentifier = "EntryFlag"
+    /// Nominal size before the first configure sizes the view to its image.
     static let size = CGSize(width: 44, height: 56)
     private static var images: [String: UIImage] = [:]
-    private static var dotImage: UIImage?
 
     override var annotation: MKAnnotation? {
         didSet { configure() }
@@ -358,70 +506,45 @@ final class EntryFlagAnnotationView: MKAnnotationView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private func configure() {
-        guard let flag = (annotation as? EntryFlagAnnotation)?.flag else { return }
-        applyImage(for: flag)
+        guard let annotation = annotation as? EntryFlagAnnotation else { return }
+        let flag = annotation.flag
+        image = Self.image(for: flag, showsLabel: annotation.showsLabel)
+        if let image {
+            // The view takes the image's size (the artwork sizes to its
+            // content), and the pole's foot, not the view's middle, sits on
+            // the coordinate: the pole base is at (6.5, 34) in the artwork,
+            // the caption hangs below it.
+            frame.size = image.size
+            centerOffset = CGPoint(x: image.size.width / 2 - 6.5, y: image.size.height / 2 - 34)
+        }
         accessibilityLabel = "Visited \(flag.countryCode), \(flag.dateLabel)"
     }
 
-    private func applyImage(for flag: EntryFlag) {
-        if flag.settled {
-            image = Self.settledDotImage()
-            // The dot is centred in its canvas, so it centres on the coordinate.
-            centerOffset = .zero
-        } else {
-            image = Self.image(for: flag)
-            // The pole's foot, not the view's middle, sits on the coordinate: the
-            // pole base is at (8.5, 34) in the artwork, the caption hangs below it.
-            centerOffset = CGPoint(x: Self.size.width / 2 - 8.5, y: Self.size.height / 2 - 34)
-        }
-    }
+    /// Re-render after the coordinator flipped the date label's visibility
+    /// (the zoom crossed the far-out threshold in either direction).
+    func applyLabelVisibility() { configure() }
 
-    /// Animated settle (or un-settle, when the user scrubs back): shrink the
-    /// flag away, swap the image, and let the dot stand at full size.
-    func applySettled(_ settled: Bool) {
-        guard let flag = (annotation as? EntryFlagAnnotation)?.flag, flag.settled == settled else { return }
-        guard !UIAccessibility.isReduceMotionEnabled else {
-            applyImage(for: flag)
-            return
-        }
-        UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseIn]) {
-            self.transform = CGAffineTransform(scaleX: 0.25, y: 0.25)
-            self.alpha = 0.4
-        } completion: { _ in
-            self.applyImage(for: flag)
-            UIView.animate(withDuration: 0.28, delay: 0, usingSpringWithDamping: 0.6, initialSpringVelocity: 0.6) {
-                self.transform = .identity
-                self.alpha = 1
-            }
-        }
-    }
-
-    static func image(for flag: EntryFlag) -> UIImage? {
-        // The caption differs per entry, so the cache key carries it too.
-        let key = "\(flag.countryCode)|\(flag.dateLabel)"
+    static func image(for flag: EntryFlag, showsLabel: Bool = true) -> UIImage? {
+        // The caption differs per entry, so the cache key carries it, and
+        // the label mode, too.
+        let key = "\(flag.countryCode)|\(flag.dateLabel)|\(showsLabel ? "label" : "bare")"
         if let cached = images[key] { return cached }
-        let renderer = ImageRenderer(content: EntryFlagArt(flag: flag.flag, dateLabel: flag.dateLabel)
-            .frame(width: size.width, height: size.height))
+        // No fixed frame: the renderer takes the artwork's ideal size, so
+        // the canvas fits the full caption by construction.
+        let renderer = ImageRenderer(content: EntryFlagArt(
+            flag: flag.flag, dateLabel: flag.dateLabel, showsLabel: showsLabel))
         renderer.scale = 3
         let image = renderer.uiImage
         images[key] = image
         return image
     }
 
-    static func settledDotImage() -> UIImage? {
-        if let cached = dotImage { return cached }
-        let renderer = ImageRenderer(content: EntryFlagDotArt())
-        renderer.scale = 3
-        let image = renderer.uiImage
-        dotImage = image
-        return image
-    }
-
-    /// The same springy pop-in landmarks use when they first appear.
-    func popIn() {
+    /// The same springy pop-in landmarks use when they first appear;
+    /// `delay` is the arrival choreography's flag beat (playback round 3).
+    func popIn(delay: TimeInterval = 0) {
         guard !UIAccessibility.isReduceMotionEnabled else { return }
         transform = CGAffineTransform(scaleX: 0.05, y: 0.05).translatedBy(x: 0, y: 40)
-        UIView.animate(withDuration: 0.55, delay: 0, usingSpringWithDamping: 0.5, initialSpringVelocity: 0.8) {
+        UIView.animate(withDuration: 0.55, delay: delay, usingSpringWithDamping: 0.5, initialSpringVelocity: 0.8) {
             self.transform = .identity
         }
     }

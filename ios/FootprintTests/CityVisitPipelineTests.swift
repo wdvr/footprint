@@ -48,13 +48,25 @@ final class CityVisitPipelineTests: XCTestCase {
         try context.fetch(FetchDescriptor<Visit>()).filter(\.isCityVisit)
     }
 
-    func testCityLayerIsOffByDefault() throws {
-        defaults.removeObject(forKey: CityLayer.enabledDefaultsKey)
+    func testCityLayerIsOffWhenExplicitlyDisabled() throws {
+        defaults.set(false, forKey: CityLayer.enabledDefaultsKey)
         pipeline.record(stay(startingAt: t0), now: t0.addingTimeInterval(3600))
 
         XCTAssertEqual(try cityPlaces().count, 0)
         XCTAssertEqual(try cityVisits().count, 0)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<VisitedPlace>()), 2)
+    }
+
+    /// Regression (Dec 2026): the layer's defaults key was read by the pipeline but
+    /// written nowhere in the app, so with the key unset the layer stayed off forever
+    /// and the map's Cities layer, the Cities collection and city medals were empty
+    /// for every user. An unset key must record: only an explicit off may stop it.
+    func testCityLayerRecordsWhenKeyUnset() throws {
+        defaults.removeObject(forKey: CityLayer.enabledDefaultsKey)
+        pipeline.record(stay(startingAt: t0), now: t0.addingTimeInterval(3600))
+
+        XCTAssertEqual(try cityPlaces().map(\.regionCode), ["gn:5391959"])
+        XCTAssertEqual(try cityVisits().map(\.cityId), ["gn:5391959"])
     }
 
     func testStayRecordsCityVisitAndPlace() throws {

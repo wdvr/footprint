@@ -125,12 +125,26 @@ final class LandmarkCatalogTests: XCTestCase {
         }
     }
 
+    /// At far zooms a glyph is a country-tier landmark or a representative
+    /// (a capital city's, or a spread country's subdivision representative):
+    /// fix round 2 (Nov 29 2026) made representatives glyph-eligible at
+    /// every gate, because the old country-tier-only rule is what made
+    /// Mount Rushmore and every state face vanish from the wide view. Any
+    /// other tier standing as a glyph here would break the density design.
+    private func isFarZoomGlyph(_ landmark: Landmark) -> Bool {
+        landmark.tier == .country
+            || landmark.isCapitalCity
+            || (landmark.subdivisionCode != nil
+                && LandmarkDisplaySelector.subdivisionSpreadCountries.contains(landmark.countryCode))
+    }
+
     func testSelectorAtWorldZoomShowsOnlyCountryTierWithoutPileUp() {
         let shown = LandmarkDisplaySelector.select(catalog, center: GeoPoint(latitude: 20, longitude: 0),
                                                    latitudeDelta: 120, longitudeDelta: 120)
         XCTAssertFalse(shown.isEmpty)
         XCTAssertLessThanOrEqual(shown.count, LandmarkDisplaySelector.maxShown)
-        XCTAssertTrue(shown.allSatisfy { $0.tier == .country })
+        XCTAssertTrue(shown.allSatisfy { isFarZoomGlyph($0) },
+                      "non-representative glyphs at world zoom: \(shown.filter { !isFarZoomGlyph($0) }.map(\.id))")
         assertNoPileUp(shown, latitudeDelta: 120, longitudeDelta: 120)
     }
 
@@ -139,7 +153,8 @@ final class LandmarkCatalogTests: XCTestCase {
                                                    latitudeDelta: 60, longitudeDelta: 60)
         XCTAssertFalse(shown.isEmpty)
         XCTAssertLessThanOrEqual(shown.count, LandmarkDisplaySelector.maxShown)
-        XCTAssertTrue(shown.allSatisfy { $0.tier == .country })
+        XCTAssertTrue(shown.allSatisfy { isFarZoomGlyph($0) },
+                      "non-representative glyphs at Europe zoom: \(shown.filter { !isFarZoomGlyph($0) }.map(\.id))")
         assertNoPileUp(shown, latitudeDelta: 60, longitudeDelta: 60)
     }
 
@@ -164,5 +179,67 @@ final class LandmarkCatalogTests: XCTestCase {
                 }
             }
         }
+    }
+
+    // MARK: - Glyph size at wide zooms (owner, Nov 29 2026)
+
+    /// Glyphs used to be a fixed 56 pt at every zoom, so at the
+    /// continental framing a handful of them covered whole states. The
+    /// size now shrinks in bands aligned with the selector's tier gates.
+    func testGlyphSizeBands() {
+        XCTAssertEqual(LandmarkDisplaySelector.glyphSize(latitudeDelta: 120), 30)
+        XCTAssertEqual(LandmarkDisplaySelector.glyphSize(latitudeDelta: 30.1), 30)
+        XCTAssertEqual(LandmarkDisplaySelector.glyphSize(latitudeDelta: 30), 42)
+        XCTAssertEqual(LandmarkDisplaySelector.glyphSize(latitudeDelta: 9.1), 42)
+        XCTAssertEqual(LandmarkDisplaySelector.glyphSize(latitudeDelta: 9), 56)
+        XCTAssertEqual(LandmarkDisplaySelector.glyphSize(latitudeDelta: 2), 56)
+        // Never grows as the framing widens.
+        var previous = CGFloat.greatestFiniteMagnitude
+        for span in stride(from: 1.0, through: 120.0, by: 1.0) {
+            let size = LandmarkDisplaySelector.glyphSize(latitudeDelta: span)
+            XCTAssertLessThanOrEqual(size, previous, "glyph grew at span \(span)")
+            previous = size
+        }
+    }
+
+    /// The owner's screenshot framing: continental North America during
+    /// playback, where the peak glyphs stood huge over the Pacific
+    /// Northwest, California and the Rockies. The selection itself is
+    /// the designed one (country tier plus representatives, capped and
+    /// spaced); what made it read as "lots of mountains" is that the
+    /// western states' representatives are peaks AND every glyph was
+    /// 56 pt. This test logs the actual glyph set the mechanism seats
+    /// here (see the round's SUMMARY for the readout) and pins the
+    /// invariants: capped, spaced, representatives only.
+    func testSelectorAtNorthAmericaFraming() {
+        let shown = LandmarkDisplaySelector.select(
+            catalog, center: GeoPoint(latitude: 48, longitude: -100),
+            latitudeDelta: 55, longitudeDelta: 60)
+        NSLog("NA-FRAMING glyphs=\(shown.count): "
+            + shown.map { "\($0.id)[\(String(describing: $0.style))/\($0.countryCode)-\($0.subdivisionCode ?? "")]" }
+                .joined(separator: " "))
+        XCTAssertFalse(shown.isEmpty)
+        XCTAssertLessThanOrEqual(shown.count, LandmarkDisplaySelector.maxShown)
+        XCTAssertTrue(shown.allSatisfy { isFarZoomGlyph($0) },
+                      "non-representative glyphs at NA framing: \(shown.filter { !isFarZoomGlyph($0) }.map(\.id))")
+        assertNoPileUp(shown, latitudeDelta: 55, longitudeDelta: 60)
+    }
+
+    /// Playback promotion (Dec 1 2026): a promoted landmark stands as a
+    /// glyph even at world zoom, where its city tier alone would make
+    /// it a dot; unpromoted, the same framing keeps it a dot. Playback
+    /// promotes the sights near the stop being visited, because the
+    /// journey camera never zooms close enough for city tier otherwise.
+    func testSelectorPromotionRaisesCityTierToGlyphAtWorldZoom() {
+        let sight = Landmark("promoteme", "Promoted Sight", "FR", nil, 10, 10, .dome, city: "Testville")
+        let center = GeoPoint(latitude: 10, longitude: 10)
+        let plain = LandmarkDisplaySelector.selection(
+            [sight], center: center, latitudeDelta: 120, longitudeDelta: 120)
+        XCTAssertTrue(plain.glyphs.isEmpty)
+        XCTAssertEqual(plain.dots.map(\.id), ["promoteme"])
+        let promoted = LandmarkDisplaySelector.selection(
+            [sight], center: center, latitudeDelta: 120, longitudeDelta: 120, promoted: ["promoteme"])
+        XCTAssertEqual(promoted.glyphs.map(\.id), ["promoteme"])
+        XCTAssertTrue(promoted.dots.isEmpty)
     }
 }

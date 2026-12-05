@@ -113,12 +113,23 @@ final class PlaybackRound3Tests: XCTestCase {
     }
 
     func testSelectorShowsOnlyCountryTierAtFarZoom() {
+        // Renamed in spirit by fix round 2 (Nov 29 2026): this test used to
+        // pin "only the country tier stands at far zoom", the rule that
+        // made every state face (Mount Rushmore among them) vanish from
+        // the wide view. The owner's persistence rule replaced it:
+        // representatives are glyphs at every gate, and everything else
+        // earned stands as a dot. Here "s" is California's representative
+        // (a US subdivision landmark), seated ahead of the country
+        // landmark; the two would overlap at this span, so the country
+        // landmark stands as a dot, and the city landmark as a dot too.
         let center = GeoPoint(latitude: 48, longitude: 10)
         let all = [landmark("c", .country, 48, 10),
                    landmark("s", .subdivision, 50, 12),
                    landmark("t", .city, 49, 11)]
         let shown = LandmarkDisplaySelector.select(all, center: center, latitudeDelta: 60, longitudeDelta: 60)
-        XCTAssertEqual(shown.map(\.id), ["c"])
+        XCTAssertEqual(shown.map(\.id), ["s"])
+        let selection = LandmarkDisplaySelector.selection(all, center: center, latitudeDelta: 60, longitudeDelta: 60)
+        XCTAssertEqual(Set(selection.dots.map(\.id)), ["c", "t"])
     }
 
     func testSelectorAddsSubdivisionTierAtRegionalZoom() {
@@ -140,11 +151,25 @@ final class PlaybackRound3Tests: XCTestCase {
     func testSelectorDropsIconsThatWouldPileUp() {
         let center = GeoPoint(latitude: 48, longitude: 10)
         // Two country icons ~1 degree apart under a 40-degree span (minimum
-        // separation 2.8 degrees): the one nearer the center wins.
+        // separation 2.8 degrees): only one can stand as a glyph.
         let near = landmark("near", .country, 48.2, 10.2)
         let far = landmark("far", .country, 49.2, 11.2)
+        // Corrected expectation (fix round 2, Nov 29 2026): this test used
+        // to expect the icon nearer the view center to win, but that was
+        // the pre-feedback-round rule, removed deliberately because a
+        // center-dependent winner flips back and forth as the follow
+        // camera glides (owner: "icons flip back and forth"). Priority is
+        // catalog order (the input order here): the first-listed landmark
+        // wins the glyph slot, whichever side of the center it is on.
         let shown = LandmarkDisplaySelector.select([far, near], center: center, latitudeDelta: 40, longitudeDelta: 40)
-        XCTAssertEqual(shown.map(\.id), ["near"])
+        XCTAssertEqual(shown.map(\.id), ["far"])
+        let reversed = LandmarkDisplaySelector.select([near, far], center: center, latitudeDelta: 40, longitudeDelta: 40)
+        XCTAssertEqual(reversed.map(\.id), ["near"])
+        // And the loser no longer vanishes (fix round 2, owner: icons must
+        // not disappear): it stands as a dot.
+        let selection = LandmarkDisplaySelector.selection([far, near], center: center, latitudeDelta: 40, longitudeDelta: 40)
+        XCTAssertEqual(selection.glyphs.map(\.id), ["far"])
+        XCTAssertEqual(selection.dots.map(\.id), ["near"])
     }
 
     func testSelectorPrefersCountryOverCityWhenCrowded() {

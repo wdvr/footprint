@@ -139,40 +139,166 @@ final class TimelinePlaybackTests: XCTestCase {
         XCTAssertTrue(GeoPoint.contains(point, in: ring))
     }
 
-    func testRegionCentersFallInsideTheirCountry() {
-        let codes = ["NO", "VN", "HR", "FR", "US", "CL", "IT"]
-        let centers = RegionCenters.centers(for: codes.enumerated().map { stop($1, day: $0) })
+    // MARK: - Entry points (feedback round, Nov 28 2026: country centers removed)
+
+    /// The old test here pinned RegionCenters: every stop planted at its
+    /// region's interior point. The owner removed that behaviour outright
+    /// ("Drop center of country at all, never go there unless user went
+    /// there"), so the pins below cover the replacement: a stop's coordinate
+    /// is a real first-entered place in its region, and regions without a
+    /// located point get no coordinate at all.
+    func testEntryPointsLandInsideTheirCountry() {
+        let capitals: [String: GeoPoint] = [
+            "NO": GeoPoint(latitude: 59.9139, longitude: 10.7522),
+            "VN": GeoPoint(latitude: 21.0278, longitude: 105.8342),
+            "HR": GeoPoint(latitude: 45.8150, longitude: 15.9819),
+            "FR": GeoPoint(latitude: 48.8566, longitude: 2.3522),
+            "US": GeoPoint(latitude: 40.7128, longitude: -74.0060),
+            "CL": GeoPoint(latitude: -33.4489, longitude: -70.6693),
+            "IT": GeoPoint(latitude: 41.9028, longitude: 12.4964),
+        ]
+        let codes = Array(capitals.keys).sorted()
+        let stops = codes.enumerated().map { stop($1, day: $0) }
+        let points = codes.enumerated().map {
+            AttributedVisitPoint(coordinate: capitals[$1]!, date: t0, countryCode: $1, subdivisionKey: nil)
+        }
+        let planted = RegionEntryPoints.assignCoordinates(to: stops, points: points, rings: RegionRings())
         GeoLocationMatcher.shared.loadBoundariesIfNeeded()
-        for code in codes {
-            let point = centers["country:\(code)"]
-            XCTAssertNotNil(point, code)
-            guard let point else { continue }
+        for (index, code) in codes.enumerated() {
+            XCTAssertEqual(planted[index].coordinate, capitals[code], code)
+            guard let point = planted[index].coordinate else { continue }
             let match = GeoLocationMatcher.shared.matchCoordinate(
                 CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
             XCTAssertEqual(match?.countryCode, code, code)
         }
     }
 
-    func testSubdivisionsWithoutBoundaryFilesGetTheirOwnPoints() {
+    func testSubdivisionEntryPointsAreTheirOwnPlaces() {
+        let berlin = GeoPoint(latitude: 52.5200, longitude: 13.4050)
+        let munich = GeoPoint(latitude: 48.1351, longitude: 11.5820)
         let stops = [stop("DE", day: 0), stop("BE", day: 1, type: .germanState, country: "DE"),
                      stop("BY", day: 2, type: .germanState, country: "DE")]
-        let centers = RegionCenters.centers(for: stops)
-        let germany = centers["country:DE"], berlin = centers["german_state:BE"], bavaria = centers["german_state:BY"]
-        XCTAssertNotNil(berlin)
-        XCTAssertNotNil(bavaria)
-        XCTAssertNotEqual(berlin, bavaria)
-        XCTAssertNotEqual(berlin, germany)
+        let points = [
+            AttributedVisitPoint(coordinate: berlin, date: t0, countryCode: "DE", subdivisionKey: "DE-BE"),
+            AttributedVisitPoint(coordinate: munich, date: t0.addingTimeInterval(86_400),
+                                 countryCode: "DE", subdivisionKey: "DE-BY"),
+        ]
+        let planted = RegionEntryPoints.assignCoordinates(to: stops, points: points, rings: RegionRings())
+        XCTAssertEqual(planted[0].coordinate, berlin, "Germany's first entry is the earliest German point")
+        XCTAssertEqual(planted[1].coordinate, berlin)
+        XCTAssertEqual(planted[2].coordinate, munich)
+        XCTAssertNotEqual(planted[1].coordinate, planted[2].coordinate)
     }
 
-    func testSubdivisionsNamedDifferentlyInTheListStillGetTheirOwnPoints() {
+    func testSubdivisionsWithoutLocatedPointsGetNoCoordinate() {
+        // The old behaviour planted Hessen / Veracruz / Estado de Mexico at
+        // points listed in world_states.json (computed stand-ins). Those are
+        // not places the user went: with no located point, the stop gets no
+        // coordinate, never a listed center.
         let stops = [stop("DE", day: 0), stop("HE", day: 1, type: .germanState, country: "DE"),
                      stop("MX", day: 2), stop("VER", day: 3, type: .mexicanState, country: "MX"),
                      stop("MEX", day: 4, type: .mexicanState, country: "MX")]
-        let centers = RegionCenters.centers(for: stops)
-        XCTAssertNotEqual(centers["german_state:HE"], centers["country:DE"])
-        XCTAssertNotEqual(centers["mexican_state:VER"], centers["country:MX"])
-        XCTAssertNotEqual(centers["mexican_state:MEX"], centers["country:MX"])
-        XCTAssertNotNil(centers["german_state:HE"])
+        let planted = RegionEntryPoints.assignCoordinates(to: stops, points: [], rings: RegionRings())
+        for stop in planted {
+            XCTAssertNil(stop.coordinate, stop.id)
+        }
+    }
+
+    // MARK: - Route resolution (Dec 1 2026: undated rows teleported to the end)
+
+    private func iso(_ string: String) -> Date {
+        ISO8601DateFormatter().date(from: string)!
+    }
+
+    /// The owner's trace, rebuilt: places with no visitedDate, all marked
+    /// in one import instant (2026-03-16T03:06:51Z), used to play at that
+    /// instant in a row at the end of the route. Taiwan and Delaware had
+    /// dated photo evidence the old dating ignored (Taiwan's cluster is
+    /// even filed under the CN-TW code dialect, so only containment finds
+    /// it); Greece, Montenegro and Kansas had no located evidence at all.
+    func testUndatedImportBatchDoesNotPlayAtTheEnd() {
+        let markedAt = iso("2026-03-16T03:06:51Z")
+        let places = [
+            VisitedPlace(regionType: .country, regionCode: "GB", regionName: "United Kingdom",
+                         visitedDate: iso("2025-07-10T09:19:35Z"), markedAt: iso("2025-07-10T09:19:35Z")),
+            VisitedPlace(regionType: .country, regionCode: "GR", regionName: "Greece", markedAt: markedAt),
+            VisitedPlace(regionType: .country, regionCode: "ME", regionName: "Montenegro", markedAt: markedAt),
+            VisitedPlace(regionType: .usState, regionCode: "KS", regionName: "Kansas", markedAt: markedAt),
+            VisitedPlace(regionType: .country, regionCode: "TW", regionName: "Taiwan", markedAt: markedAt),
+            VisitedPlace(regionType: .usState, regionCode: "DE", regionName: "Delaware", markedAt: markedAt),
+        ]
+        let taipei = AttributedVisitPoint(
+            coordinate: GeoPoint(latitude: 25.0339, longitude: 121.5653),
+            date: iso("2015-10-24T00:18:44Z"), countryCode: "CN-TW", subdivisionKey: nil,
+            source: .photoCluster, clusterGridKey: "2781,13507", photoCount: 4)
+        let delawarePhoto = AttributedVisitPoint(
+            coordinate: GeoPoint(latitude: 39.6947, longitude: -75.5383),
+            date: iso("2020-08-01T21:45:49Z"), countryCode: "US", subdivisionKey: nil,
+            source: .photoCluster, clusterGridKey: "4410,-8394", photoCount: 1)
+        var rings = RegionRings()
+        rings.countries["TW"] = [[
+            GeoPoint(latitude: 24.5, longitude: 121.0), GeoPoint(latitude: 24.5, longitude: 122.0),
+            GeoPoint(latitude: 25.5, longitude: 122.0), GeoPoint(latitude: 25.5, longitude: 121.0),
+        ]]
+        rings.subdivisions["US-DE"] = [[
+            GeoPoint(latitude: 39.0, longitude: -76.0), GeoPoint(latitude: 39.0, longitude: -75.0),
+            GeoPoint(latitude: 40.0, longitude: -75.0), GeoPoint(latitude: 40.0, longitude: -76.0),
+        ]]
+
+        let resolved = RegionEntryPoints.resolveRoute(
+            to: TimelineStop.stops(from: places), points: [taipei, delawarePhoto], rings: rings)
+
+        // Taiwan takes its photo's 2015 date, Delaware its photo's 2020
+        // date, GB keeps its recorded date; the unevidenced batch is gone
+        // and nothing plays at the shared markedAt instant.
+        XCTAssertEqual(resolved.map(\.id), ["country:TW", "us_state:DE", "country:GB"])
+        XCTAssertEqual(resolved[0].date, iso("2015-10-24T00:18:44Z"))
+        XCTAssertEqual(resolved[0].dateSource, .entryPoint)
+        XCTAssertEqual(resolved[0].coordinate, taipei.coordinate)
+        XCTAssertEqual(resolved[1].date, iso("2020-08-01T21:45:49Z"))
+        XCTAssertEqual(resolved[1].dateSource, .entryPoint)
+        XCTAssertEqual(resolved[1].coordinate, delawarePhoto.coordinate)
+        XCTAssertEqual(resolved[2].dateSource, .visitedDate)
+        XCTAssertNil(resolved[2].coordinate, "a dated stop with no located point still plays, unlocated")
+        XCTAssertFalse(resolved.contains { $0.date == markedAt })
+    }
+
+    /// An undated place whose only evidence carries no date either has
+    /// no defensible position in time: it does not play.
+    func testUndatedPlaceWithOnlyUndatedEvidenceDoesNotPlay() {
+        let place = VisitedPlace(regionType: .country, regionCode: "GR", regionName: "Greece",
+                                 markedAt: iso("2026-03-16T03:06:51Z"))
+        let undatedPoint = AttributedVisitPoint(
+            coordinate: GeoPoint(latitude: 37.98, longitude: 23.72), date: .distantPast,
+            countryCode: "GR", subdivisionKey: nil, source: .photoCluster)
+        let resolved = RegionEntryPoints.resolveRoute(
+            to: TimelineStop.stops(from: [place]), points: [undatedPoint], rings: RegionRings())
+        XCTAssertTrue(resolved.isEmpty)
+    }
+
+    /// Resolution only repairs undated stops: a recorded first-visit
+    /// date stands even with no located evidence, and is never
+    /// overridden by earlier point evidence.
+    func testDatedStopsAreNeverRedatedOrDropped() {
+        let france = VisitedPlace(regionType: .country, regionCode: "FR", regionName: "France",
+                                  visitedDate: iso("2019-05-01T12:00:00Z"),
+                                  markedAt: iso("2026-03-16T03:06:51Z"))
+        let japan = VisitedPlace(regionType: .country, regionCode: "JP", regionName: "Japan",
+                                 visitedDate: iso("2019-06-15T12:00:00Z"),
+                                 markedAt: iso("2026-03-16T03:06:51Z"))
+        let tokyo = AttributedVisitPoint(
+            coordinate: GeoPoint(latitude: 35.68, longitude: 139.69),
+            date: iso("2018-04-01T00:00:00Z"), countryCode: "JP", subdivisionKey: nil,
+            source: .photoCluster)
+        let resolved = RegionEntryPoints.resolveRoute(
+            to: TimelineStop.stops(from: [france, japan]), points: [tokyo], rings: RegionRings())
+        XCTAssertEqual(resolved.map(\.id), ["country:FR", "country:JP"])
+        XCTAssertEqual(resolved[0].date, iso("2019-05-01T12:00:00Z"))
+        XCTAssertEqual(resolved[0].dateSource, .visitedDate)
+        XCTAssertNil(resolved[0].coordinate)
+        XCTAssertEqual(resolved[1].date, iso("2019-06-15T12:00:00Z"))
+        XCTAssertEqual(resolved[1].dateSource, .visitedDate)
+        XCTAssertEqual(resolved[1].coordinate, tokyo.coordinate)
     }
 
     // MARK: - Stops
@@ -541,5 +667,149 @@ final class TimelinePlaybackTests: XCTestCase {
         XCTAssertEqual(arrived.center.longitude, target.center.longitude, accuracy: 1e-9)
         XCTAssertEqual(arrived.latitudeDelta, target.latitudeDelta, accuracy: 1e-9)
         XCTAssertEqual(arrived.longitudeDelta, target.longitudeDelta, accuracy: 1e-9)
+    }
+
+    // MARK: - Journey route (Dec 1 2026: the route is the points, bucketed)
+
+    private func cluster(_ lat: Double, _ lon: Double, _ date: String,
+                         country: String? = nil, subdivision: String? = nil) -> AttributedVisitPoint {
+        AttributedVisitPoint(
+            coordinate: GeoPoint(latitude: lat, longitude: lon), date: iso(date),
+            countryCode: country, subdivisionKey: subdivision, source: .photoCluster,
+            clusterGridKey: "\(lat),\(lon)", photoCount: 3)
+    }
+
+    /// The owner's 2011 Australia trip: Perth, then the Port Hedland
+    /// area twice over eleven days, with a Karijini-side cluster between
+    /// the Hedland stays. The old route had ONE Australia stop (Perth);
+    /// the bucketed route has a stop per place-visit, in date order.
+    func testJourneyRouteAustraliaTrip() {
+        let points = [
+            cluster(-31.958, 115.857, "2011-08-17T19:29:05Z", country: "AU"),
+            cluster(-20.303, 118.624, "2011-08-18T18:18:32Z", country: "AU"),
+            cluster(-20.310, 118.640, "2011-08-21T10:00:00Z", country: "AU"),
+            cluster(-22.300, 118.300, "2011-08-24T10:00:00Z", country: "AU"),
+            cluster(-20.377, 118.983, "2011-08-28T16:08:05Z", country: "AU"),
+        ]
+        let stops = JourneyRoute.stops(from: points, rings: RegionRings())
+        XCTAssertEqual(stops.count, 4, "Perth, Port Hedland, Karijini, Port Hedland again: \(stops.map(\.id))")
+        XCTAssertEqual(stops.map(\.countryCode), ["AU", "AU", "AU", "AU"])
+        XCTAssertEqual(stops[0].coordinate, GeoPoint(latitude: -31.958, longitude: 115.857))
+        XCTAssertEqual(stops[1].coordinate, GeoPoint(latitude: -20.303, longitude: 118.624))
+        XCTAssertEqual(stops[1].spanDays, 3, "the two Hedland stays before Karijini merge into one visit")
+        XCTAssertEqual(stops[2].coordinate, GeoPoint(latitude: -22.300, longitude: 118.300), "Karijini gets its own dot")
+        XCTAssertEqual(stops[3].coordinate, GeoPoint(latitude: -20.377, longitude: 118.983),
+                       "coming back to the Hedland area after Karijini is a new arrival, in date order")
+        XCTAssertEqual(stops.map(\.date), stops.map(\.date).sorted(), "strictly chronological")
+    }
+
+    /// Clusters close together in space and time are one visit; coming
+    /// back to a place after leaving it is a new stop, not a flip-flop.
+    func testJourneyRouteMergesCloseClustersAndReplaysReturns() {
+        let home1 = cluster(37.87, -122.27, "2020-01-05T10:00:00Z", country: "US", subdivision: "US-CA")
+        let home2 = cluster(37.88, -122.26, "2020-01-20T10:00:00Z", country: "US", subdivision: "US-CA")
+        let away = cluster(48.85, 2.35, "2020-02-01T10:00:00Z", country: "FR")
+        let home3 = cluster(37.87, -122.27, "2020-02-10T10:00:00Z", country: "US", subdivision: "US-CA")
+        let stops = JourneyRoute.stops(from: [home1, home2, away, home3], rings: RegionRings())
+        XCTAssertEqual(stops.count, 3)
+        XCTAssertEqual(stops.map(\.countryCode), ["US", "FR", "US"])
+        XCTAssertEqual(stops[0].regionType, VisitedPlace.RegionType.usState.rawValue,
+                       "a US visit keeps its subdivision shape for state fills")
+        XCTAssertEqual(stops[0].regionCode, "CA")
+        XCTAssertEqual(stops[0].spanDays, 16)
+    }
+
+    /// A long gap at the same place is a separate visit: sparse evidence
+    /// years apart must not stretch one stop across the whole span.
+    func testJourneyRouteSplitsOnLongGap() {
+        let points = [
+            cluster(51.50, -0.12, "2015-03-01T10:00:00Z", country: "GB"),
+            cluster(51.51, -0.13, "2019-03-01T10:00:00Z", country: "GB"),
+        ]
+        let stops = JourneyRoute.stops(from: points, rings: RegionRings())
+        XCTAssertEqual(stops.count, 2)
+        XCTAssertEqual(stops.map(\.spanDays), [1, 1])
+    }
+
+    /// Undated points cannot be ordered and plant nothing; a point with
+    /// no attributable country plants nothing either.
+    func testJourneyRouteNeedsDatedAttributedEvidence() {
+        let undated = AttributedVisitPoint(
+            coordinate: GeoPoint(latitude: 37.98, longitude: 23.72), date: .distantPast,
+            countryCode: "GR", subdivisionKey: nil, source: .photoCluster)
+        let anonymous = cluster(0.0, -160.0, "2020-01-01T00:00:00Z")
+        XCTAssertTrue(JourneyRoute.stops(from: [undated, anonymous], rings: RegionRings()).isEmpty)
+    }
+
+    /// A Taiwan cluster filed under the boundary dataset's CN-TW code
+    /// produces ONE Taiwan stop speaking the canonical code.
+    func testJourneyRouteCanonicalizesTaiwan() {
+        let taipei = cluster(25.034, 121.565, "2015-10-24T00:18:44Z", country: "CN-TW")
+        let stops = JourneyRoute.stops(from: [taipei], rings: RegionRings())
+        XCTAssertEqual(stops.count, 1)
+        XCTAssertEqual(stops[0].countryCode, "TW")
+        XCTAssertEqual(stops[0].regionCode, "TW")
+    }
+
+    /// An unattributed point inside a known outline takes the outline's
+    /// country (containment fallback).
+    func testJourneyRouteAttributesByContainment() {
+        var rings = RegionRings()
+        rings.countries["TW"] = [[
+            GeoPoint(latitude: 24.5, longitude: 121.0), GeoPoint(latitude: 24.5, longitude: 122.0),
+            GeoPoint(latitude: 25.5, longitude: 122.0), GeoPoint(latitude: 25.5, longitude: 121.0),
+        ]]
+        let inside = cluster(25.034, 121.565, "2015-10-24T00:18:44Z")
+        let stops = JourneyRoute.stops(from: [inside], rings: rings)
+        XCTAssertEqual(stops.map(\.countryCode), ["TW"])
+    }
+
+    /// Every country in the evidence gets its clusters represented: the
+    /// route does not depend on the subdivision-coverage list.
+    func testJourneyRouteCoversEveryVisitedCountry() {
+        let points = [
+            cluster(-31.958, 115.857, "2011-08-17T19:29:05Z", country: "AU"),
+            cluster(64.15, -21.94, "2012-05-01T10:00:00Z", country: "IS"),
+            cluster(35.68, 139.69, "2013-05-01T10:00:00Z", country: "JP"),
+            cluster(-33.45, -70.67, "2014-05-01T10:00:00Z", country: "CL"),
+        ]
+        let stops = JourneyRoute.stops(from: points, rings: RegionRings())
+        XCTAssertEqual(Set(stops.map(\.countryCode)), ["AU", "IS", "JP", "CL"])
+    }
+
+    // MARK: - Country codes and flags (Dec 1 2026)
+
+    func testCountryCodeCanonicalization() {
+        XCTAssertEqual(CountryCode.canonical("CN-TW"), "TW")
+        XCTAssertEqual(CountryCode.canonical("cn-tw"), "TW")
+        XCTAssertEqual(CountryCode.canonical("TW"), "TW")
+        XCTAssertEqual(CountryCode.canonical("US"), "US")
+        XCTAssertEqual(CountryCode.canonical("HK"), "HK")
+        XCTAssertEqual(CountryCode.canonical("MO"), "MO")
+    }
+
+    func testCountryFlagNeverRendersGarbage() {
+        XCTAssertEqual(CountryFlag.emoji(for: "TW"), "🇹🇼")
+        XCTAssertEqual(CountryFlag.emoji(for: "CN-TW"), "🇹🇼", "one Taiwan flag, never a China flag plus junk")
+        XCTAssertEqual(CountryFlag.emoji(for: "CN"), "🇨🇳")
+        XCTAssertEqual(CountryFlag.emoji(for: "HK"), "🇭🇰")
+        XCTAssertEqual(CountryFlag.emoji(for: ""), "")
+        XCTAssertEqual(CountryFlag.emoji(for: "XXX"), "")
+        XCTAssertEqual(CountryFlag.emoji(for: "U1"), "")
+        XCTAssertEqual(CountryFlag.emoji(for: "🇹🇼"), "")
+    }
+
+    /// The place-row route unifies the split Taiwan rows too: a CN-TW
+    /// row and a TW row dedupe into a single country stop.
+    func testStopsUnifySplitTaiwanRows() {
+        let places = [
+            VisitedPlace(regionType: .country, regionCode: "CN-TW", regionName: "Taiwan",
+                         visitedDate: iso("2015-10-24T00:18:44Z"), markedAt: iso("2026-03-16T03:06:51Z")),
+            VisitedPlace(regionType: .country, regionCode: "TW", regionName: "Taiwan",
+                         markedAt: iso("2026-03-16T03:06:51Z")),
+        ]
+        let stops = TimelineStop.stops(from: places)
+        XCTAssertEqual(stops.map(\.id), ["country:TW"])
+        XCTAssertEqual(stops[0].date, iso("2015-10-24T00:18:44Z"))
     }
 }
