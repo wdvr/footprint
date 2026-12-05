@@ -55,6 +55,7 @@
 // MARK: - App Information
 "app.version" = "Version";
 "app.build" = "Build";
+"app.support_footprint" = "Footprint 후원하기";
 
 // MARK: - Countries & Places
 "places.countries" = "countries";

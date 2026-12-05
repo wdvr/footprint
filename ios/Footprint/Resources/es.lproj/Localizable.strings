@@ -55,6 +55,7 @@
 // MARK: - App Information
 "app.version" = "Versión";
 "app.build" = "Compilación";
+"app.support_footprint" = "Apoya Footprint";
 
 // MARK: - Countries & Places
 "places.countries" = "países";
