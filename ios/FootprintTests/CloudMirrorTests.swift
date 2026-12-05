@@ -364,6 +364,46 @@ final class CloudMirrorTests: XCTestCase {
     }
 }
 
+// MARK: - Database reset
+
+extension CloudMirrorTests {
+    func testDatabaseResetRestoresFromICloudInsteadOfDeleting() async throws {
+        let transport = InMemoryMirrorTransport()
+        let stateURL = FileManager.default.temporaryDirectory.appending(path: "mirror-\(UUID().uuidString).json")
+        let phone = try MirrorDevice(transport: transport, stateURL: stateURL)
+        phone.addPlace("FR", visitedDate: at(0), modifiedAt: at(10))
+        _ = phone.addVisit(country: "FR", arrivedAt: at(0), departedAt: at(60))
+        await phone.mirror.sync()
+
+        CloudMirror.forgetMirroredRecords(stateURL: stateURL)
+        let fresh = try MirrorDevice(transport: transport, stateURL: stateURL)
+        await fresh.mirror.sync()
+
+        XCTAssertEqual(try fresh.context.fetchCount(FetchDescriptor<Visit>()), 1)
+        XCTAssertEqual(fresh.snapshot(), phone.snapshot())
+        let names = await transport.recordNames()
+        XCTAssertEqual(names.count, 2)
+    }
+
+    func testDatabaseResetAfterErasureElsewhereDoesNotReupload() async throws {
+        let transport = InMemoryMirrorTransport()
+        let stateURL = FileManager.default.temporaryDirectory.appending(path: "mirror-\(UUID().uuidString).json")
+        let phone = try MirrorDevice(transport: transport, stateURL: stateURL)
+        phone.addPlace("FR", visitedDate: at(0), modifiedAt: at(10))
+        await phone.mirror.sync()
+
+        try await transport.eraseAll()
+        CloudMirror.forgetMirroredRecords(stateURL: stateURL)
+        let fresh = try MirrorDevice(transport: transport, stateURL: stateURL)
+        fresh.addPlace("FR", visitedDate: at(0), modifiedAt: at(10))
+        await fresh.mirror.sync()
+
+        let names = await transport.recordNames()
+        XCTAssertTrue(names.isEmpty, "re-uploaded after erase: \(names)")
+        XCTAssertFalse(fresh.mirror.isEnabled)
+    }
+}
+
 // MARK: - Fixtures
 
 @MainActor
@@ -372,7 +412,7 @@ private final class MirrorDevice {
     let context: ModelContext
     let mirror: CloudMirror
 
-    init(transport: (any CloudMirrorTransport)? = nil) throws {
+    init(transport: (any CloudMirrorTransport)? = nil, stateURL: URL? = nil) throws {
         container = try ModelContainer(
             for: Schema([VisitedPlace.self, LocationSample.self, Visit.self, EarnedMedal.self]),
             configurations: [ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)]
@@ -380,7 +420,7 @@ private final class MirrorDevice {
         context = container.mainContext
         let suite = "CloudMirrorTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
-        let stateURL = FileManager.default.temporaryDirectory.appending(path: "\(suite).json")
+        let stateURL = stateURL ?? FileManager.default.temporaryDirectory.appending(path: "\(suite).json")
         mirror = CloudMirror(transport: transport, stateURL: stateURL, defaults: defaults)
         mirror.isEnabled = true
         mirror.configure(modelContext: context)

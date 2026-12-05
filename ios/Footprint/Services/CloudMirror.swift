@@ -36,6 +36,21 @@ final class CloudMirror {
         var accountID: String?
         /// An erase that has not reached iCloud yet (e.g. offline); retried before any upload.
         var pendingErase = false
+        /// This device has mirrored before, so a missing zone means it was erased elsewhere.
+        var hasMirrored = false
+    }
+
+    /// For a local store that was deleted (Reset Database): forget what the mirror holds, so the
+    /// next sync restores from iCloud instead of uploading deletions, but keep the account
+    /// binding, a pending erase and the knowledge that this device has mirrored before.
+    nonisolated static func forgetMirroredRecords(stateURL: URL = defaultStateURL) {
+        guard let data = try? Data(contentsOf: stateURL),
+              var state = try? JSONDecoder().decode(State.self, from: data)
+        else { return }
+        state.hasMirrored = state.hasMirrored || !state.manifest.isEmpty
+        state.manifest = [:]
+        state.token = nil
+        try? JSONEncoder().encode(state).write(to: stateURL, options: .atomic)
     }
 
     private let transport: (any CloudMirrorTransport)?
@@ -114,7 +129,7 @@ final class CloudMirror {
 
             let changes = try await transport.fetchChanges(since: state.token)
             guard generation == self.generation else { return }
-            if changes.zoneMissing, !state.manifest.isEmpty {
+            if changes.zoneMissing, !state.manifest.isEmpty || state.hasMirrored {
                 // The mirror was erased elsewhere (account deletion on another device, or the
                 // user removing Footprint's iCloud data). Re-uploading would undo that, so this
                 // device stops mirroring until the user turns it back on.
@@ -134,6 +149,7 @@ final class CloudMirror {
                 let serverWins = try await transport.save(plan.save, createZone: changes.zoneMissing)
                 guard generation == self.generation else { return }
                 for record in plan.save { state.manifest[record.name] = record.fingerprint }
+                state.hasMirrored = true
                 apply(serverWins, in: context)
                 try context.save()
             }
