@@ -14,7 +14,7 @@ final class MedalServiceTests: XCTestCase {
     override func setUp() async throws {
         container = try ModelContainer(
             for: Schema([VisitedPlace.self, LocationSample.self, Visit.self, EarnedMedal.self]),
-            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+            configurations: [ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)]
         )
         suiteName = "MedalServiceTests-\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
@@ -124,7 +124,7 @@ final class MedalServiceTests: XCTestCase {
 
         let clean = try ModelContainer(
             for: Schema([VisitedPlace.self, LocationSample.self, Visit.self, EarnedMedal.self]),
-            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+            configurations: [ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)]
         )
         try insertFixture(into: clean.mainContext)
         let cleanService = MedalService(catalog: try MedalEngineTests.loadCatalog())

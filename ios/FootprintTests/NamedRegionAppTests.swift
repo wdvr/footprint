@@ -41,7 +41,7 @@ final class NamedRegionAppTests: XCTestCase {
 
     @MainActor
     func testVisitedKeysFromPlacesSkipBucketListDeletedAndTransitRows() throws {
-        let container = try ModelContainer(for: VisitedPlace.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let container = try ModelContainer(for: VisitedPlace.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         let context = container.mainContext
         let places = [
             VisitedPlace(regionType: .usState, regionCode: "MA", regionName: "Massachusetts"),

@@ -10,7 +10,7 @@ final class LegacyPlaceMigrationTests: XCTestCase {
     override func setUpWithError() throws {
         container = try ModelContainer(
             for: Schema([VisitedPlace.self]),
-            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+            configurations: [ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)]
         )
     }
 

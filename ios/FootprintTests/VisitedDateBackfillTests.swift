@@ -17,7 +17,7 @@ final class VisitedDateBackfillTests: XCTestCase {
     override func setUp() async throws {
         container = try ModelContainer(
             for: Schema([VisitedPlace.self, LocationSample.self, Visit.self, EarnedMedal.self]),
-            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+            configurations: [ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)]
         )
         suiteName = "VisitedDateBackfillTests-\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
