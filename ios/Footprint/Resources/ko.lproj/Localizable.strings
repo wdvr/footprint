@@ -166,3 +166,16 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - On This Day
+"on_this_day.title" = "이날의 추억";
+"on_this_day.notification_title" = "여행 추억";
+"on_this_day.empty_title" = "아직 추억이 없습니다";
+"on_this_day.empty_message" = "지난 몇 년간 %@에 방문한 장소가 여기에 표시됩니다.";
+"on_this_day.header" = "지난 몇 년간 %@의 여행";
+"on_this_day.one_year_ago" = "1년 전";
+"on_this_day.years_ago" = "%d년 전";
+"on_this_day.memory_one_year" = "1년 전 오늘, %@을(를) 방문했습니다";
+"on_this_day.memory_years" = "%1$d년 전 오늘, %2$@을(를) 방문했습니다";
+"on_this_day.dismiss" = "추억 닫기";
+"on_this_day.card_hint" = "두 번 탭하여 오늘의 모든 추억을 확인하세요.";

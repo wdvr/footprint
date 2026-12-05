@@ -9,11 +9,16 @@ import Foundation
 import SwiftData
 @preconcurrency import UserNotifications
 
-/// A memory match for "On This Day"
+/// A memory match for "On This Day": a place visited on this calendar date in an earlier year.
 struct OnThisDayMemory: Identifiable, Equatable {
-    let id: UUID
     let place: VisitedPlace
+    /// The year of the visit.
+    let year: Int
     let yearsAgo: Int
+    let arrivedAt: Date
+    let departedAt: Date?
+
+    var id: String { "\(place.id.uuidString)-\(year)" }
 
     /// Flag emoji for country-type places (the shared, canonicalizing
     /// builder; see CountryFlag, Dec 1 2026).
@@ -24,8 +29,7 @@ struct OnThisDayMemory: Identifiable, Equatable {
 
     /// Human-readable description
     var description: String {
-        let yearText = yearsAgo == 1 ? "1 year ago today" : "\(yearsAgo) years ago today"
-        return "\(yearText), you visited \(place.regionName)"
+        L10n.OnThisDay.memoryDescription(yearsAgo: yearsAgo, place: place.regionName)
     }
 
     static func == (lhs: OnThisDayMemory, rhs: OnThisDayMemory) -> Bool {
@@ -93,65 +97,50 @@ final class OnThisDayService {
     // MARK: - Public API
 
     /// Check visited places for "on this day" matches. Call on app launch.
-    func checkForMemories(visitedPlaces: [VisitedPlace]) {
-        let calendar = Calendar.current
-        let today = Date()
-        let todayMonth = calendar.component(.month, from: today)
-        let todayDay = calendar.component(.day, from: today)
-        let todayYear = calendar.component(.year, from: today)
+    func checkForMemories(visitedPlaces: [VisitedPlace], visits: [Visit]) {
+        todayMemories = Self.memories(visitedPlaces: visitedPlaces, visits: visits)
 
-        var memories: [OnThisDayMemory] = []
+        // Schedule notification if we have memories
+        if !todayMemories.isEmpty {
+            scheduleNotificationIfNeeded()
+        }
+    }
 
-        for place in visitedPlaces {
-            guard !place.isDeleted,
-                  place.isVisited,
-                  let visitedDate = place.visitedDate else { continue }
+    /// Places visited on `today`'s calendar date in earlier years, most recent year first.
+    /// Built only from on-device data: each place's own visit range plus the dated full-visit
+    /// rows of the `Visit` log. Bucket-list, transit and deleted places never match; one memory
+    /// per place and year. Empty when there is nothing to show yet.
+    static func memories(
+        visitedPlaces: [VisitedPlace],
+        visits: [Visit],
+        today: Date = Date(),
+        calendar: Calendar = .current
+    ) -> [OnThisDayMemory] {
+        let places = visitedPlaces.filter { !$0.isDeleted && $0.isVisited && $0.isFullVisit }
+        guard !places.isEmpty else { return [] }
 
-            let visitMonth = calendar.component(.month, from: visitedDate)
-            let visitDay = calendar.component(.day, from: visitedDate)
-            let visitYear = calendar.component(.year, from: visitedDate)
-
-            // Match month+day, but must be a previous year
-            if visitMonth == todayMonth && visitDay == todayDay && visitYear < todayYear {
-                let yearsAgo = todayYear - visitYear
-                memories.append(OnThisDayMemory(
-                    id: place.id,
-                    place: place,
-                    yearsAgo: yearsAgo
-                ))
+        var stays: [(key: Int, stay: OnThisDay.Stay)] = []
+        for (index, place) in places.enumerated() {
+            if let visitedDate = place.visitedDate {
+                stays.append((key: index, stay: OnThisDay.Stay(arrivedAt: visitedDate, departedAt: place.departureDate)))
             }
-
-            // Also check if today falls within a visit range (visitedDate...departureDate)
-            if let departureDate = place.departureDate, visitYear < todayYear {
-                // Check if today's month+day falls within the range in the visit year
-                let visitDayOfYear = calendar.ordinality(of: .day, in: .year, for: visitedDate) ?? 0
-                let departureDayOfYear = calendar.ordinality(of: .day, in: .year, for: departureDate) ?? 0
-                let todayDayOfYear = calendar.ordinality(of: .day, in: .year, for: today) ?? 0
-
-                // Only check range if we haven't already matched the exact start date
-                if visitMonth != todayMonth || visitDay != todayDay {
-                    if todayDayOfYear >= visitDayOfYear && todayDayOfYear <= departureDayOfYear {
-                        let yearsAgo = todayYear - visitYear
-                        // Avoid duplicates
-                        if !memories.contains(where: { $0.id == place.id }) {
-                            memories.append(OnThisDayMemory(
-                                id: place.id,
-                                place: place,
-                                yearsAgo: yearsAgo
-                            ))
-                        }
-                    }
-                }
+        }
+        for visit in visits where visit.isDateKnown && visit.kind == .visited {
+            let stay = OnThisDay.Stay(arrivedAt: visit.arrivedAt, departedAt: visit.departedAt)
+            guard !OnThisDay.matchingYears(of: stay, today: today, calendar: calendar).isEmpty else { continue }
+            for (index, place) in places.enumerated() where VisitedDateBackfill.matches(place, visit: visit) {
+                stays.append((key: index, stay: stay))
             }
         }
 
-        // Sort by most recent first
-        memories.sort { $0.yearsAgo < $1.yearsAgo }
-        todayMemories = memories
-
-        // Schedule notification if we have memories
-        if !memories.isEmpty {
-            scheduleNotificationIfNeeded()
+        return OnThisDay.matches(stays, today: today, calendar: calendar).map { match in
+            OnThisDayMemory(
+                place: places[match.key],
+                year: match.year,
+                yearsAgo: match.yearsAgo,
+                arrivedAt: match.stay.arrivedAt,
+                departedAt: match.stay.departedAt
+            )
         }
     }
 
@@ -176,8 +165,8 @@ final class OnThisDayService {
         let memory = todayMemories[0] // Use the most recent memory
 
         let content = UNMutableNotificationContent()
-        content.title = "Travel Memory"
-        content.body = "\(memory.yearsAgo) \(memory.yearsAgo == 1 ? "year" : "years") ago today, you were in \(memory.place.regionName)!"
+        content.title = L10n.OnThisDay.notificationTitle
+        content.body = memory.description
         if !memory.flagEmoji.isEmpty {
             content.body = "\(memory.flagEmoji) " + content.body
         }

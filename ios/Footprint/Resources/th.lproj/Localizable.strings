@@ -166,3 +166,16 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - On This Day
+"on_this_day.title" = "วันนี้ในอดีต";
+"on_this_day.notification_title" = "ความทรงจำการเดินทาง";
+"on_this_day.empty_title" = "ยังไม่มีความทรงจำ";
+"on_this_day.empty_message" = "สถานที่ที่คุณเคยไปในวันที่ %@ ของปีก่อนๆ จะแสดงที่นี่";
+"on_this_day.header" = "การเดินทางของคุณในวันที่ %@ ของปีก่อนๆ";
+"on_this_day.one_year_ago" = "1 ปีที่แล้ว";
+"on_this_day.years_ago" = "%d ปีที่แล้ว";
+"on_this_day.memory_one_year" = "1 ปีที่แล้วในวันนี้ คุณไปเยือน %@";
+"on_this_day.memory_years" = "%1$d ปีที่แล้วในวันนี้ คุณไปเยือน %2$@";
+"on_this_day.dismiss" = "ปิดความทรงจำ";
+"on_this_day.card_hint" = "แตะสองครั้งเพื่อดูความทรงจำทั้งหมดของวันนี้";

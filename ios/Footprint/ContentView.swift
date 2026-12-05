@@ -1076,6 +1076,7 @@ struct WorldMapView: View {
     /// `isPresented` + `if let` could present an empty full-height sheet.
     @State private var presentedVisitAction: PendingVisitAction?
     @State private var onThisDayService = OnThisDayService.shared
+    @State private var showingOnThisDay = false
     @State private var showingTimelinePlayback = false
     @State private var showingWorldMapExport = false
 
@@ -1247,6 +1248,9 @@ struct WorldMapView: View {
                         VStack {
                             OnThisDayCardView(
                                 memories: onThisDayService.todayMemories,
+                                onOpen: {
+                                    showingOnThisDay = true
+                                },
                                 onDismiss: {
                                     withAnimation {
                                         onThisDayService.dismissForToday()
@@ -1398,7 +1402,22 @@ struct WorldMapView: View {
             }
             .onAppear {
                 setupLocationCallbacks()
-                onThisDayService.checkForMemories(visitedPlaces: visitedPlaces)
+                onThisDayService.checkForMemories(
+                    visitedPlaces: visitedPlaces,
+                    visits: (try? modelContext.fetch(FetchDescriptor<Visit>())) ?? []
+                )
+            }
+            .sheet(isPresented: $showingOnThisDay) {
+                NavigationStack {
+                    OnThisDayView()
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button(L10n.Action.done) {
+                                    showingOnThisDay = false
+                                }
+                            }
+                        }
+                }
             }
             .sheet(isPresented: $showingCountryPopup) {
                 if let country = selectedCountryInfo {

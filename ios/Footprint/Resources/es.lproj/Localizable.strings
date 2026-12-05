@@ -166,3 +166,16 @@
 "onboarding.tip.tap_country" = "Toca cualquier país para marcarlo como visitado";
 "onboarding.tip.bucket_list" = "Mantén presionado para agregar a tu lista de deseos";
 "onboarding.tip.photo_import" = "Importa fotos desde Configuración para ver pines en el mapa";
+
+// MARK: - On This Day
+"on_this_day.title" = "Un día como hoy";
+"on_this_day.notification_title" = "Recuerdo de viaje";
+"on_this_day.empty_title" = "Aún no hay recuerdos";
+"on_this_day.empty_message" = "Los lugares que visitaste el %@ en años anteriores aparecerán aquí.";
+"on_this_day.header" = "Tus viajes del %@ en años anteriores";
+"on_this_day.one_year_ago" = "Hace 1 año";
+"on_this_day.years_ago" = "Hace %d años";
+"on_this_day.memory_one_year" = "Hace 1 año, un día como hoy, visitaste %@";
+"on_this_day.memory_years" = "Hace %1$d años, un día como hoy, visitaste %2$@";
+"on_this_day.dismiss" = "Descartar recuerdo";
+"on_this_day.card_hint" = "Toca dos veces para ver todos los recuerdos de hoy.";

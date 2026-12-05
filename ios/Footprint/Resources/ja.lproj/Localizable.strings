@@ -166,3 +166,16 @@
 "onboarding.tip.tap_country" = "国をタップして訪問済みにマーク";
 "onboarding.tip.bucket_list" = "長押しでバケットリストに追加";
 "onboarding.tip.photo_import" = "設定から写真をインポートしてマップにピンを表示";
+
+// MARK: - On This Day
+"on_this_day.title" = "この日の思い出";
+"on_this_day.notification_title" = "旅の思い出";
+"on_this_day.empty_title" = "まだ思い出はありません";
+"on_this_day.empty_message" = "過去の%@に訪れた場所がここに表示されます。";
+"on_this_day.header" = "過去の%@の旅";
+"on_this_day.one_year_ago" = "1年前";
+"on_this_day.years_ago" = "%d年前";
+"on_this_day.memory_one_year" = "1年前の今日、%@を訪れました";
+"on_this_day.memory_years" = "%1$d年前の今日、%2$@を訪れました";
+"on_this_day.dismiss" = "思い出を閉じる";
+"on_this_day.card_hint" = "ダブルタップして今日の思い出をすべて表示します。";

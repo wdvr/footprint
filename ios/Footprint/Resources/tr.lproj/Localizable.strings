@@ -166,3 +166,16 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - On This Day
+"on_this_day.title" = "Bugün Geçmişte";
+"on_this_day.notification_title" = "Seyahat Anısı";
+"on_this_day.empty_title" = "Henüz anı yok";
+"on_this_day.empty_message" = "Önceki yıllarda %@ tarihinde ziyaret ettiğin yerler burada görünecek.";
+"on_this_day.header" = "Önceki yıllarda %@ tarihindeki seyahatlerin";
+"on_this_day.one_year_ago" = "1 yıl önce";
+"on_this_day.years_ago" = "%d yıl önce";
+"on_this_day.memory_one_year" = "1 yıl önce bugün %@ yerini ziyaret ettin";
+"on_this_day.memory_years" = "%1$d yıl önce bugün %2$@ yerini ziyaret ettin";
+"on_this_day.dismiss" = "Anıyı kapat";
+"on_this_day.card_hint" = "Bugünün tüm anılarını görmek için iki kez dokun.";

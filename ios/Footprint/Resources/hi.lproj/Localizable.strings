@@ -166,3 +166,16 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - On This Day
+"on_this_day.title" = "आज के दिन";
+"on_this_day.notification_title" = "यात्रा की याद";
+"on_this_day.empty_title" = "अभी कोई यादें नहीं";
+"on_this_day.empty_message" = "पिछले वर्षों में %@ को आपने जिन जगहों की यात्रा की, वे यहाँ दिखेंगी।";
+"on_this_day.header" = "पिछले वर्षों में %@ को आपकी यात्राएँ";
+"on_this_day.one_year_ago" = "1 साल पहले";
+"on_this_day.years_ago" = "%d साल पहले";
+"on_this_day.memory_one_year" = "1 साल पहले आज के दिन आप %@ गए थे";
+"on_this_day.memory_years" = "%1$d साल पहले आज के दिन आप %2$@ गए थे";
+"on_this_day.dismiss" = "याद हटाएँ";
+"on_this_day.card_hint" = "आज की सभी यादें देखने के लिए दो बार टैप करें।";

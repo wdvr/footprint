@@ -166,3 +166,16 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - On This Day
+"on_this_day.title" = "On This Day";
+"on_this_day.notification_title" = "Travel Memory";
+"on_this_day.empty_title" = "No Memories Yet";
+"on_this_day.empty_message" = "Places you visited on %@ in previous years will show up here.";
+"on_this_day.header" = "Your travels on %@ in previous years";
+"on_this_day.one_year_ago" = "1 year ago";
+"on_this_day.years_ago" = "%d years ago";
+"on_this_day.memory_one_year" = "1 year ago today, you visited %@";
+"on_this_day.memory_years" = "%1$d years ago today, you visited %2$@";
+"on_this_day.dismiss" = "Dismiss memory";
+"on_this_day.card_hint" = "Double tap to see all of today's memories.";

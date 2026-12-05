@@ -166,3 +166,16 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - On This Day
+"on_this_day.title" = "Op deze dag";
+"on_this_day.notification_title" = "Reisherinnering";
+"on_this_day.empty_title" = "Nog geen herinneringen";
+"on_this_day.empty_message" = "Plaatsen die je in eerdere jaren op %@ bezocht, verschijnen hier.";
+"on_this_day.header" = "Je reizen op %@ in eerdere jaren";
+"on_this_day.one_year_ago" = "1 jaar geleden";
+"on_this_day.years_ago" = "%d jaar geleden";
+"on_this_day.memory_one_year" = "Vandaag 1 jaar geleden bezocht je %@";
+"on_this_day.memory_years" = "Vandaag %1$d jaar geleden bezocht je %2$@";
+"on_this_day.dismiss" = "Herinnering sluiten";
+"on_this_day.card_hint" = "Tik twee keer om alle herinneringen van vandaag te zien.";
