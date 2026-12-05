@@ -73,8 +73,10 @@ enum CityVisitRecorder {
                 row.arrivedAt = min(row.arrivedAt, visit.arrivedAt)
                 row.departedAt = max(row.departedAt ?? visit.departedAt, visit.departedAt)
                 row.sampleCount = max(row.sampleCount, visit.sampleCount)
-                row.centroidLat = visit.centroidLatitude
-                row.centroidLon = visit.centroidLongitude
+                if visit.source == .gps || row.source != .gps {
+                    row.centroidLat = visit.centroidLatitude
+                    row.centroidLon = visit.centroidLongitude
+                }
                 let upgraded = visit.kind == .visited && row.kind == .transit
                 if upgraded {
                     row.kindRaw = DetectedVisitKind.visited.rawValue

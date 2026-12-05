@@ -234,16 +234,23 @@ final class VisitPipeline {
 
         for visit in detected {
             if let row = existing.first(where: { overlaps($0, visit) }) {
+                let previousArrival = row.arrivedAt
                 row.arrivedAt = min(row.arrivedAt, visit.arrivedAt)
                 row.departedAt = max(row.departedAt ?? visit.departedAt, visit.departedAt)
                 row.sampleCount = max(row.sampleCount, visit.sampleCount)
-                row.centroidLat = visit.centroidLatitude
-                row.centroidLon = visit.centroidLongitude
-                if visit.kind == .visited, row.kind == .transit {
+                // A GPS row's centroid feeds the GPS-only distance; other evidence never moves it.
+                if visit.source == .gps || row.source != .gps {
+                    row.centroidLat = visit.centroidLatitude
+                    row.centroidLon = visit.centroidLongitude
+                }
+                let upgraded = visit.kind == .visited && row.kind == .transit
+                if upgraded {
                     row.kindRaw = DetectedVisitKind.visited.rawValue
-                    if let place = upsertPlace(for: visit, isNewVisit: false, in: context, now: now) {
-                        newPlaces.append(place)
-                    }
+                }
+                // Evidence that moved the arrival earlier (e.g. imported history) backdates the place.
+                if upgraded || row.arrivedAt < previousArrival,
+                   let place = upsertPlace(for: visit, isNewVisit: false, backdateOnly: !upgraded, in: context, now: now) {
+                    newPlaces.append(place)
                 }
             } else {
                 let row = Visit(visit)
@@ -267,8 +274,11 @@ final class VisitPipeline {
             && (row.departedAt ?? row.arrivedAt) >= visit.arrivedAt
     }
 
-    /// Returns the place if this visit newly marks it visited.
-    private func upsertPlace(for visit: DetectedVisit, isNewVisit: Bool, in context: ModelContext, now: Date) -> NewPlace? {
+    /// Returns the place if this visit newly marks it visited. `backdateOnly`: earlier evidence of a
+    /// recorded visit, which may only move an already-visited place's date.
+    private func upsertPlace(
+        for visit: DetectedVisit, isNewVisit: Bool, backdateOnly: Bool = false, in context: ModelContext, now: Date
+    ) -> NewPlace? {
         let regionType: VisitedPlace.RegionType
         let regionCode: String
         let regionName: String
@@ -322,6 +332,9 @@ final class VisitPipeline {
                 place.lastModifiedAt = now
                 place.isSynced = false
             }
+            return nil
+        }
+        if backdateOnly {
             return nil
         }
 
