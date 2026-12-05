@@ -17,7 +17,10 @@ extension ChallengeEngine {
         let cityType = VisitedPlace.RegionType.city.rawValue
         let manual = places.compactMap { place -> CityVisitFact? in
             guard place.regionType == cityType, !place.isDeleted, place.isVisited, place.isFullVisit,
-                  let date = place.visitedDate else { return nil }
+                  let date = place.visitedDate,
+                  // "This year" / "Pick a year" store midnight on January 1: a year, not a day.
+                  date != calendar.dateInterval(of: .year, for: date)?.start
+            else { return nil }
             return CityVisitFact(cityId: place.regionCode, date: date)
         }
         return evaluate(entries: entries, cities: detected + manual, calendar: calendar, asOf: now)

@@ -38,4 +38,20 @@ final class ChallengesPresentationTests: XCTestCase {
         XCTAssertEqual(hopper.value, 5)
         XCTAssertEqual(hopper.completedAt, calendar.date(byAdding: .day, value: 4, to: start))
     }
+
+    func testYearOnlyCityDatesDoNotCountTowardCityHopper() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let newYear = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 1, day: 1)))
+        let places = (0..<5).map { index in
+            VisitedPlace(regionType: .city, regionCode: "city-\(index)", regionName: "City \(index)", visitedDate: newYear)
+        }
+        let summary = ChallengeEngine.summary(
+            visits: [], places: places, calendar: calendar,
+            asOf: try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 6, day: 1)))
+        )
+        let hopper = try XCTUnwrap(summary.challenges.first { $0.id == "city_hopper_year" })
+        XCTAssertEqual(hopper.value, 0)
+        XCTAssertNil(hopper.completedAt)
+    }
 }
