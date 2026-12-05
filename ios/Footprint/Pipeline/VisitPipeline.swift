@@ -142,6 +142,9 @@ final class VisitPipeline {
         guard let first = samples.first?.timestamp else { return [] }
         let analysis = VisitDetector.analyze(samples.map(\.evidence), resolve: resolve, config: config, calendar: calendar)
         let newPlaces = upsert(analysis.visits, windowStart: first, in: context, now: now)
+        if CityLayer.isEnabled(defaults) {
+            recordCities(samples.map(\.evidence), windowStart: first, in: context, now: now)
+        }
         try? context.save()
         return newPlaces
     }

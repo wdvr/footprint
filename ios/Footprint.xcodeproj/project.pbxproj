@@ -7,36 +7,94 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		63EA3752B57CB860C6284400 /* CityCollectionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2482CB0CE8C584B65F150489 /* CityCollectionsTests.swift */; };
-		801E01454D565C1907B971A9 /* CitiesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA9E6F35ADCAC49485999780 /* CitiesView.swift */; };
-		8C9C6EDB3CCADF88DEE62AE3 /* CityCollections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B984A56E6AC1716B0A5B7E1 /* CityCollections.swift */; };
+		009A20B7A3DB8D73C8B59FB4 /* BackgroundTaskLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 678987E949E3535F8032BA44 /* BackgroundTaskLaunchTests.swift */; };
+		00FBFA1659BFF83A432ED755 /* PlaybackPreroll.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10104241E75E32BEE7D9F0E /* PlaybackPreroll.swift */; };
 		0199A64A69EC8814EFD4DC56 /* GoogleService-Info.plist.template in Resources */ = {isa = PBXBuildFile; fileRef = 0E5AE1412BAE013D749B62E4 /* GoogleService-Info.plist.template */; };
+		06776E2B44E3539BD010F74A /* MedalCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 403718BC1052A6B2E06F1C0E /* MedalCatalog.swift */; };
 		0737BB1F9D86379154F9D0A4 /* SyncManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C78AD6C2BFDF458E421F0A /* SyncManagerTests.swift */; };
 		D44FEDF8663F350CA9E533A4 /* CloudMirrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B1DBE631924191FAE9C949D /* CloudMirrorTests.swift */; };
+		08FD0D87502B7D4029B14ECB /* counties_US-TN.json in Resources */ = {isa = PBXBuildFile; fileRef = 4B6C8A83E7677E80923BC1DC /* counties_US-TN.json */; };
+		0A01296FE21871BC8F49BC00 /* counties_US-WY.json in Resources */ = {isa = PBXBuildFile; fileRef = 1AA333BCECAAD71A400E7A43 /* counties_US-WY.json */; };
+		0D4AF189EE3A8EC0905E7C25 /* counties_US-IL.json in Resources */ = {isa = PBXBuildFile; fileRef = 48467FD464D14A7A4624C19F /* counties_US-IL.json */; };
+		0ED8BC7EBC80CC4D5CF2B2F7 /* PlaybackExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1374AA00B758B8AF8083432E /* PlaybackExport.swift */; };
+		101FBC787B9B6E9C14D9EFB5 /* counties_US-VT.json in Resources */ = {isa = PBXBuildFile; fileRef = C86EEE2D52474AAB6B492C00 /* counties_US-VT.json */; };
+		1137DDF1ADFE254367A591E0 /* counties_US-MT.json in Resources */ = {isa = PBXBuildFile; fileRef = DC62B6BF70B0F6FBB3659252 /* counties_US-MT.json */; };
+		119368E93208613D1DC4CDC0 /* LandmarksRound2Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7828572F31D6EE02A75C37E9 /* LandmarksRound2Tests.swift */; };
+		122764BB970CDCB8D237E930 /* SamplingPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F3389F9543FEDFCB7448C22 /* SamplingPolicy.swift */; };
 		1422EE7E2E4EE9BC742FD37F /* CountryMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F77B77706A1622EA6FF7F3AB /* CountryMapView.swift */; };
+		14F5895D0A0AE5DCE26BC246 /* PlaybackPrerollTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 695512F5CC7579AA4A01ED1C /* PlaybackPrerollTests.swift */; };
 		150A55D6DD7CC4941B818BDD /* NO_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 3EF9885B3503717799261D95 /* NO_states.geojson */; };
+		15D24AD9562989C17DD4FAF9 /* LegacyPlaceMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF361292DDF6E7DCF84B7CE4 /* LegacyPlaceMigration.swift */; };
+		172098B855A1C53C79B82A3A /* AuthSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E67B29A63C601BE3C2B86262 /* AuthSessionTests.swift */; };
+		1750403E56F2CF3FE4D0B587 /* CitiesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A6CED4870A58948DBA3ED7 /* CitiesView.swift */; };
+		18389B4C6361A296765E66B0 /* EarnedMedal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C5FF346ACEADA70487B4925 /* EarnedMedal.swift */; };
+		1A3C91FE1662549CC42E519C /* VisitLogBackfill.swift in Sources */ = {isa = PBXBuildFile; fileRef = B86565601FECD044F0E49CBF /* VisitLogBackfill.swift */; };
+		1AF7C6E1C2EE8058807901C7 /* VisitLogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7935E30C6E2398306F498F4 /* VisitLogTests.swift */; };
+		1B1ADAF4982B5F2DFC48F4EA /* CountyViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A2708383F5D175BAB696AE2 /* CountyViews.swift */; };
 		1C4F3F89AA8C54F38236C5B6 /* ES_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 663EE1FA3A86A62EF60C0174 /* ES_states.geojson */; };
-		2380ECFDA64406A97C13EBC5 /* SamplingPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CF398029624D6DEBADB54C3 /* SamplingPolicyTests.swift */; };
+		1E3FDE59D8F92C8CB9543FDC /* MedalEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A44FCC78A943F62539E14AA8 /* MedalEngine.swift */; };
+		1F1B18119F29885DDEFEF551 /* BackgroundTaskLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED521F7B39836CE1ECCAAD8A /* BackgroundTaskLaunch.swift */; };
+		20A6A46AB241410C939CF4BB /* VisitLogBackfillTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA605AA1B17B2D68F4576B40 /* VisitLogBackfillTests.swift */; };
+		2297780D9AAEF4592AC344C5 /* PlaybackVideoExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E08EAD8FE35DA94CC32033B /* PlaybackVideoExporter.swift */; };
+		22BA49C3169987E40CBA741E /* VisitedDateBackfillTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2FE0B5B7A7F24D5C169A902 /* VisitedDateBackfillTests.swift */; };
+		245A6FDAF9E7318F0A4D1318 /* counties_US-ND.json in Resources */ = {isa = PBXBuildFile; fileRef = 2A2063A749DC58AA8C833511 /* counties_US-ND.json */; };
+		24D3579697970762A05168F1 /* NamedRegionAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA98F850B53CE94452D6AA5 /* NamedRegionAppTests.swift */; };
+		264B379DD464283C05C59BC8 /* CityVisitDetectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 986C630D8631DFD12CA38D55 /* CityVisitDetectionTests.swift */; };
+		26D8A4E150D83E396925FF1B /* medal_fixture_history.json in Resources */ = {isa = PBXBuildFile; fileRef = EA908B8EEE7233F6D36E201F /* medal_fixture_history.json */; };
+		26F6542728E0BFC3B0F78679 /* PlaybackFrameCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B72CDA4A6416EC337D6B935 /* PlaybackFrameCache.swift */; };
+		26FC5B85E9E273FEA3571C5F /* counties_US-RI.json in Resources */ = {isa = PBXBuildFile; fileRef = 68954071AAD45EDDF77FFFCB /* counties_US-RI.json */; };
+		274AD4F9B218D77AA0AB1910 /* RegionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24F311801AB6EED49DEAC8F3 /* RegionsView.swift */; };
 		2923FD02B05B1C2F77E5D5A5 /* Statistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9569159395E2601F17F83C4C /* Statistics.swift */; };
 		2925948BBCFA8DEBC3F1E7E3 /* GeoLocationMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D816ABE4E00F4419CA68B4C /* GeoLocationMatcher.swift */; };
 		2A48BD23E186DF4575ACB843 /* FeedbackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15C9F790766437CA91B5EDA5 /* FeedbackView.swift */; };
-		2AB5735C210392428501960E /* VisitEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9662BE28F93CB2BD8C4D06 /* VisitEvidence.swift */; };
+		2C34FEC1A7E38D596E5DDACC /* counties_US-AZ.json in Resources */ = {isa = PBXBuildFile; fileRef = 5578A110E92BF755FD589868 /* counties_US-AZ.json */; };
+		2C35D184DB63A28BE82D4D23 /* LandmarkCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70004F63D3A7BD794C1D222C /* LandmarkCatalogTests.swift */; };
+		2C41AF731F9871FF4862554A /* counties_US-AL.json in Resources */ = {isa = PBXBuildFile; fileRef = CC0D90207361F102F7275D31 /* counties_US-AL.json */; };
+		2DC325306432EA8E0BA5A555 /* PlaybackExportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9328EA53813519214AB479DD /* PlaybackExportView.swift */; };
 		302790B9FE43D7758F1809A3 /* TimelinePlaybackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23A8F0E817FAB1819BC8F0E6 /* TimelinePlaybackView.swift */; };
+		307C8799C4B662E180410537 /* LandmarkCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D689DB1327E7837B47C9511 /* LandmarkCatalog.swift */; };
+		325B2ECA2E15DFFFA1E228F5 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 9940263DE2130C4145AA935E /* Sentry */; };
+		329FAADA1D0B1F8D97A3C33C /* PlaybackRound5Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5CD83356B6119075CB8E7E2 /* PlaybackRound5Tests.swift */; };
+		334E27CA02106D0F25793185 /* MedalsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCD7ADA0E34E5A48210D0F48 /* MedalsView.swift */; };
+		33DE121EEEE275DD9136950D /* counties_US-IN.json in Resources */ = {isa = PBXBuildFile; fileRef = 37654666741F8A63C4138709 /* counties_US-IN.json */; };
+		34AEDA0349C20BCB02C7211F /* counties_US-CA.json in Resources */ = {isa = PBXBuildFile; fileRef = 3315424F0009DA2EFFCC3AB8 /* counties_US-CA.json */; };
+		382F33B0F81916F44DD9D5AE /* PlaybackExportActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCB2E1C5DA27C5CFF04429E1 /* PlaybackExportActivity.swift */; };
 		38FC93B22330FAA41C80A002 /* AdvancedStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6EFA2D6D4671C03DA3DDC84 /* AdvancedStatsView.swift */; };
+		3BB1CDCAE317A7C9764E01D8 /* counties_US-NV.json in Resources */ = {isa = PBXBuildFile; fileRef = 8871906BFA80D7C45E14898C /* counties_US-NV.json */; };
 		3BE5321A01818A7532122666 /* ImportAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A79AA6A7C7BAA15EF8A7337 /* ImportAPI.swift */; };
+		3C770EB9111BED3A7A59F6BF /* TimelinePlaybackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E7C223CA2E5D72345BB987 /* TimelinePlaybackTests.swift */; };
 		3E947C0513ED39585FAD5731 /* PhotoLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71CC328A7CE5F116507B20DF /* PhotoLocation.swift */; };
 		3EFF51BB5197358A4405D7D3 /* GeographicDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74B388C29EC8E33A7CFE6587 /* GeographicDataTests.swift */; };
 		421C73DA8A94F009B803E1F0 /* KR_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = AB2916AD982D98F36E2771C9 /* KR_states.geojson */; };
 		4239C1A84745E095920F0371 /* CountryBoundaries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5518FCF7E707C87C9B44207A /* CountryBoundaries.swift */; };
+		433654607104A3666B50A5E3 /* PlaybackExportActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCB2E1C5DA27C5CFF04429E1 /* PlaybackExportActivity.swift */; };
+		43E28CB4801C7476EC2DE180 /* counties_US-OH.json in Resources */ = {isa = PBXBuildFile; fileRef = 297F372A040C2F75F8B9B0DD /* counties_US-OH.json */; };
 		45E1FFC622861A9FE5052A7F /* YearInReviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 221007570AA4D5B06DC821A6 /* YearInReviewTests.swift */; };
 		473B2873036A2DFFA76C637A /* canadian_provinces.geojson in Resources */ = {isa = PBXBuildFile; fileRef = CE68669DCCF31941AE1D989E /* canadian_provinces.geojson */; };
+		47CFEA9AC000FFF535B9CFE9 /* ScratchPosterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D23F02D416BFBF792D9C7F1E /* ScratchPosterView.swift */; };
+		47DC9D51D78BBE05E1386FA7 /* counties_US-KS.json in Resources */ = {isa = PBXBuildFile; fileRef = 673092C8B0C6221ED8F358F7 /* counties_US-KS.json */; };
+		48D7378738714540DFFB8A27 /* VisitDetectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B4BAC6A000CCBFC4FA18FB0 /* VisitDetectionTests.swift */; };
+		496C576CB055FBB4C9672EE5 /* counties_US-WI.json in Resources */ = {isa = PBXBuildFile; fileRef = 9F73F48D760647E53B73A00F /* counties_US-WI.json */; };
 		4B7C72868FA7C04D9388E1AD /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72F43929B46C3947CB730CCC /* ContentView.swift */; };
+		4C9853BECE5903D5B9D03A7C /* counties_US-KY.json in Resources */ = {isa = PBXBuildFile; fileRef = 267D2B991CAF586ABBE2F137 /* counties_US-KY.json */; };
+		4CE3341889F957462D4F1BE8 /* cities_gazetteer.json in Resources */ = {isa = PBXBuildFile; fileRef = D7B6447B6DCA87E9773B24A5 /* cities_gazetteer.json */; };
+		4E16609B7E30669E3FF70D52 /* CountyDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C83A15AAD7F8E44435D5846 /* CountyDataTests.swift */; };
+		4E18AE95CCB25264E1990F68 /* counties_US-PR.json in Resources */ = {isa = PBXBuildFile; fileRef = 4F3DD6E79F44AA2F7760FB0A /* counties_US-PR.json */; };
+		4E6EF4713EC126B21E13776B /* PlaybackPerfReproTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01CE124B50FEA55A2CA04A68 /* PlaybackPerfReproTests.swift */; };
+		5132C99DDC014453C1D018DF /* MedalServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADD0AD004740350F8E8669EA /* MedalServiceTests.swift */; };
+		518B61EFB86FFABC2807CE30 /* counties_US-NE.json in Resources */ = {isa = PBXBuildFile; fileRef = 6F8895ADD3BB6310B214143A /* counties_US-NE.json */; };
+		5303CB752E3EF56F4712FE1C /* counties_US-NC.json in Resources */ = {isa = PBXBuildFile; fileRef = 304319CC27F080C06487EAB5 /* counties_US-NC.json */; };
 		53941DA227B4868C955F5D6F /* MemoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EEC96368CB898E05C1BD5C6 /* MemoriesView.swift */; };
 		545B7B74C21E41FF626E9869 /* AR_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 01AE3CDA04E51779ABA5502B /* AR_states.geojson */; };
+		54617D1B27CFA224638CE9B1 /* VisitLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7A86D4AAE8DFDB33E4831A7 /* VisitLog.swift */; };
+		54A4A0910565DBF47217D296 /* CityCollections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E29AB1E4E226FB16BAB0131 /* CityCollections.swift */; };
+		54E224B434FF1905D5FE3F9F /* NamedRegion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A035AB6E594E1230315B902 /* NamedRegion.swift */; };
 		54FCC0286410EC9476DC7830 /* SampleDataHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AFBB039F6769669F5691981 /* SampleDataHelper.swift */; };
+		55FEC5C08962C51B2541CB73 /* CrashTracking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F06B89B887D1D68392D59D7 /* CrashTracking.swift */; };
+		560413D136E0F0CAC1302F1E /* FootprintWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = DC2B4011A28E91453562469C /* FootprintWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		587DC996DD345157E8ADF8D4 /* FootprintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E4277758F60A4544446B42D /* FootprintTests.swift */; };
+		5A0911AC7A7A90650F422A56 /* counties_US-OR.json in Resources */ = {isa = PBXBuildFile; fileRef = 5DC32B615BB02DEBF585621D /* counties_US-OR.json */; };
 		5A16710670AB9DD80CF11CCB /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 3BA5DD579850DE4CFE7A6577 /* FirebaseCrashlytics */; };
-		5AC2B791F468D8C5A32301AF /* VisitDetectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F784BFCAD6DF19C104C92BF0 /* VisitDetectionTests.swift */; };
 		5B89E30B4FE0CD618EE454DB /* GB_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 159EF48B3870D88E3A9FDE9E /* GB_states.geojson */; };
 		5C2C33CF53B35878331EC0CE /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 359321FC0DA5E20FF5AD68A5 /* ScreenshotTests.swift */; };
 		5C7C9C7B86CEA115D9960682 /* ImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3725259321E897677457A22B /* ImportView.swift */; };
@@ -45,69 +103,148 @@
 		5F449139C76D4012C45EA352 /* AccountResetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9CDC446D55ECB906110641A /* AccountResetTests.swift */; };
 		5FFE3C800A660A3CE6474CB1 /* BE_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = D7B6FCAE5BB2389A9B16FEC3 /* BE_states.geojson */; };
 		6199D393BC4DF3C98D21923A /* Localizable.swift in Sources */ = {isa = PBXBuildFile; fileRef = E932C1AD6A3DDC3A28CC7B8C /* Localizable.swift */; };
+		621F02519B0CFA0248513242 /* medals.json in Resources */ = {isa = PBXBuildFile; fileRef = D974C1540F6CA2537930849C /* medals.json */; };
+		63A76666748A3B062BA2E295 /* LandmarkArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7C3A8C65F227582CDC29FD8 /* LandmarkArt.swift */; };
+		64381D3DB41C7BEC42663190 /* CityGazetteer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAC69279DBB278CCDC418007 /* CityGazetteer.swift */; };
 		65840D2D311111A13A0E17C1 /* FriendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B3E54E512208094F223B2F /* FriendsView.swift */; };
-		65B37778D59B7B59A2A89064 /* WorldMapExportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82A43D96B1E4551EB07B927A /* WorldMapExportView.swift */; };
 		65EF95ECBDDFBD2549453C51 /* AccessibilityHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B5522A9420FECA14830C77E /* AccessibilityHelpers.swift */; };
 		69E4C8940FBE02C8B84DBBB6 /* world_cities.json in Resources */ = {isa = PBXBuildFile; fileRef = 4BD49E051098C660A03F947F /* world_cities.json */; };
+		69EAFD89FA7560A696EA5F50 /* MedalService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1D0E1CE2C8AED5F88AB966B /* MedalService.swift */; };
 		6A74D0A7AE3BAE28A916D841 /* AccessibleMapSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FCF981354B215AB7A5DA685 /* AccessibleMapSummary.swift */; };
 		6C2AC21EC0A9FAB8F4B6D6A0 /* ImportReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BF3F1E2DA7FE7DF42D07D4C /* ImportReviewView.swift */; };
+		6D0C691B5F1937E8CD9AC3E0 /* PlaybackExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02CCE7BADF2E8D50E54624C0 /* PlaybackExportTests.swift */; };
 		6D82B051FB164BBA2C5F3BC1 /* YearInReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A9D68B88B16773DCB9CBA57 /* YearInReviewView.swift */; };
 		6FF6986ABC25EE9C4C0F3AB3 /* PhotoImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7E45F4BC92E66E12537EA76 /* PhotoImportView.swift */; };
 		707754B73519C620AEFFCD0F /* world_states.json in Resources */ = {isa = PBXBuildFile; fileRef = 240284E4FB6CDE7F2AD2AFB2 /* world_states.json */; };
 		718FE5C14649811F0D79F188 /* ShareCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 898C3738D8B8F9881B3B3722 /* ShareCardView.swift */; };
+		732F006393560310D1CA937D /* HomeCountryInference.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACCC78210820BC427022163D /* HomeCountryInference.swift */; };
 		7337AA73A157A231C4B1C0DC /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13652778181C4ECED9EA0AB7 /* Log.swift */; };
-		754645B53A6ED43BB7D97B8C /* SamplingPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 518F6F8A1F382978654FFC75 /* SamplingPolicy.swift */; };
 		773A433151F469273A0F55E4 /* ImportState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 895B45EDCA612AF247606558 /* ImportState.swift */; };
+		78EC5F1246E841CD0C1D815B /* CityGazetteerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED4F8B93502DDFE1E7DA8497 /* CityGazetteerTests.swift */; };
 		7A481CFA80ACF0DEDBF67FEF /* VisitedPlace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16A790782FCA451412D6B1EA /* VisitedPlace.swift */; };
+		7ADF0D9881C3C1916A9C7D16 /* counties_US-MO.json in Resources */ = {isa = PBXBuildFile; fileRef = 525CAE893FF48F55431B472D /* counties_US-MO.json */; };
+		7B14904BCCCAFF3E1B7BE721 /* counties_US-DC.json in Resources */ = {isa = PBXBuildFile; fileRef = 6E975DE0AFE8CE2995DA4026 /* counties_US-DC.json */; };
 		7E9BA923F26087F9A02CC08E /* FootprintApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0B1E5C5C1E54BF0960A8A6 /* FootprintApp.swift */; };
 		7F17359BDDDC544B5EE7B9C9 /* FR_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 073F04FBCC26BAFEE087E825 /* FR_states.geojson */; };
+		7F530A8FE1CF467897B4561E /* counties_US-TX.json in Resources */ = {isa = PBXBuildFile; fileRef = BB66ADCA0D294FFC87FB6020 /* counties_US-TX.json */; };
+		8103B0E7349255F8D34D8A23 /* RouteDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BCEDE97CE605E1D35F27051 /* RouteDiagnostics.swift */; };
 		8233A95DFCB1DAE0FA2CEDD8 /* MapViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B15F3550FA460339C3801977 /* MapViewTests.swift */; };
+		82C35849FD3CE03E1FE62314 /* VisitPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19BA4C8B2B3E6C937A5E88CF /* VisitPipeline.swift */; };
+		8683BDA2B0E947F8BD310FD6 /* LegacyPlaceMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3E5D3E1B14F70B1D47B6B80 /* LegacyPlaceMigrationTests.swift */; };
+		86C71FDF256AED6B7C7BBEDD /* counties_US-MD.json in Resources */ = {isa = PBXBuildFile; fileRef = 3DE53E7C708F9A32348B0434 /* counties_US-MD.json */; };
+		8ADBC43869940F36AD10CBF4 /* counties_US-WA.json in Resources */ = {isa = PBXBuildFile; fileRef = ECB7F282DD1E4B72BCDA0F24 /* counties_US-WA.json */; };
+		8B9541D5498A1EB40A0F7716 /* PlaybackFeedbackRoundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4898240B4166F271078592F4 /* PlaybackFeedbackRoundTests.swift */; };
+		8C8F4EB16A83A390A729855B /* FootprintWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC5C813E4F4C1135E93952A5 /* FootprintWidget.swift */; };
+		8DB7F0DF5BD62720A52AA3E6 /* ScratchPosterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69EB756A1E3738998EF611A6 /* ScratchPosterTests.swift */; };
+		8DEFA39AE083735B073707A8 /* counties_US-MS.json in Resources */ = {isa = PBXBuildFile; fileRef = 928267A7F88F65EBD2FC7DD1 /* counties_US-MS.json */; };
+		8FF8B51BD0AD4A5B12D3647B /* HomeCountryPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93E25CC1ADD42A3ACD3C20F0 /* HomeCountryPickerView.swift */; };
 		915053CF31ACF098A3E2DF42 /* PushNotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5310B087269E2425049568DA /* PushNotificationManager.swift */; };
 		9356CC9629DC816A4552C4F4 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = D5E8AA12D2EA00A4E45DA26D /* GoogleService-Info.plist */; };
+		937520DBF5B893161E890CC4 /* ScratchPoster.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0743FD858C4DDDE6729EF296 /* ScratchPoster.swift */; };
 		9378E7527F8058C8D5F6FC71 /* CountryMemoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E42A0201CE122DAEE8A5C44 /* CountryMemoriesView.swift */; };
+		93B464860C63E5A042FACF17 /* PlaybackFixRound2Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBE681C23B64046238336675 /* PlaybackFixRound2Tests.swift */; };
 		95BCA5E470BA11DE06F05A48 /* us_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 271EBF4A0BAE88344F55C1E6 /* us_states.geojson */; };
+		968A14E1E688C6759AD0BDFF /* counties_US-DE.json in Resources */ = {isa = PBXBuildFile; fileRef = C5E02C97F57FE61E442CEA5D /* counties_US-DE.json */; };
+		98FFA88792761E3DF5AD8EA2 /* PlaybackPacing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16F856B9C2FCB44F06536F30 /* PlaybackPacing.swift */; };
+		99588B24B93D83900053259B /* CityVisitRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF6AC8B2F7ABAAC56187E7A /* CityVisitRecorder.swift */; };
 		99F94CF157C58D32FF5A67D5 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = C5BB874552AF07620E00486D /* FirebaseAnalytics */; };
+		9B0B0B65865ACD3EB6FB8E95 /* NamedRegionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B158F0EB970F4C41CE558AE7 /* NamedRegionTests.swift */; };
+		9BD39EA189D728CD3AFF642B /* CityCollectionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ADB20029EC03D25F90BE918 /* CityCollectionsTests.swift */; };
 		A033958C18CA36C458C1DE82 /* IT_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 03DA709513064DD651E7EFD9 /* IT_states.geojson */; };
 		A0DA5719B97394A294D6B249 /* StatisticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D0C590CA81C1D3BBC0E60A7 /* StatisticsTests.swift */; };
+		A0F83F02FB19712D1C1A62A0 /* RouteDiagnosticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D890CCFF089A25A45CD3160 /* RouteDiagnosticsTests.swift */; };
 		A1B3EE539616BC6CB2274094 /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 896C77DE8D4AF78A38A19072 /* LocationManager.swift */; };
 		A341E8530E976ADDD724F0B7 /* NL_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 4C1A4A4234DF0AC33F9927E7 /* NL_states.geojson */; };
+		A42F34B1341A879D90B9715F /* counties_US-LA.json in Resources */ = {isa = PBXBuildFile; fileRef = 6A0516F87C448F0EF8884E9E /* counties_US-LA.json */; };
+		A5EEBC67C0738AA083A4614D /* PlaybackFlagsHomeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02980B2E2C95E2AFAE3902A /* PlaybackFlagsHomeTests.swift */; };
+		A5FB9F7B8EF203913C9812B9 /* named_regions.json in Resources */ = {isa = PBXBuildFile; fileRef = 2756A00A6E46E7C5F958DE13 /* named_regions.json */; };
+		A64AC96FCD457A1E3BB5BFB7 /* VisitedDateBackfill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99464F8D00CAD45D5DCCDEB1 /* VisitedDateBackfill.swift */; };
 		A788E9A469324C79F26E4D6F /* PhotoImportManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B441D5627284D09C789D5A5 /* PhotoImportManager.swift */; };
+		A899D6BE498A89C0A9F2C8D4 /* counties_US-SC.json in Resources */ = {isa = PBXBuildFile; fileRef = 4729911E557F1DACB00AECFC /* counties_US-SC.json */; };
+		A8BD507655190A1AB5BCF376 /* PhotoImportSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D195B3088EFEE10B00CFB494 /* PhotoImportSummaryTests.swift */; };
 		A95D597E70AB4BCDED45BA2E /* RU_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = DE7EC785890217FE1AA98051 /* RU_states.geojson */; };
 		A9F9AD22979EA9BAFD047418 /* INTERNATIONALIZATION_GUIDE.md in Resources */ = {isa = PBXBuildFile; fileRef = 5F35A36798976C4BE0D62201 /* INTERNATIONALIZATION_GUIDE.md */; };
+		AA2685FB6E567FF812198F34 /* AuthManagerSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F37EC2771E01A63FCC67DCF2 /* AuthManagerSessionTests.swift */; };
+		AA5F2EE16BE8C45A9F2EEE12 /* VisitDetection.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0811CFB913724CFC43334C7 /* VisitDetection.swift */; };
+		AF62EFC0C6B8AF9668BF7C16 /* counties_index.json in Resources */ = {isa = PBXBuildFile; fileRef = 600F0217E1EBAD66049AA3F9 /* counties_index.json */; };
+		B2F10E4559C900C0C6A80D6E /* SubdivisionCodeMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 971B729E684A72E971139D9C /* SubdivisionCodeMigration.swift */; };
 		B3DB649FC29B9BC4A2437F0B /* JP_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 402281F748E3B204BABDD824 /* JP_states.geojson */; };
+		B5DC4089B69B630ABA19264F /* counties_US-NJ.json in Resources */ = {isa = PBXBuildFile; fileRef = 8FEEC7AF54B5454845C28B82 /* counties_US-NJ.json */; };
+		B5E349A993226CEDA3CB12D4 /* VisitPipelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB221F137A863AA91B52BEAE /* VisitPipelineTests.swift */; };
 		B5F565F4F6724EE154B16863 /* OnThisDayCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F6AB0D575138E4E8E38224F /* OnThisDayCardView.swift */; };
+		B758112A3ED7B3D835A30531 /* PlaybackExportLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EE519B78A2299F5BE5FDFE6 /* PlaybackExportLiveActivity.swift */; };
+		B7FAC72C8EF51F057A98315B /* counties_US-UT.json in Resources */ = {isa = PBXBuildFile; fileRef = FD2DB0B091550BC786C0ADB5 /* counties_US-UT.json */; };
+		B8B9645B5BB4A375B0B70458 /* PlaybackPacingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75A795FE653D5A729EA90216 /* PlaybackPacingTests.swift */; };
+		B9B38F9025C00206DB34B02B /* PlaybackPacingV2Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEE8879E73A6D404D15DF459 /* PlaybackPacingV2Tests.swift */; };
+		BA340EE379972B1B9FA4FB36 /* AuthSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9C6D57B8BE686F76590F90C /* AuthSession.swift */; };
+		BD479826CE6932DE40F024B0 /* CityVisitPipelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC67F8BEFB8D1FAFF405A951 /* CityVisitPipelineTests.swift */; };
+		BE31CBDE93639F22576CC0E9 /* TimelinePlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B17D9FAD6229AA65B05CF6F /* TimelinePlayback.swift */; };
 		BE9E4C9207CCD7D9CCD95336 /* LocationManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300D531783D5E4F5D7547E61 /* LocationManagerTests.swift */; };
 		BF8CFECEF4AB1DB1180FE992 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC248E8454266809B5FFE790 /* OnboardingView.swift */; };
 		C00294798DCEC7A37B37ED02 /* AuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11E07153F5CDFA5F55C0487C /* AuthManager.swift */; };
-		C10044D6E4EAD3F08D538A8C /* VisitPipelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5120429E3C2B61408BA5D7FF /* VisitPipelineTests.swift */; };
 		C3DA4A92918B7F9FBB3D698E /* GeographicData.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB79DD0340AC874AC75A998D /* GeographicData.swift */; };
 		C4E04A132F22BB4932A0B08E /* countries.geojson in Resources */ = {isa = PBXBuildFile; fileRef = E8F1756B397B5937509FD5E9 /* countries.geojson */; };
+		C4FBB6E4CED306B178DC7BF2 /* CountyData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F41F799E349154EFB813EA4C /* CountyData.swift */; };
+		C5728E7B488A93AF8AEA88AF /* counties_US-CO.json in Resources */ = {isa = PBXBuildFile; fileRef = 1671CF1B2C38C24255A595DA /* counties_US-CO.json */; };
 		C584CE8BE7F2B76E49F8FDF6 /* GeoJSONParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E2F5F601FD2C9BEA04178E5 /* GeoJSONParserTests.swift */; };
+		C83CDC4A795C99AF4DA70E2D /* counties_US-AK.json in Resources */ = {isa = PBXBuildFile; fileRef = 832CB4D03B10850935B0B6B7 /* counties_US-AK.json */; };
 		CB374866863929EBF05D7000 /* SplashScreenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4478F2169F6AC14D7D38B5A /* SplashScreenView.swift */; };
 		CB8EA3875361055C55630ADE /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = D6163DC6157D9D26244D20A4 /* Localizable.strings */; };
+		CBB27FD1D6D011675A408289 /* PlaybackRound4Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFC4CBCF78487BB842BC10CD /* PlaybackRound4Tests.swift */; };
+		CBD8E72300887ECC52083F20 /* counties_US-GA.json in Resources */ = {isa = PBXBuildFile; fileRef = A8D2A80C39F4487486B958F3 /* counties_US-GA.json */; };
 		CC0FF9F7EABCFD0B1FDA43FA /* PhotoGalleryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB1F275FFC3CD50B03BCF2F /* PhotoGalleryView.swift */; };
+		CC2A253766080973481E6864 /* counties_US-SD.json in Resources */ = {isa = PBXBuildFile; fileRef = 468043E63E558709C8F9C3BE /* counties_US-SD.json */; };
+		CCC3624055CC077927FDBEAB /* counties_US-AR.json in Resources */ = {isa = PBXBuildFile; fileRef = 9C587BDCB2E0D7B34030048B /* counties_US-AR.json */; };
 		CCF7F79FCEDDCE3233DF328C /* OnThisDayService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E8E48046E7E99816692FE3B /* OnThisDayService.swift */; };
-		CCF9B411D1695F8091C4A55E /* PosterGeneratorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB6BB3AFCF75148699139D3B /* PosterGeneratorView.swift */; };
-		D0638A5F50850958DC54537B /* LegacyPlaceMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28A4A539828A9A5D0F911A32 /* LegacyPlaceMigrationTests.swift */; };
+		CD436E611669EA8557FAF990 /* ScratchPosterRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B84BA970A3F82BD08D493504 /* ScratchPosterRenderer.swift */; };
+		CDA47FFB3FA00E5891173840 /* CityMatcher+Medals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A68EC06568F21D535BE7ED9 /* CityMatcher+Medals.swift */; };
+		CDB99EC9FDFE61D64219736E /* MedalDateRebuildTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE547688D2CED6A63D1B969B /* MedalDateRebuildTests.swift */; };
+		D152FD952D2956ACA34F4687 /* PlaybackExportResumeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EB47093DE9A0AAC4E4A8C82 /* PlaybackExportResumeTests.swift */; };
 		D2026A33178015955D82632C /* TokenRefreshTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5D65959B9D51819794EFBB8 /* TokenRefreshTests.swift */; };
-		D2CC95F8E0CB2CB01D2F89C6 /* VisitDetection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BC6ADB461ACD21EE197A7CC /* VisitDetection.swift */; };
+		D2B04E081E70A82F9C69F2DF /* counties_US-FL.json in Resources */ = {isa = PBXBuildFile; fileRef = EBAE24823A6ECA868B73D8E6 /* counties_US-FL.json */; };
+		D67ED5EB886AF7247FA5025C /* CityVisitBackfillTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C362959CD9F19A38F022D0B /* CityVisitBackfillTests.swift */; };
+		D7160FA57054648EAA0E9F6F /* PlaybackExportJob.swift in Sources */ = {isa = PBXBuildFile; fileRef = 902BC6ECEB9F7EEA4569D95A /* PlaybackExportJob.swift */; };
+		D854CD66332C5B0CE32A6377 /* PlaybackExportCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7078EB7107CB4DC6183213E /* PlaybackExportCenter.swift */; };
 		DAC886209B93ABDE1995D546 /* AnalyticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96AC324FA8562CEBEF2517D9 /* AnalyticsService.swift */; };
+		DAFEC999C090B12CE97ECB7D /* counties_US-OK.json in Resources */ = {isa = PBXBuildFile; fileRef = E1E47BF34E679F4A8B328748 /* counties_US-OK.json */; };
+		DD022ED6E99505C0750CCF49 /* PlaybackRound3Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4223D46D42FBB91D7FC92C15 /* PlaybackRound3Tests.swift */; };
 		E14D1665D514EB59C701E6E4 /* world_landmarks.json in Resources */ = {isa = PBXBuildFile; fileRef = 8B9A63BC1F1445E87FA6C9E9 /* world_landmarks.json */; };
 		E186CD7B7C8ADBA2D7B79364 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7BB04D74CC90EA416220D702 /* Assets.xcassets */; };
+		E200FC10E782088616BF968B /* counties_US-ID.json in Resources */ = {isa = PBXBuildFile; fileRef = D25972F0871EC4400367AD06 /* counties_US-ID.json */; };
+		E3BAA6F57A11CA2F1870E286 /* counties_US-HI.json in Resources */ = {isa = PBXBuildFile; fileRef = 7C77703671AD07993B99652A /* counties_US-HI.json */; };
+		E526CB4B1E629A24FCA200AB /* counties_US-PA.json in Resources */ = {isa = PBXBuildFile; fileRef = 76E15ECA6D0527ECF3959EC4 /* counties_US-PA.json */; };
+		E5E98CAD4638C916873777C1 /* counties_US-NH.json in Resources */ = {isa = PBXBuildFile; fileRef = 49FDCB25B988E1A6E72B41C2 /* counties_US-NH.json */; };
+		E8ECCB59651F807B0C4A8AB3 /* FootprintWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28D67F159CA9124FD50A4CAE /* FootprintWidgetBundle.swift */; };
+		E90B5DA8B5A050C96F2E4FB7 /* DwellTransitRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89FE31FAE8C467876560710C /* DwellTransitRulesTests.swift */; };
+		EA3D299BDC9A2C168B8E82B6 /* counties_US-MN.json in Resources */ = {isa = PBXBuildFile; fileRef = EF871453D468AE133CA3DE51 /* counties_US-MN.json */; };
+		EA975296CED09D90CFA0096A /* counties_US-IA.json in Resources */ = {isa = PBXBuildFile; fileRef = AABED1EB82D03DEB064DC742 /* counties_US-IA.json */; };
 		ED9EF5A0D3DFBE00A6810992 /* SnapshotHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC85F56B4C464D8ABFAA34A /* SnapshotHelper.swift */; };
+		EE20F14272162F1DDD3745C2 /* SamplingPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3994C4560706D6D86F07B88 /* SamplingPolicyTests.swift */; };
+		EE30E9F44446345B72EFDDA0 /* counties_US-NM.json in Resources */ = {isa = PBXBuildFile; fileRef = F814F46676A6A46B046C5C87 /* counties_US-NM.json */; };
 		EEF1C332331CD745C2E29CA5 /* GeoJSONParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70A9464E97E44DCD324EB7F8 /* GeoJSONParser.swift */; };
-		F1CB19047FF1034BFF89FB4D /* VisitPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 610DADE0C5CCD395708EEAE8 /* VisitPipeline.swift */; };
+		F004CA0355CBE6CA4C504FD9 /* VisitEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D8E3CF76E7E668B4BCE4F1F /* VisitEvidence.swift */; };
+		F0C4B66D637AD5A3E423DEFA /* counties_US-VA.json in Resources */ = {isa = PBXBuildFile; fileRef = CE16D52679345192A7F69CFE /* counties_US-VA.json */; };
+		F0F760E0185A83D98702F551 /* counties_US-ME.json in Resources */ = {isa = PBXBuildFile; fileRef = 430295055E144734492CAF80 /* counties_US-ME.json */; };
+		F157EF0E1F0B5A459CE8DB2B /* PlaybackFollowUp2806Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB66DD416146C80AFDDB6E4 /* PlaybackFollowUp2806Tests.swift */; };
+		F246C29A8B482EA757C3235B /* counties_US-CT.json in Resources */ = {isa = PBXBuildFile; fileRef = 6DFACAC600D9E43CA7C0194E /* counties_US-CT.json */; };
+		F30684C8EBCE4009986B62E9 /* CityVisitBackfill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 181EB00F2BBC0C73F5E4F918 /* CityVisitBackfill.swift */; };
+		F37E163C4D3379221773C613 /* counties_US-MI.json in Resources */ = {isa = PBXBuildFile; fileRef = A2B096436BD5A476CAA7531D /* counties_US-MI.json */; };
 		F4019DC5F70C971A1E9F5E49 /* ImportSourcesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40FED221E52639823F78834E /* ImportSourcesView.swift */; };
 		F492A622DF45ED5AE201F7C2 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = E324A3D06BC5AC2506E4759B /* AppSettings.swift */; };
+		F5F11F4FE47CCA053C1D078D /* counties_US-WV.json in Resources */ = {isa = PBXBuildFile; fileRef = F38784B3178387AA9B80B966 /* counties_US-WV.json */; };
 		F8F0D0F741001DB122F501F8 /* APIClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BB3A459FA117DC6B0399CF2 /* APIClientTests.swift */; };
-		F9AA5BE7501CFFD02C8C2F95 /* LegacyPlaceMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35E567E765765F4A6887ACF6 /* LegacyPlaceMigration.swift */; };
 		FAEE1917D2F3D12D3722FA77 /* SyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2188CD92D5369E26F73572A1 /* SyncManager.swift */; };
 		B56768CEADEF4E99AB254623 /* CloudKitMirrorTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C277C3CE88C70795D3B03E94 /* CloudKitMirrorTransport.swift */; };
 		7F51E17C94A82B7090C3EC8F /* CloudMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = D55BA549C080AF84F8A80AB8 /* CloudMirror.swift */; };
 		0979415BE12C28D118AEE0CA /* CloudMirrorRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04347B07695623B95E1A2986 /* CloudMirrorRecord.swift */; };
+		FB814F29AC7DEA7459386BF7 /* counties_US-MA.json in Resources */ = {isa = PBXBuildFile; fileRef = 5F37C6B03ED173664BB6A423 /* counties_US-MA.json */; };
 		FC7599600395CD15F293F228 /* GoogleAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66D967C52E3E0B6832CE862B /* GoogleAuthManager.swift */; };
 		FCB4258CB6E5774DB64EDD3D /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C4E1A64A7722E32CCA5A978 /* APIClient.swift */; };
+		FCE615276626992B5B57AE44 /* MedalEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 752A8C6D7C2C0644F2715A3E /* MedalEngineTests.swift */; };
+		FDE702910A0EB01FC1F03FFD /* CityVisitDetection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DB31EF7303CAEE0C6DE3F67 /* CityVisitDetection.swift */; };
 		FE94CEE6A3849E4672F38897 /* PhotoImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1149D39665C92DFFBFB16DC6 /* PhotoImportTests.swift */; };
+		FF3E64F00637EBBDF7F1F3EB /* counties_US-NY.json in Resources */ = {isa = PBXBuildFile; fileRef = 332FE9F105A4BC2A06092C2E /* counties_US-NY.json */; };
+		FF4F4009594E49CD62F9BF4E /* SubdivisionCodeMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26E70CB84F8B66A897D5D69C /* SubdivisionCodeMigrationTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -125,25 +262,58 @@
 			remoteGlobalIDString = 875A6FEFF1E0AF26ABF6F3BD;
 			remoteInfo = Footprint;
 		};
+		F822F5CEFCA7875D874A76DD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 274BE05F92C6DE1B2E373674 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 18055D240AE57AB7C9C5DCBA;
+			remoteInfo = FootprintWidget;
+		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		1DAE211FDD01F0F0679C831E /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				560413D136E0F0CAC1302F1E /* FootprintWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
-		2482CB0CE8C584B65F150489 /* CityCollectionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityCollectionsTests.swift; sourceTree = "<group>"; };
-		FA9E6F35ADCAC49485999780 /* CitiesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CitiesView.swift; sourceTree = "<group>"; };
-		1B984A56E6AC1716B0A5B7E1 /* CityCollections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityCollections.swift; sourceTree = "<group>"; };
 		01AE3CDA04E51779ABA5502B /* AR_states.geojson */ = {isa = PBXFileReference; path = AR_states.geojson; sourceTree = "<group>"; };
+		01CE124B50FEA55A2CA04A68 /* PlaybackPerfReproTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackPerfReproTests.swift; sourceTree = "<group>"; };
+		02CCE7BADF2E8D50E54624C0 /* PlaybackExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackExportTests.swift; sourceTree = "<group>"; };
 		03DA709513064DD651E7EFD9 /* IT_states.geojson */ = {isa = PBXFileReference; path = IT_states.geojson; sourceTree = "<group>"; };
+		03E7C223CA2E5D72345BB987 /* TimelinePlaybackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelinePlaybackTests.swift; sourceTree = "<group>"; };
 		073F04FBCC26BAFEE087E825 /* FR_states.geojson */ = {isa = PBXFileReference; path = FR_states.geojson; sourceTree = "<group>"; };
+		0743FD858C4DDDE6729EF296 /* ScratchPoster.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScratchPoster.swift; sourceTree = "<group>"; };
 		09F06354C539DA143ADB1E7E /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
+		0BA98F850B53CE94452D6AA5 /* NamedRegionAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NamedRegionAppTests.swift; sourceTree = "<group>"; };
+		0C362959CD9F19A38F022D0B /* CityVisitBackfillTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityVisitBackfillTests.swift; sourceTree = "<group>"; };
 		0C4E1A64A7722E32CCA5A978 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		0E08EAD8FE35DA94CC32033B /* PlaybackVideoExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackVideoExporter.swift; sourceTree = "<group>"; };
 		0E5AE1412BAE013D749B62E4 /* GoogleService-Info.plist.template */ = {isa = PBXFileReference; path = "GoogleService-Info.plist.template"; sourceTree = "<group>"; };
 		0EEC96368CB898E05C1BD5C6 /* MemoriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoriesView.swift; sourceTree = "<group>"; };
+		0F3389F9543FEDFCB7448C22 /* SamplingPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SamplingPolicy.swift; sourceTree = "<group>"; };
 		1149D39665C92DFFBFB16DC6 /* PhotoImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoImportTests.swift; sourceTree = "<group>"; };
 		11E07153F5CDFA5F55C0487C /* AuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthManager.swift; sourceTree = "<group>"; };
 		13652778181C4ECED9EA0AB7 /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
+		1374AA00B758B8AF8083432E /* PlaybackExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackExport.swift; sourceTree = "<group>"; };
 		159EF48B3870D88E3A9FDE9E /* GB_states.geojson */ = {isa = PBXFileReference; path = GB_states.geojson; sourceTree = "<group>"; };
 		15C9F790766437CA91B5EDA5 /* FeedbackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackView.swift; sourceTree = "<group>"; };
+		1671CF1B2C38C24255A595DA /* counties_US-CO.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-CO.json"; sourceTree = "<group>"; };
 		16A790782FCA451412D6B1EA /* VisitedPlace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitedPlace.swift; sourceTree = "<group>"; };
+		16F856B9C2FCB44F06536F30 /* PlaybackPacing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackPacing.swift; sourceTree = "<group>"; };
+		181EB00F2BBC0C73F5E4F918 /* CityVisitBackfill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityVisitBackfill.swift; sourceTree = "<group>"; };
+		19BA4C8B2B3E6C937A5E88CF /* VisitPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitPipeline.swift; sourceTree = "<group>"; };
+		1AA333BCECAAD71A400E7A43 /* counties_US-WY.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-WY.json"; sourceTree = "<group>"; };
+		1D8E3CF76E7E668B4BCE4F1F /* VisitEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitEvidence.swift; sourceTree = "<group>"; };
 		1E4277758F60A4544446B42D /* FootprintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FootprintTests.swift; sourceTree = "<group>"; };
 		1E8E48046E7E99816692FE3B /* OnThisDayService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnThisDayService.swift; sourceTree = "<group>"; };
 		2188CD92D5369E26F73572A1 /* SyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncManager.swift; sourceTree = "<group>"; };
@@ -154,103 +324,228 @@
 		232160EB290B6A778B8E1598 /* LocalizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationTests.swift; sourceTree = "<group>"; };
 		23A8F0E817FAB1819BC8F0E6 /* TimelinePlaybackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelinePlaybackView.swift; sourceTree = "<group>"; };
 		240284E4FB6CDE7F2AD2AFB2 /* world_states.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = world_states.json; sourceTree = "<group>"; };
+		24F311801AB6EED49DEAC8F3 /* RegionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegionsView.swift; sourceTree = "<group>"; };
+		267D2B991CAF586ABBE2F137 /* counties_US-KY.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-KY.json"; sourceTree = "<group>"; };
+		26E70CB84F8B66A897D5D69C /* SubdivisionCodeMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubdivisionCodeMigrationTests.swift; sourceTree = "<group>"; };
 		271EBF4A0BAE88344F55C1E6 /* us_states.geojson */ = {isa = PBXFileReference; path = us_states.geojson; sourceTree = "<group>"; };
-		28A4A539828A9A5D0F911A32 /* LegacyPlaceMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyPlaceMigrationTests.swift; sourceTree = "<group>"; };
+		2756A00A6E46E7C5F958DE13 /* named_regions.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = named_regions.json; sourceTree = "<group>"; };
+		28D67F159CA9124FD50A4CAE /* FootprintWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FootprintWidgetBundle.swift; sourceTree = "<group>"; };
+		297F372A040C2F75F8B9B0DD /* counties_US-OH.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-OH.json"; sourceTree = "<group>"; };
+		2A2063A749DC58AA8C833511 /* counties_US-ND.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-ND.json"; sourceTree = "<group>"; };
+		2B72CDA4A6416EC337D6B935 /* PlaybackFrameCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackFrameCache.swift; sourceTree = "<group>"; };
 		2D0C590CA81C1D3BBC0E60A7 /* StatisticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatisticsTests.swift; sourceTree = "<group>"; };
+		2EB47093DE9A0AAC4E4A8C82 /* PlaybackExportResumeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackExportResumeTests.swift; sourceTree = "<group>"; };
 		2F0B1E5C5C1E54BF0960A8A6 /* FootprintApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FootprintApp.swift; sourceTree = "<group>"; };
 		300D531783D5E4F5D7547E61 /* LocationManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManagerTests.swift; sourceTree = "<group>"; };
+		304319CC27F080C06487EAB5 /* counties_US-NC.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-NC.json"; sourceTree = "<group>"; };
+		3315424F0009DA2EFFCC3AB8 /* counties_US-CA.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-CA.json"; sourceTree = "<group>"; };
+		332FE9F105A4BC2A06092C2E /* counties_US-NY.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-NY.json"; sourceTree = "<group>"; };
 		359321FC0DA5E20FF5AD68A5 /* ScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
-		35E567E765765F4A6887ACF6 /* LegacyPlaceMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyPlaceMigration.swift; sourceTree = "<group>"; };
 		3725259321E897677457A22B /* ImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportView.swift; sourceTree = "<group>"; };
 		372A2C167F35E0B5100F0212 /* da */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = da; path = da.lproj/Localizable.strings; sourceTree = "<group>"; };
+		37654666741F8A63C4138709 /* counties_US-IN.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-IN.json"; sourceTree = "<group>"; };
+		3A2708383F5D175BAB696AE2 /* CountyViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CountyViews.swift; sourceTree = "<group>"; };
 		3A79AA6A7C7BAA15EF8A7337 /* ImportAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportAPI.swift; sourceTree = "<group>"; };
-		3CF398029624D6DEBADB54C3 /* SamplingPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SamplingPolicyTests.swift; sourceTree = "<group>"; };
+		3ADB20029EC03D25F90BE918 /* CityCollectionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityCollectionsTests.swift; sourceTree = "<group>"; };
+		3B17D9FAD6229AA65B05CF6F /* TimelinePlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelinePlayback.swift; sourceTree = "<group>"; };
 		3D816ABE4E00F4419CA68B4C /* GeoLocationMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeoLocationMatcher.swift; sourceTree = "<group>"; };
+		3D890CCFF089A25A45CD3160 /* RouteDiagnosticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteDiagnosticsTests.swift; sourceTree = "<group>"; };
+		3DE53E7C708F9A32348B0434 /* counties_US-MD.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-MD.json"; sourceTree = "<group>"; };
 		3E2F5F601FD2C9BEA04178E5 /* GeoJSONParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeoJSONParserTests.swift; sourceTree = "<group>"; };
 		3EF9885B3503717799261D95 /* NO_states.geojson */ = {isa = PBXFileReference; path = NO_states.geojson; sourceTree = "<group>"; };
+		3F06B89B887D1D68392D59D7 /* CrashTracking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrashTracking.swift; sourceTree = "<group>"; };
 		3FCF981354B215AB7A5DA685 /* AccessibleMapSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibleMapSummary.swift; sourceTree = "<group>"; };
 		402281F748E3B204BABDD824 /* JP_states.geojson */ = {isa = PBXFileReference; path = JP_states.geojson; sourceTree = "<group>"; };
+		403718BC1052A6B2E06F1C0E /* MedalCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedalCatalog.swift; sourceTree = "<group>"; };
 		40FED221E52639823F78834E /* ImportSourcesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportSourcesView.swift; sourceTree = "<group>"; };
+		4223D46D42FBB91D7FC92C15 /* PlaybackRound3Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackRound3Tests.swift; sourceTree = "<group>"; };
+		430295055E144734492CAF80 /* counties_US-ME.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-ME.json"; sourceTree = "<group>"; };
 		45985598EB01944C9E359CD8 /* nb */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = nb; path = nb.lproj/Localizable.strings; sourceTree = "<group>"; };
+		468043E63E558709C8F9C3BE /* counties_US-SD.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-SD.json"; sourceTree = "<group>"; };
+		4729911E557F1DACB00AECFC /* counties_US-SC.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-SC.json"; sourceTree = "<group>"; };
+		48467FD464D14A7A4624C19F /* counties_US-IL.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-IL.json"; sourceTree = "<group>"; };
+		4898240B4166F271078592F4 /* PlaybackFeedbackRoundTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackFeedbackRoundTests.swift; sourceTree = "<group>"; };
+		49FDCB25B988E1A6E72B41C2 /* counties_US-NH.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-NH.json"; sourceTree = "<group>"; };
 		4A9D68B88B16773DCB9CBA57 /* YearInReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YearInReviewView.swift; sourceTree = "<group>"; };
 		4B441D5627284D09C789D5A5 /* PhotoImportManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoImportManager.swift; sourceTree = "<group>"; };
+		4B4BAC6A000CCBFC4FA18FB0 /* VisitDetectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitDetectionTests.swift; sourceTree = "<group>"; };
+		4B6C8A83E7677E80923BC1DC /* counties_US-TN.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-TN.json"; sourceTree = "<group>"; };
 		4BD49E051098C660A03F947F /* world_cities.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = world_cities.json; sourceTree = "<group>"; };
 		4C1A4A4234DF0AC33F9927E7 /* NL_states.geojson */ = {isa = PBXFileReference; path = NL_states.geojson; sourceTree = "<group>"; };
+		4DB31EF7303CAEE0C6DE3F67 /* CityVisitDetection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityVisitDetection.swift; sourceTree = "<group>"; };
+		4F3DD6E79F44AA2F7760FB0A /* counties_US-PR.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-PR.json"; sourceTree = "<group>"; };
 		50C78AD6C2BFDF458E421F0A /* SyncManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncManagerTests.swift; sourceTree = "<group>"; };
 		2B1DBE631924191FAE9C949D /* CloudMirrorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudMirrorTests.swift; sourceTree = "<group>"; };
-		5120429E3C2B61408BA5D7FF /* VisitPipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitPipelineTests.swift; sourceTree = "<group>"; };
 		51429A1923835748B6EABB4B /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/Localizable.strings; sourceTree = "<group>"; };
-		518F6F8A1F382978654FFC75 /* SamplingPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SamplingPolicy.swift; sourceTree = "<group>"; };
 		5226B195B39F960127CE5832 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
+		525CAE893FF48F55431B472D /* counties_US-MO.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-MO.json"; sourceTree = "<group>"; };
 		5310B087269E2425049568DA /* PushNotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationManager.swift; sourceTree = "<group>"; };
 		5518FCF7E707C87C9B44207A /* CountryBoundaries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CountryBoundaries.swift; sourceTree = "<group>"; };
+		5578A110E92BF755FD589868 /* counties_US-AZ.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-AZ.json"; sourceTree = "<group>"; };
 		5756EBEA4231D134A2A35896 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		590D570A7A264C744ACA9CB5 /* FootprintUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FootprintUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		59C772860A4157C657062876 /* nl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = nl; path = nl.lproj/Localizable.strings; sourceTree = "<group>"; };
 		5AFBB039F6769669F5691981 /* SampleDataHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleDataHelper.swift; sourceTree = "<group>"; };
 		5BF04DEAA61E7C94B23511A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		5DC32B615BB02DEBF585621D /* counties_US-OR.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-OR.json"; sourceTree = "<group>"; };
 		5E42A0201CE122DAEE8A5C44 /* CountryMemoriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CountryMemoriesView.swift; sourceTree = "<group>"; };
-		5E9662BE28F93CB2BD8C4D06 /* VisitEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitEvidence.swift; sourceTree = "<group>"; };
 		5F35A36798976C4BE0D62201 /* INTERNATIONALIZATION_GUIDE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = INTERNATIONALIZATION_GUIDE.md; sourceTree = "<group>"; };
-		610DADE0C5CCD395708EEAE8 /* VisitPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitPipeline.swift; sourceTree = "<group>"; };
+		5F37C6B03ED173664BB6A423 /* counties_US-MA.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-MA.json"; sourceTree = "<group>"; };
+		600F0217E1EBAD66049AA3F9 /* counties_index.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = counties_index.json; sourceTree = "<group>"; };
 		63312AD9D208D65180E2EA7C /* hi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = hi; path = hi.lproj/Localizable.strings; sourceTree = "<group>"; };
 		663EE1FA3A86A62EF60C0174 /* ES_states.geojson */ = {isa = PBXFileReference; path = ES_states.geojson; sourceTree = "<group>"; };
 		66D967C52E3E0B6832CE862B /* GoogleAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleAuthManager.swift; sourceTree = "<group>"; };
+		673092C8B0C6221ED8F358F7 /* counties_US-KS.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-KS.json"; sourceTree = "<group>"; };
+		678987E949E3535F8032BA44 /* BackgroundTaskLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundTaskLaunchTests.swift; sourceTree = "<group>"; };
+		68954071AAD45EDDF77FFFCB /* counties_US-RI.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-RI.json"; sourceTree = "<group>"; };
+		695512F5CC7579AA4A01ED1C /* PlaybackPrerollTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackPrerollTests.swift; sourceTree = "<group>"; };
+		69EB756A1E3738998EF611A6 /* ScratchPosterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScratchPosterTests.swift; sourceTree = "<group>"; };
+		6A0516F87C448F0EF8884E9E /* counties_US-LA.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-LA.json"; sourceTree = "<group>"; };
 		6A0F67A2633408F397468194 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
 		6A73E28077D81516EF0985B4 /* FootprintTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FootprintTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		6BC6ADB461ACD21EE197A7CC /* VisitDetection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitDetection.swift; sourceTree = "<group>"; };
+		6BCEDE97CE605E1D35F27051 /* RouteDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteDiagnostics.swift; sourceTree = "<group>"; };
 		6CB983CF1CD6C9BE33808030 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		6DFACAC600D9E43CA7C0194E /* counties_US-CT.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-CT.json"; sourceTree = "<group>"; };
+		6E29AB1E4E226FB16BAB0131 /* CityCollections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityCollections.swift; sourceTree = "<group>"; };
+		6E975DE0AFE8CE2995DA4026 /* counties_US-DC.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-DC.json"; sourceTree = "<group>"; };
+		6F8895ADD3BB6310B214143A /* counties_US-NE.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-NE.json"; sourceTree = "<group>"; };
+		70004F63D3A7BD794C1D222C /* LandmarkCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LandmarkCatalogTests.swift; sourceTree = "<group>"; };
 		70A9464E97E44DCD324EB7F8 /* GeoJSONParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeoJSONParser.swift; sourceTree = "<group>"; };
 		71CC328A7CE5F116507B20DF /* PhotoLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLocation.swift; sourceTree = "<group>"; };
 		72F43929B46C3947CB730CCC /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		74B388C29EC8E33A7CFE6587 /* GeographicDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeographicDataTests.swift; sourceTree = "<group>"; };
+		752A8C6D7C2C0644F2715A3E /* MedalEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedalEngineTests.swift; sourceTree = "<group>"; };
+		75A795FE653D5A729EA90216 /* PlaybackPacingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackPacingTests.swift; sourceTree = "<group>"; };
+		76E15ECA6D0527ECF3959EC4 /* counties_US-PA.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-PA.json"; sourceTree = "<group>"; };
+		7828572F31D6EE02A75C37E9 /* LandmarksRound2Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LandmarksRound2Tests.swift; sourceTree = "<group>"; };
+		7A68EC06568F21D535BE7ED9 /* CityMatcher+Medals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CityMatcher+Medals.swift"; sourceTree = "<group>"; };
 		7B685393AE7645314C34CBC0 /* Footprint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Footprint.entitlements; sourceTree = "<group>"; };
 		7BB04D74CC90EA416220D702 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		7C77703671AD07993B99652A /* counties_US-HI.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-HI.json"; sourceTree = "<group>"; };
+		7C83A15AAD7F8E44435D5846 /* CountyDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CountyDataTests.swift; sourceTree = "<group>"; };
 		7CC85F56B4C464D8ABFAA34A /* SnapshotHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotHelper.swift; sourceTree = "<group>"; };
 		7D047C8302CC055C227ABAB2 /* Footprint.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Footprint.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7E6DA28D465D8A86292F951F /* sv */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = sv; path = sv.lproj/Localizable.strings; sourceTree = "<group>"; };
 		7F6AB0D575138E4E8E38224F /* OnThisDayCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnThisDayCardView.swift; sourceTree = "<group>"; };
-		82A43D96B1E4551EB07B927A /* WorldMapExportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldMapExportView.swift; sourceTree = "<group>"; };
+		832CB4D03B10850935B0B6B7 /* counties_US-AK.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-AK.json"; sourceTree = "<group>"; };
+		8871906BFA80D7C45E14898C /* counties_US-NV.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-NV.json"; sourceTree = "<group>"; };
 		895B45EDCA612AF247606558 /* ImportState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportState.swift; sourceTree = "<group>"; };
 		896C77DE8D4AF78A38A19072 /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
 		898C3738D8B8F9881B3B3722 /* ShareCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareCardView.swift; sourceTree = "<group>"; };
+		89FE31FAE8C467876560710C /* DwellTransitRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DwellTransitRulesTests.swift; sourceTree = "<group>"; };
 		8B9A63BC1F1445E87FA6C9E9 /* world_landmarks.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = world_landmarks.json; sourceTree = "<group>"; };
 		8BB3A459FA117DC6B0399CF2 /* APIClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClientTests.swift; sourceTree = "<group>"; };
+		8CB66DD416146C80AFDDB6E4 /* PlaybackFollowUp2806Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackFollowUp2806Tests.swift; sourceTree = "<group>"; };
 		8D419EB33E4E912EDCFB29F8 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
+		8D689DB1327E7837B47C9511 /* LandmarkCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LandmarkCatalog.swift; sourceTree = "<group>"; };
+		8EE519B78A2299F5BE5FDFE6 /* PlaybackExportLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackExportLiveActivity.swift; sourceTree = "<group>"; };
+		8FEEC7AF54B5454845C28B82 /* counties_US-NJ.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-NJ.json"; sourceTree = "<group>"; };
+		902BC6ECEB9F7EEA4569D95A /* PlaybackExportJob.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackExportJob.swift; sourceTree = "<group>"; };
+		92496A42245184FA06307957 /* FootprintWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FootprintWidget.entitlements; sourceTree = "<group>"; };
+		928267A7F88F65EBD2FC7DD1 /* counties_US-MS.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-MS.json"; sourceTree = "<group>"; };
+		9328EA53813519214AB479DD /* PlaybackExportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackExportView.swift; sourceTree = "<group>"; };
+		93E25CC1ADD42A3ACD3C20F0 /* HomeCountryPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeCountryPickerView.swift; sourceTree = "<group>"; };
 		9569159395E2601F17F83C4C /* Statistics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Statistics.swift; sourceTree = "<group>"; };
 		96AC324FA8562CEBEF2517D9 /* AnalyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsService.swift; sourceTree = "<group>"; };
+		971B729E684A72E971139D9C /* SubdivisionCodeMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubdivisionCodeMigration.swift; sourceTree = "<group>"; };
+		986C630D8631DFD12CA38D55 /* CityVisitDetectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityVisitDetectionTests.swift; sourceTree = "<group>"; };
+		99464F8D00CAD45D5DCCDEB1 /* VisitedDateBackfill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitedDateBackfill.swift; sourceTree = "<group>"; };
+		9A035AB6E594E1230315B902 /* NamedRegion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NamedRegion.swift; sourceTree = "<group>"; };
 		9B5522A9420FECA14830C77E /* AccessibilityHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityHelpers.swift; sourceTree = "<group>"; };
 		9BE851446F78B3135E10C7E8 /* th */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = th; path = th.lproj/Localizable.strings; sourceTree = "<group>"; };
 		9BF3F1E2DA7FE7DF42D07D4C /* ImportReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportReviewView.swift; sourceTree = "<group>"; };
+		9C587BDCB2E0D7B34030048B /* counties_US-AR.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-AR.json"; sourceTree = "<group>"; };
+		9C5FF346ACEADA70487B4925 /* EarnedMedal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EarnedMedal.swift; sourceTree = "<group>"; };
+		9F73F48D760647E53B73A00F /* counties_US-WI.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-WI.json"; sourceTree = "<group>"; };
+		A2B096436BD5A476CAA7531D /* counties_US-MI.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-MI.json"; sourceTree = "<group>"; };
+		A44FCC78A943F62539E14AA8 /* MedalEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedalEngine.swift; sourceTree = "<group>"; };
 		A8B3E54E512208094F223B2F /* FriendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FriendsView.swift; sourceTree = "<group>"; };
+		A8D2A80C39F4487486B958F3 /* counties_US-GA.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-GA.json"; sourceTree = "<group>"; };
+		AABED1EB82D03DEB064DC742 /* counties_US-IA.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-IA.json"; sourceTree = "<group>"; };
+		AAE16565D32849512D8F1EFF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		AB2916AD982D98F36E2771C9 /* KR_states.geojson */ = {isa = PBXFileReference; path = KR_states.geojson; sourceTree = "<group>"; };
+		ACCC78210820BC427022163D /* HomeCountryInference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeCountryInference.swift; sourceTree = "<group>"; };
+		ADD0AD004740350F8E8669EA /* MedalServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedalServiceTests.swift; sourceTree = "<group>"; };
+		AE547688D2CED6A63D1B969B /* MedalDateRebuildTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedalDateRebuildTests.swift; sourceTree = "<group>"; };
+		AEE8879E73A6D404D15DF459 /* PlaybackPacingV2Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackPacingV2Tests.swift; sourceTree = "<group>"; };
 		B09B088F40AFF21277705DE3 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B158F0EB970F4C41CE558AE7 /* NamedRegionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NamedRegionTests.swift; sourceTree = "<group>"; };
 		B15F3550FA460339C3801977 /* MapViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapViewTests.swift; sourceTree = "<group>"; };
+		B3994C4560706D6D86F07B88 /* SamplingPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SamplingPolicyTests.swift; sourceTree = "<group>"; };
+		B7935E30C6E2398306F498F4 /* VisitLogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitLogTests.swift; sourceTree = "<group>"; };
+		B84BA970A3F82BD08D493504 /* ScratchPosterRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScratchPosterRenderer.swift; sourceTree = "<group>"; };
+		B86565601FECD044F0E49CBF /* VisitLogBackfill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitLogBackfill.swift; sourceTree = "<group>"; };
+		BB66ADCA0D294FFC87FB6020 /* counties_US-TX.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-TX.json"; sourceTree = "<group>"; };
+		BBE681C23B64046238336675 /* PlaybackFixRound2Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackFixRound2Tests.swift; sourceTree = "<group>"; };
 		BCE66FBBA472EDCA2693CF11 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		C02980B2E2C95E2AFAE3902A /* PlaybackFlagsHomeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackFlagsHomeTests.swift; sourceTree = "<group>"; };
+		C2FE0B5B7A7F24D5C169A902 /* VisitedDateBackfillTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitedDateBackfillTests.swift; sourceTree = "<group>"; };
 		C4BE30309CDB7497F42092BD /* StateMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateMapView.swift; sourceTree = "<group>"; };
+		C5E02C97F57FE61E442CEA5D /* counties_US-DE.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-DE.json"; sourceTree = "<group>"; };
 		C600AA2164482031DE7D8359 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		C6EFA2D6D4671C03DA3DDC84 /* AdvancedStatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdvancedStatsView.swift; sourceTree = "<group>"; };
+		C7078EB7107CB4DC6183213E /* PlaybackExportCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackExportCenter.swift; sourceTree = "<group>"; };
+		C7C3A8C65F227582CDC29FD8 /* LandmarkArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LandmarkArt.swift; sourceTree = "<group>"; };
+		C86EEE2D52474AAB6B492C00 /* counties_US-VT.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-VT.json"; sourceTree = "<group>"; };
+		CB221F137A863AA91B52BEAE /* VisitPipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitPipelineTests.swift; sourceTree = "<group>"; };
+		CC0D90207361F102F7275D31 /* counties_US-AL.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-AL.json"; sourceTree = "<group>"; };
 		CC935DC4652BFC2C74550DF1 /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pl; path = pl.lproj/Localizable.strings; sourceTree = "<group>"; };
+		CE16D52679345192A7F69CFE /* counties_US-VA.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-VA.json"; sourceTree = "<group>"; };
 		CE5E84846996DB844DE5ED74 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/Localizable.strings; sourceTree = "<group>"; };
 		CE68669DCCF31941AE1D989E /* canadian_provinces.geojson */ = {isa = PBXFileReference; path = canadian_provinces.geojson; sourceTree = "<group>"; };
+		CEF6AC8B2F7ABAAC56187E7A /* CityVisitRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityVisitRecorder.swift; sourceTree = "<group>"; };
+		CF361292DDF6E7DCF84B7CE4 /* LegacyPlaceMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyPlaceMigration.swift; sourceTree = "<group>"; };
+		D0811CFB913724CFC43334C7 /* VisitDetection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitDetection.swift; sourceTree = "<group>"; };
+		D195B3088EFEE10B00CFB494 /* PhotoImportSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoImportSummaryTests.swift; sourceTree = "<group>"; };
+		D23F02D416BFBF792D9C7F1E /* ScratchPosterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScratchPosterView.swift; sourceTree = "<group>"; };
+		D25972F0871EC4400367AD06 /* counties_US-ID.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-ID.json"; sourceTree = "<group>"; };
 		D4478F2169F6AC14D7D38B5A /* SplashScreenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashScreenView.swift; sourceTree = "<group>"; };
+		D5CD83356B6119075CB8E7E2 /* PlaybackRound5Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackRound5Tests.swift; sourceTree = "<group>"; };
 		D5E8AA12D2EA00A4E45DA26D /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
+		D7A6CED4870A58948DBA3ED7 /* CitiesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CitiesView.swift; sourceTree = "<group>"; };
+		D7B6447B6DCA87E9773B24A5 /* cities_gazetteer.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = cities_gazetteer.json; sourceTree = "<group>"; };
 		D7B6FCAE5BB2389A9B16FEC3 /* BE_states.geojson */ = {isa = PBXFileReference; path = BE_states.geojson; sourceTree = "<group>"; };
 		D7E45F4BC92E66E12537EA76 /* PhotoImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoImportView.swift; sourceTree = "<group>"; };
+		D974C1540F6CA2537930849C /* medals.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = medals.json; sourceTree = "<group>"; };
 		D9CDC446D55ECB906110641A /* AccountResetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountResetTests.swift; sourceTree = "<group>"; };
-		DB6BB3AFCF75148699139D3B /* PosterGeneratorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PosterGeneratorView.swift; sourceTree = "<group>"; };
+		DA605AA1B17B2D68F4576B40 /* VisitLogBackfillTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitLogBackfillTests.swift; sourceTree = "<group>"; };
+		DAC69279DBB278CCDC418007 /* CityGazetteer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityGazetteer.swift; sourceTree = "<group>"; };
 		DC248E8454266809B5FFE790 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		DC2B4011A28E91453562469C /* FootprintWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = FootprintWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		DC5C813E4F4C1135E93952A5 /* FootprintWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FootprintWidget.swift; sourceTree = "<group>"; };
+		DC62B6BF70B0F6FBB3659252 /* counties_US-MT.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-MT.json"; sourceTree = "<group>"; };
+		DCB2E1C5DA27C5CFF04429E1 /* PlaybackExportActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackExportActivity.swift; sourceTree = "<group>"; };
 		DE7EC785890217FE1AA98051 /* RU_states.geojson */ = {isa = PBXFileReference; path = RU_states.geojson; sourceTree = "<group>"; };
+		E10104241E75E32BEE7D9F0E /* PlaybackPreroll.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackPreroll.swift; sourceTree = "<group>"; };
+		E1D0E1CE2C8AED5F88AB966B /* MedalService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedalService.swift; sourceTree = "<group>"; };
+		E1E47BF34E679F4A8B328748 /* counties_US-OK.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-OK.json"; sourceTree = "<group>"; };
 		E324A3D06BC5AC2506E4759B /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		E3E5D3E1B14F70B1D47B6B80 /* LegacyPlaceMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyPlaceMigrationTests.swift; sourceTree = "<group>"; };
+		E67B29A63C601BE3C2B86262 /* AuthSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthSessionTests.swift; sourceTree = "<group>"; };
+		E7A86D4AAE8DFDB33E4831A7 /* VisitLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitLog.swift; sourceTree = "<group>"; };
 		E8F1756B397B5937509FD5E9 /* countries.geojson */ = {isa = PBXFileReference; path = countries.geojson; sourceTree = "<group>"; };
 		E932C1AD6A3DDC3A28CC7B8C /* Localizable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localizable.swift; sourceTree = "<group>"; };
+		E9C6D57B8BE686F76590F90C /* AuthSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthSession.swift; sourceTree = "<group>"; };
+		EA908B8EEE7233F6D36E201F /* medal_fixture_history.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = medal_fixture_history.json; sourceTree = "<group>"; };
 		EAB1F275FFC3CD50B03BCF2F /* PhotoGalleryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoGalleryView.swift; sourceTree = "<group>"; };
+		EBAE24823A6ECA868B73D8E6 /* counties_US-FL.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-FL.json"; sourceTree = "<group>"; };
+		EC67F8BEFB8D1FAFF405A951 /* CityVisitPipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityVisitPipelineTests.swift; sourceTree = "<group>"; };
+		ECB7F282DD1E4B72BCDA0F24 /* counties_US-WA.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-WA.json"; sourceTree = "<group>"; };
+		ED4F8B93502DDFE1E7DA8497 /* CityGazetteerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityGazetteerTests.swift; sourceTree = "<group>"; };
+		ED521F7B39836CE1ECCAAD8A /* BackgroundTaskLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundTaskLaunch.swift; sourceTree = "<group>"; };
+		EF871453D468AE133CA3DE51 /* counties_US-MN.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-MN.json"; sourceTree = "<group>"; };
 		F2F3A12B9407F1DD0BBACFB7 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/Localizable.strings; sourceTree = "<group>"; };
+		F37EC2771E01A63FCC67DCF2 /* AuthManagerSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthManagerSessionTests.swift; sourceTree = "<group>"; };
+		F38784B3178387AA9B80B966 /* counties_US-WV.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-WV.json"; sourceTree = "<group>"; };
+		F41F799E349154EFB813EA4C /* CountyData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CountyData.swift; sourceTree = "<group>"; };
 		F5D65959B9D51819794EFBB8 /* TokenRefreshTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenRefreshTests.swift; sourceTree = "<group>"; };
 		F77B77706A1622EA6FF7F3AB /* CountryMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CountryMapView.swift; sourceTree = "<group>"; };
-		F784BFCAD6DF19C104C92BF0 /* VisitDetectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitDetectionTests.swift; sourceTree = "<group>"; };
+		F814F46676A6A46B046C5C87 /* counties_US-NM.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-NM.json"; sourceTree = "<group>"; };
 		FA7A0526F8242351189CA5C4 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/Localizable.strings; sourceTree = "<group>"; };
 		FB79DD0340AC874AC75A998D /* GeographicData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeographicData.swift; sourceTree = "<group>"; };
+		FCD7ADA0E34E5A48210D0F48 /* MedalsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedalsView.swift; sourceTree = "<group>"; };
+		FD2DB0B091550BC786C0ADB5 /* counties_US-UT.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "counties_US-UT.json"; sourceTree = "<group>"; };
+		FFC4CBCF78487BB842BC10CD /* PlaybackRound4Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackRound4Tests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -260,6 +555,7 @@
 			files = (
 				99F94CF157C58D32FF5A67D5 /* FirebaseAnalytics in Frameworks */,
 				5A16710670AB9DD80CF11CCB /* FirebaseCrashlytics in Frameworks */,
+				325B2ECA2E15DFFFA1E228F5 /* Sentry in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -277,7 +573,7 @@
 		0FFA9B25ECD9344749E1AE39 /* Data */ = {
 			isa = PBXGroup;
 			children = (
-				1B984A56E6AC1716B0A5B7E1 /* CityCollections.swift */,
+				6E29AB1E4E226FB16BAB0131 /* CityCollections.swift */,
 				FB79DD0340AC874AC75A998D /* GeographicData.swift */,
 			);
 			path = Data;
@@ -301,12 +597,35 @@
 			path = Import;
 			sourceTree = "<group>";
 		};
+		2EF195552B8902DEDFEDDE3F /* Medals */ = {
+			isa = PBXGroup;
+			children = (
+				7A68EC06568F21D535BE7ED9 /* CityMatcher+Medals.swift */,
+				403718BC1052A6B2E06F1C0E /* MedalCatalog.swift */,
+				A44FCC78A943F62539E14AA8 /* MedalEngine.swift */,
+			);
+			path = Medals;
+			sourceTree = "<group>";
+		};
 		3655264F980A5B4600D7A110 /* Map */ = {
 			isa = PBXGroup;
 			children = (
 				F77B77706A1622EA6FF7F3AB /* CountryMapView.swift */,
+				3A2708383F5D175BAB696AE2 /* CountyViews.swift */,
 				70A9464E97E44DCD324EB7F8 /* GeoJSONParser.swift */,
+				C7C3A8C65F227582CDC29FD8 /* LandmarkArt.swift */,
+				8D689DB1327E7837B47C9511 /* LandmarkCatalog.swift */,
+				1374AA00B758B8AF8083432E /* PlaybackExport.swift */,
+				DCB2E1C5DA27C5CFF04429E1 /* PlaybackExportActivity.swift */,
+				C7078EB7107CB4DC6183213E /* PlaybackExportCenter.swift */,
+				902BC6ECEB9F7EEA4569D95A /* PlaybackExportJob.swift */,
+				9328EA53813519214AB479DD /* PlaybackExportView.swift */,
+				2B72CDA4A6416EC337D6B935 /* PlaybackFrameCache.swift */,
+				16F856B9C2FCB44F06536F30 /* PlaybackPacing.swift */,
+				E10104241E75E32BEE7D9F0E /* PlaybackPreroll.swift */,
+				0E08EAD8FE35DA94CC32033B /* PlaybackVideoExporter.swift */,
 				C4BE30309CDB7497F42092BD /* StateMapView.swift */,
+				3B17D9FAD6229AA65B05CF6F /* TimelinePlayback.swift */,
 				23A8F0E817FAB1819BC8F0E6 /* TimelinePlaybackView.swift */,
 			);
 			path = Map;
@@ -319,16 +638,26 @@
 				0C4E1A64A7722E32CCA5A978 /* APIClient.swift */,
 				E324A3D06BC5AC2506E4759B /* AppSettings.swift */,
 				11E07153F5CDFA5F55C0487C /* AuthManager.swift */,
+				E9C6D57B8BE686F76590F90C /* AuthSession.swift */,
+				ED521F7B39836CE1ECCAAD8A /* BackgroundTaskLaunch.swift */,
+				181EB00F2BBC0C73F5E4F918 /* CityVisitBackfill.swift */,
+				3F06B89B887D1D68392D59D7 /* CrashTracking.swift */,
 				3D816ABE4E00F4419CA68B4C /* GeoLocationMatcher.swift */,
-				35E567E765765F4A6887ACF6 /* LegacyPlaceMigration.swift */,
+				ACCC78210820BC427022163D /* HomeCountryInference.swift */,
+				CF361292DDF6E7DCF84B7CE4 /* LegacyPlaceMigration.swift */,
 				896C77DE8D4AF78A38A19072 /* LocationManager.swift */,
+				E1D0E1CE2C8AED5F88AB966B /* MedalService.swift */,
 				1E8E48046E7E99816692FE3B /* OnThisDayService.swift */,
 				4B441D5627284D09C789D5A5 /* PhotoImportManager.swift */,
 				5310B087269E2425049568DA /* PushNotificationManager.swift */,
+				6BCEDE97CE605E1D35F27051 /* RouteDiagnostics.swift */,
+				971B729E684A72E971139D9C /* SubdivisionCodeMigration.swift */,
 				2188CD92D5369E26F73572A1 /* SyncManager.swift */,
 				C277C3CE88C70795D3B03E94 /* CloudKitMirrorTransport.swift */,
 				D55BA549C080AF84F8A80AB8 /* CloudMirror.swift */,
 				04347B07695623B95E1A2986 /* CloudMirrorRecord.swift */,
+				99464F8D00CAD45D5DCCDEB1 /* VisitedDateBackfill.swift */,
+				B86565601FECD044F0E49CBF /* VisitLogBackfill.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -347,6 +676,7 @@
 				01AE3CDA04E51779ABA5502B /* AR_states.geojson */,
 				D7B6FCAE5BB2389A9B16FEC3 /* BE_states.geojson */,
 				CE68669DCCF31941AE1D989E /* canadian_provinces.geojson */,
+				D7B6447B6DCA87E9773B24A5 /* cities_gazetteer.json */,
 				E8F1756B397B5937509FD5E9 /* countries.geojson */,
 				663EE1FA3A86A62EF60C0174 /* ES_states.geojson */,
 				073F04FBCC26BAFEE087E825 /* FR_states.geojson */,
@@ -354,6 +684,7 @@
 				03DA709513064DD651E7EFD9 /* IT_states.geojson */,
 				402281F748E3B204BABDD824 /* JP_states.geojson */,
 				AB2916AD982D98F36E2771C9 /* KR_states.geojson */,
+				2756A00A6E46E7C5F958DE13 /* named_regions.json */,
 				4C1A4A4234DF0AC33F9927E7 /* NL_states.geojson */,
 				3EF9885B3503717799261D95 /* NO_states.geojson */,
 				DE7EC785890217FE1AA98051 /* RU_states.geojson */,
@@ -361,6 +692,7 @@
 				4BD49E051098C660A03F947F /* world_cities.json */,
 				8B9A63BC1F1445E87FA6C9E9 /* world_landmarks.json */,
 				240284E4FB6CDE7F2AD2AFB2 /* world_states.json */,
+				D84F1697461B61D67356F7E5 /* counties */,
 			);
 			path = GeoData;
 			sourceTree = "<group>";
@@ -380,8 +712,21 @@
 				FB7E7A2A8DB3B0E7FE1B7A8F /* Footprint */,
 				DB8743D86571D9B8A313D93A /* FootprintTests */,
 				D79AD4FCD737A44FCE42B824 /* FootprintUITests */,
+				6CA0FDC8554CDD38F579B91D /* FootprintWidget */,
 				839FC1570ED503A6E2F1D762 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		6CA0FDC8554CDD38F579B91D /* FootprintWidget */ = {
+			isa = PBXGroup;
+			children = (
+				92496A42245184FA06307957 /* FootprintWidget.entitlements */,
+				DC5C813E4F4C1135E93952A5 /* FootprintWidget.swift */,
+				28D67F159CA9124FD50A4CAE /* FootprintWidgetBundle.swift */,
+				AAE16565D32849512D8F1EFF /* Info.plist */,
+				8EE519B78A2299F5BE5FDFE6 /* PlaybackExportLiveActivity.swift */,
+			);
+			path = FootprintWidget;
 			sourceTree = "<group>";
 		};
 		707A6F23B55630CF5B65CD37 /* Onboarding */ = {
@@ -398,6 +743,7 @@
 				7D047C8302CC055C227ABAB2 /* Footprint.app */,
 				6A73E28077D81516EF0985B4 /* FootprintTests.xctest */,
 				590D570A7A264C744ACA9CB5 /* FootprintUITests.xctest */,
+				DC2B4011A28E91453562469C /* FootprintWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -405,10 +751,12 @@
 		8ED1C0159534A0CB2D199ED8 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				9C5FF346ACEADA70487B4925 /* EarnedMedal.swift */,
+				9A035AB6E594E1230315B902 /* NamedRegion.swift */,
 				71CC328A7CE5F116507B20DF /* PhotoLocation.swift */,
 				9569159395E2601F17F83C4C /* Statistics.swift */,
 				16A790782FCA451412D6B1EA /* VisitedPlace.swift */,
-				5E9662BE28F93CB2BD8C4D06 /* VisitEvidence.swift */,
+				1D8E3CF76E7E668B4BCE4F1F /* VisitEvidence.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -447,9 +795,25 @@
 			children = (
 				5F35A36798976C4BE0D62201 /* INTERNATIONALIZATION_GUIDE.md */,
 				D6163DC6157D9D26244D20A4 /* Localizable.strings */,
+				D974C1540F6CA2537930849C /* medals.json */,
 				49DED6D21011481B2CCA1C44 /* GeoData */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		C640B3C9CD5E70B102BAFB0A /* Pipeline */ = {
+			isa = PBXGroup;
+			children = (
+				DAC69279DBB278CCDC418007 /* CityGazetteer.swift */,
+				4DB31EF7303CAEE0C6DE3F67 /* CityVisitDetection.swift */,
+				CEF6AC8B2F7ABAAC56187E7A /* CityVisitRecorder.swift */,
+				F41F799E349154EFB813EA4C /* CountyData.swift */,
+				0F3389F9543FEDFCB7448C22 /* SamplingPolicy.swift */,
+				D0811CFB913724CFC43334C7 /* VisitDetection.swift */,
+				E7A86D4AAE8DFDB33E4831A7 /* VisitLog.swift */,
+				19BA4C8B2B3E6C937A5E88CF /* VisitPipeline.swift */,
+			);
+			path = Pipeline;
 			sourceTree = "<group>";
 		};
 		D79AD4FCD737A44FCE42B824 /* FootprintUITests */ = {
@@ -461,57 +825,149 @@
 			path = FootprintUITests;
 			sourceTree = "<group>";
 		};
+		D84F1697461B61D67356F7E5 /* counties */ = {
+			isa = PBXGroup;
+			children = (
+				600F0217E1EBAD66049AA3F9 /* counties_index.json */,
+				832CB4D03B10850935B0B6B7 /* counties_US-AK.json */,
+				CC0D90207361F102F7275D31 /* counties_US-AL.json */,
+				9C587BDCB2E0D7B34030048B /* counties_US-AR.json */,
+				5578A110E92BF755FD589868 /* counties_US-AZ.json */,
+				3315424F0009DA2EFFCC3AB8 /* counties_US-CA.json */,
+				1671CF1B2C38C24255A595DA /* counties_US-CO.json */,
+				6DFACAC600D9E43CA7C0194E /* counties_US-CT.json */,
+				6E975DE0AFE8CE2995DA4026 /* counties_US-DC.json */,
+				C5E02C97F57FE61E442CEA5D /* counties_US-DE.json */,
+				EBAE24823A6ECA868B73D8E6 /* counties_US-FL.json */,
+				A8D2A80C39F4487486B958F3 /* counties_US-GA.json */,
+				7C77703671AD07993B99652A /* counties_US-HI.json */,
+				AABED1EB82D03DEB064DC742 /* counties_US-IA.json */,
+				D25972F0871EC4400367AD06 /* counties_US-ID.json */,
+				48467FD464D14A7A4624C19F /* counties_US-IL.json */,
+				37654666741F8A63C4138709 /* counties_US-IN.json */,
+				673092C8B0C6221ED8F358F7 /* counties_US-KS.json */,
+				267D2B991CAF586ABBE2F137 /* counties_US-KY.json */,
+				6A0516F87C448F0EF8884E9E /* counties_US-LA.json */,
+				5F37C6B03ED173664BB6A423 /* counties_US-MA.json */,
+				3DE53E7C708F9A32348B0434 /* counties_US-MD.json */,
+				430295055E144734492CAF80 /* counties_US-ME.json */,
+				A2B096436BD5A476CAA7531D /* counties_US-MI.json */,
+				EF871453D468AE133CA3DE51 /* counties_US-MN.json */,
+				525CAE893FF48F55431B472D /* counties_US-MO.json */,
+				928267A7F88F65EBD2FC7DD1 /* counties_US-MS.json */,
+				DC62B6BF70B0F6FBB3659252 /* counties_US-MT.json */,
+				304319CC27F080C06487EAB5 /* counties_US-NC.json */,
+				2A2063A749DC58AA8C833511 /* counties_US-ND.json */,
+				6F8895ADD3BB6310B214143A /* counties_US-NE.json */,
+				49FDCB25B988E1A6E72B41C2 /* counties_US-NH.json */,
+				8FEEC7AF54B5454845C28B82 /* counties_US-NJ.json */,
+				F814F46676A6A46B046C5C87 /* counties_US-NM.json */,
+				8871906BFA80D7C45E14898C /* counties_US-NV.json */,
+				332FE9F105A4BC2A06092C2E /* counties_US-NY.json */,
+				297F372A040C2F75F8B9B0DD /* counties_US-OH.json */,
+				E1E47BF34E679F4A8B328748 /* counties_US-OK.json */,
+				5DC32B615BB02DEBF585621D /* counties_US-OR.json */,
+				76E15ECA6D0527ECF3959EC4 /* counties_US-PA.json */,
+				4F3DD6E79F44AA2F7760FB0A /* counties_US-PR.json */,
+				68954071AAD45EDDF77FFFCB /* counties_US-RI.json */,
+				4729911E557F1DACB00AECFC /* counties_US-SC.json */,
+				468043E63E558709C8F9C3BE /* counties_US-SD.json */,
+				4B6C8A83E7677E80923BC1DC /* counties_US-TN.json */,
+				BB66ADCA0D294FFC87FB6020 /* counties_US-TX.json */,
+				FD2DB0B091550BC786C0ADB5 /* counties_US-UT.json */,
+				CE16D52679345192A7F69CFE /* counties_US-VA.json */,
+				C86EEE2D52474AAB6B492C00 /* counties_US-VT.json */,
+				ECB7F282DD1E4B72BCDA0F24 /* counties_US-WA.json */,
+				9F73F48D760647E53B73A00F /* counties_US-WI.json */,
+				F38784B3178387AA9B80B966 /* counties_US-WV.json */,
+				1AA333BCECAAD71A400E7A43 /* counties_US-WY.json */,
+			);
+			path = counties;
+			sourceTree = "<group>";
+		};
 		DB8743D86571D9B8A313D93A /* FootprintTests */ = {
 			isa = PBXGroup;
 			children = (
-				2482CB0CE8C584B65F150489 /* CityCollectionsTests.swift */,
 				D9CDC446D55ECB906110641A /* AccountResetTests.swift */,
 				8BB3A459FA117DC6B0399CF2 /* APIClientTests.swift */,
+				F37EC2771E01A63FCC67DCF2 /* AuthManagerSessionTests.swift */,
+				E67B29A63C601BE3C2B86262 /* AuthSessionTests.swift */,
+				678987E949E3535F8032BA44 /* BackgroundTaskLaunchTests.swift */,
+				3ADB20029EC03D25F90BE918 /* CityCollectionsTests.swift */,
+				ED4F8B93502DDFE1E7DA8497 /* CityGazetteerTests.swift */,
+				0C362959CD9F19A38F022D0B /* CityVisitBackfillTests.swift */,
+				986C630D8631DFD12CA38D55 /* CityVisitDetectionTests.swift */,
+				EC67F8BEFB8D1FAFF405A951 /* CityVisitPipelineTests.swift */,
+				7C83A15AAD7F8E44435D5846 /* CountyDataTests.swift */,
+				89FE31FAE8C467876560710C /* DwellTransitRulesTests.swift */,
 				1E4277758F60A4544446B42D /* FootprintTests.swift */,
 				74B388C29EC8E33A7CFE6587 /* GeographicDataTests.swift */,
 				3E2F5F601FD2C9BEA04178E5 /* GeoJSONParserTests.swift */,
-				28A4A539828A9A5D0F911A32 /* LegacyPlaceMigrationTests.swift */,
+				70004F63D3A7BD794C1D222C /* LandmarkCatalogTests.swift */,
+				7828572F31D6EE02A75C37E9 /* LandmarksRound2Tests.swift */,
+				E3E5D3E1B14F70B1D47B6B80 /* LegacyPlaceMigrationTests.swift */,
 				232160EB290B6A778B8E1598 /* LocalizationTests.swift */,
 				300D531783D5E4F5D7547E61 /* LocationManagerTests.swift */,
 				B15F3550FA460339C3801977 /* MapViewTests.swift */,
+				AE547688D2CED6A63D1B969B /* MedalDateRebuildTests.swift */,
+				752A8C6D7C2C0644F2715A3E /* MedalEngineTests.swift */,
+				ADD0AD004740350F8E8669EA /* MedalServiceTests.swift */,
+				0BA98F850B53CE94452D6AA5 /* NamedRegionAppTests.swift */,
+				B158F0EB970F4C41CE558AE7 /* NamedRegionTests.swift */,
+				D195B3088EFEE10B00CFB494 /* PhotoImportSummaryTests.swift */,
 				1149D39665C92DFFBFB16DC6 /* PhotoImportTests.swift */,
-				3CF398029624D6DEBADB54C3 /* SamplingPolicyTests.swift */,
+				2EB47093DE9A0AAC4E4A8C82 /* PlaybackExportResumeTests.swift */,
+				02CCE7BADF2E8D50E54624C0 /* PlaybackExportTests.swift */,
+				4898240B4166F271078592F4 /* PlaybackFeedbackRoundTests.swift */,
+				BBE681C23B64046238336675 /* PlaybackFixRound2Tests.swift */,
+				C02980B2E2C95E2AFAE3902A /* PlaybackFlagsHomeTests.swift */,
+				8CB66DD416146C80AFDDB6E4 /* PlaybackFollowUp2806Tests.swift */,
+				75A795FE653D5A729EA90216 /* PlaybackPacingTests.swift */,
+				AEE8879E73A6D404D15DF459 /* PlaybackPacingV2Tests.swift */,
+				01CE124B50FEA55A2CA04A68 /* PlaybackPerfReproTests.swift */,
+				695512F5CC7579AA4A01ED1C /* PlaybackPrerollTests.swift */,
+				4223D46D42FBB91D7FC92C15 /* PlaybackRound3Tests.swift */,
+				FFC4CBCF78487BB842BC10CD /* PlaybackRound4Tests.swift */,
+				D5CD83356B6119075CB8E7E2 /* PlaybackRound5Tests.swift */,
+				3D890CCFF089A25A45CD3160 /* RouteDiagnosticsTests.swift */,
+				B3994C4560706D6D86F07B88 /* SamplingPolicyTests.swift */,
+				69EB756A1E3738998EF611A6 /* ScratchPosterTests.swift */,
 				2D0C590CA81C1D3BBC0E60A7 /* StatisticsTests.swift */,
+				26E70CB84F8B66A897D5D69C /* SubdivisionCodeMigrationTests.swift */,
 				50C78AD6C2BFDF458E421F0A /* SyncManagerTests.swift */,
 				2B1DBE631924191FAE9C949D /* CloudMirrorTests.swift */,
+				03E7C223CA2E5D72345BB987 /* TimelinePlaybackTests.swift */,
 				F5D65959B9D51819794EFBB8 /* TokenRefreshTests.swift */,
-				F784BFCAD6DF19C104C92BF0 /* VisitDetectionTests.swift */,
-				5120429E3C2B61408BA5D7FF /* VisitPipelineTests.swift */,
+				4B4BAC6A000CCBFC4FA18FB0 /* VisitDetectionTests.swift */,
+				C2FE0B5B7A7F24D5C169A902 /* VisitedDateBackfillTests.swift */,
+				DA605AA1B17B2D68F4576B40 /* VisitLogBackfillTests.swift */,
+				B7935E30C6E2398306F498F4 /* VisitLogTests.swift */,
+				CB221F137A863AA91B52BEAE /* VisitPipelineTests.swift */,
 				221007570AA4D5B06DC821A6 /* YearInReviewTests.swift */,
+				FF29FDEA3530F4A26251220B /* Fixtures */,
 			);
 			path = FootprintTests;
-			sourceTree = "<group>";
-		};
-		E0CCEDB8300BA6F3BE1D5204 /* Pipeline */ = {
-			isa = PBXGroup;
-			children = (
-				518F6F8A1F382978654FFC75 /* SamplingPolicy.swift */,
-				6BC6ADB461ACD21EE197A7CC /* VisitDetection.swift */,
-				610DADE0C5CCD395708EEAE8 /* VisitPipeline.swift */,
-			);
-			path = Pipeline;
 			sourceTree = "<group>";
 		};
 		E138436DDF7200DD00019623 /* Views */ = {
 			isa = PBXGroup;
 			children = (
-				FA9E6F35ADCAC49485999780 /* CitiesView.swift */,
 				3FCF981354B215AB7A5DA685 /* AccessibleMapSummary.swift */,
 				C6EFA2D6D4671C03DA3DDC84 /* AdvancedStatsView.swift */,
+				D7A6CED4870A58948DBA3ED7 /* CitiesView.swift */,
 				5E42A0201CE122DAEE8A5C44 /* CountryMemoriesView.swift */,
+				93E25CC1ADD42A3ACD3C20F0 /* HomeCountryPickerView.swift */,
+				FCD7ADA0E34E5A48210D0F48 /* MedalsView.swift */,
 				0EEC96368CB898E05C1BD5C6 /* MemoriesView.swift */,
 				7F6AB0D575138E4E8E38224F /* OnThisDayCardView.swift */,
 				EAB1F275FFC3CD50B03BCF2F /* PhotoGalleryView.swift */,
 				D7E45F4BC92E66E12537EA76 /* PhotoImportView.swift */,
-				DB6BB3AFCF75148699139D3B /* PosterGeneratorView.swift */,
+				24F311801AB6EED49DEAC8F3 /* RegionsView.swift */,
+				0743FD858C4DDDE6729EF296 /* ScratchPoster.swift */,
+				B84BA970A3F82BD08D493504 /* ScratchPosterRenderer.swift */,
+				D23F02D416BFBF792D9C7F1E /* ScratchPosterView.swift */,
 				898C3738D8B8F9881B3B3722 /* ShareCardView.swift */,
 				D4478F2169F6AC14D7D38B5A /* SplashScreenView.swift */,
-				82A43D96B1E4551EB07B927A /* WorldMapExportView.swift */,
 				4A9D68B88B16773DCB9CBA57 /* YearInReviewView.swift */,
 			);
 			path = Views;
@@ -533,9 +989,10 @@
 				131236A58FDA641860DF0086 /* Generated */,
 				2C16E37D35E1AB171CD46F91 /* Import */,
 				3655264F980A5B4600D7A110 /* Map */,
+				2EF195552B8902DEDFEDDE3F /* Medals */,
 				8ED1C0159534A0CB2D199ED8 /* Models */,
 				707A6F23B55630CF5B65CD37 /* Onboarding */,
-				E0CCEDB8300BA6F3BE1D5204 /* Pipeline */,
+				C640B3C9CD5E70B102BAFB0A /* Pipeline */,
 				C2E816A4C0960E58858739C9 /* Resources */,
 				365B42263DF447F191FCE1CB /* Services */,
 				AC529986543D6D4FF02F6442 /* Utilities */,
@@ -544,9 +1001,34 @@
 			path = Footprint;
 			sourceTree = "<group>";
 		};
+		FF29FDEA3530F4A26251220B /* Fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				EA908B8EEE7233F6D36E201F /* medal_fixture_history.json */,
+			);
+			path = Fixtures;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		18055D240AE57AB7C9C5DCBA /* FootprintWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 27395097B66D3067C7539BA3 /* Build configuration list for PBXNativeTarget "FootprintWidget" */;
+			buildPhases = (
+				A1D9CA855E3ABE8623F31287 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FootprintWidget;
+			packageProductDependencies = (
+			);
+			productName = FootprintWidget;
+			productReference = DC2B4011A28E91453562469C /* FootprintWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		20280EB10EA6E78CF46034E5 /* FootprintUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 19D5E6C94A9A3905268B11E4 /* Build configuration list for PBXNativeTarget "FootprintUITests" */;
@@ -572,16 +1054,19 @@
 				8B7DB797A4E596F0F742D508 /* Sources */,
 				EB1F6A1625D99D9183F12BEE /* Resources */,
 				97A1627B5DE64DFADF7FAB38 /* Frameworks */,
+				1DAE211FDD01F0F0679C831E /* Embed Foundation Extensions */,
 				75CB433CA122AED5E7169104 /* Upload dSYMs to Crashlytics */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				49CE70B710D4C970D0C91D58 /* PBXTargetDependency */,
 			);
 			name = Footprint;
 			packageProductDependencies = (
 				C5BB874552AF07620E00486D /* FirebaseAnalytics */,
 				3BA5DD579850DE4CFE7A6577 /* FirebaseCrashlytics */,
+				9940263DE2130C4145AA935E /* Sentry */,
 			);
 			productName = Footprint;
 			productReference = 7D047C8302CC055C227ABAB2 /* Footprint.app */;
@@ -592,6 +1077,7 @@
 			buildConfigurationList = 5DB5940E6DF1728524ECB5F4 /* Build configuration list for PBXNativeTarget "FootprintTests" */;
 			buildPhases = (
 				615933F228164CC1642BD351 /* Sources */,
+				585C155A0FA939E8C4554DA5 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -614,6 +1100,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 2600;
 				TargetAttributes = {
+					18055D240AE57AB7C9C5DCBA = {
+						DevelopmentTeam = N324UX8D9M;
+						ProvisioningStyle = Automatic;
+					};
 					20280EB10EA6E78CF46034E5 = {
 						DevelopmentTeam = N324UX8D9M;
 						TestTargetID = 875A6FEFF1E0AF26ABF6F3BD;
@@ -658,6 +1148,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				9867F72FA423440EB50FA0A5 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				A18A251EE95CB0A491F0DE8B /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
 			);
 			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
@@ -666,11 +1157,20 @@
 				875A6FEFF1E0AF26ABF6F3BD /* Footprint */,
 				DA0BDDA9DC1BA2D00EBBAB96 /* FootprintTests */,
 				20280EB10EA6E78CF46034E5 /* FootprintUITests */,
+				18055D240AE57AB7C9C5DCBA /* FootprintWidget */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		585C155A0FA939E8C4554DA5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				26D8A4E150D83E396925FF1B /* medal_fixture_history.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EB1F6A1625D99D9183F12BEE /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -692,7 +1192,63 @@
 				150A55D6DD7CC4941B818BDD /* NO_states.geojson in Resources */,
 				A95D597E70AB4BCDED45BA2E /* RU_states.geojson in Resources */,
 				473B2873036A2DFFA76C637A /* canadian_provinces.geojson in Resources */,
+				4CE3341889F957462D4F1BE8 /* cities_gazetteer.json in Resources */,
+				C83CDC4A795C99AF4DA70E2D /* counties_US-AK.json in Resources */,
+				2C41AF731F9871FF4862554A /* counties_US-AL.json in Resources */,
+				CCC3624055CC077927FDBEAB /* counties_US-AR.json in Resources */,
+				2C34FEC1A7E38D596E5DDACC /* counties_US-AZ.json in Resources */,
+				34AEDA0349C20BCB02C7211F /* counties_US-CA.json in Resources */,
+				C5728E7B488A93AF8AEA88AF /* counties_US-CO.json in Resources */,
+				F246C29A8B482EA757C3235B /* counties_US-CT.json in Resources */,
+				7B14904BCCCAFF3E1B7BE721 /* counties_US-DC.json in Resources */,
+				968A14E1E688C6759AD0BDFF /* counties_US-DE.json in Resources */,
+				D2B04E081E70A82F9C69F2DF /* counties_US-FL.json in Resources */,
+				CBD8E72300887ECC52083F20 /* counties_US-GA.json in Resources */,
+				E3BAA6F57A11CA2F1870E286 /* counties_US-HI.json in Resources */,
+				EA975296CED09D90CFA0096A /* counties_US-IA.json in Resources */,
+				E200FC10E782088616BF968B /* counties_US-ID.json in Resources */,
+				0D4AF189EE3A8EC0905E7C25 /* counties_US-IL.json in Resources */,
+				33DE121EEEE275DD9136950D /* counties_US-IN.json in Resources */,
+				47DC9D51D78BBE05E1386FA7 /* counties_US-KS.json in Resources */,
+				4C9853BECE5903D5B9D03A7C /* counties_US-KY.json in Resources */,
+				A42F34B1341A879D90B9715F /* counties_US-LA.json in Resources */,
+				FB814F29AC7DEA7459386BF7 /* counties_US-MA.json in Resources */,
+				86C71FDF256AED6B7C7BBEDD /* counties_US-MD.json in Resources */,
+				F0F760E0185A83D98702F551 /* counties_US-ME.json in Resources */,
+				F37E163C4D3379221773C613 /* counties_US-MI.json in Resources */,
+				EA3D299BDC9A2C168B8E82B6 /* counties_US-MN.json in Resources */,
+				7ADF0D9881C3C1916A9C7D16 /* counties_US-MO.json in Resources */,
+				8DEFA39AE083735B073707A8 /* counties_US-MS.json in Resources */,
+				1137DDF1ADFE254367A591E0 /* counties_US-MT.json in Resources */,
+				5303CB752E3EF56F4712FE1C /* counties_US-NC.json in Resources */,
+				245A6FDAF9E7318F0A4D1318 /* counties_US-ND.json in Resources */,
+				518B61EFB86FFABC2807CE30 /* counties_US-NE.json in Resources */,
+				E5E98CAD4638C916873777C1 /* counties_US-NH.json in Resources */,
+				B5DC4089B69B630ABA19264F /* counties_US-NJ.json in Resources */,
+				EE30E9F44446345B72EFDDA0 /* counties_US-NM.json in Resources */,
+				3BB1CDCAE317A7C9764E01D8 /* counties_US-NV.json in Resources */,
+				FF3E64F00637EBBDF7F1F3EB /* counties_US-NY.json in Resources */,
+				43E28CB4801C7476EC2DE180 /* counties_US-OH.json in Resources */,
+				DAFEC999C090B12CE97ECB7D /* counties_US-OK.json in Resources */,
+				5A0911AC7A7A90650F422A56 /* counties_US-OR.json in Resources */,
+				E526CB4B1E629A24FCA200AB /* counties_US-PA.json in Resources */,
+				4E18AE95CCB25264E1990F68 /* counties_US-PR.json in Resources */,
+				26FC5B85E9E273FEA3571C5F /* counties_US-RI.json in Resources */,
+				A899D6BE498A89C0A9F2C8D4 /* counties_US-SC.json in Resources */,
+				CC2A253766080973481E6864 /* counties_US-SD.json in Resources */,
+				08FD0D87502B7D4029B14ECB /* counties_US-TN.json in Resources */,
+				7F530A8FE1CF467897B4561E /* counties_US-TX.json in Resources */,
+				B7FAC72C8EF51F057A98315B /* counties_US-UT.json in Resources */,
+				F0C4B66D637AD5A3E423DEFA /* counties_US-VA.json in Resources */,
+				101FBC787B9B6E9C14D9EFB5 /* counties_US-VT.json in Resources */,
+				8ADBC43869940F36AD10CBF4 /* counties_US-WA.json in Resources */,
+				496C576CB055FBB4C9672EE5 /* counties_US-WI.json in Resources */,
+				F5F11F4FE47CCA053C1D078D /* counties_US-WV.json in Resources */,
+				0A01296FE21871BC8F49BC00 /* counties_US-WY.json in Resources */,
+				AF62EFC0C6B8AF9668BF7C16 /* counties_index.json in Resources */,
 				C4E04A132F22BB4932A0B08E /* countries.geojson in Resources */,
+				621F02519B0CFA0248513242 /* medals.json in Resources */,
+				A5FB9F7B8EF203913C9812B9 /* named_regions.json in Resources */,
 				95BCA5E470BA11DE06F05A48 /* us_states.geojson in Resources */,
 				69E4C8940FBE02C8B84DBBB6 /* world_cities.json in Resources */,
 				E14D1665D514EB59C701E6E4 /* world_landmarks.json in Resources */,
@@ -742,24 +1298,61 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				63EA3752B57CB860C6284400 /* CityCollectionsTests.swift in Sources */,
 				F8F0D0F741001DB122F501F8 /* APIClientTests.swift in Sources */,
 				5F449139C76D4012C45EA352 /* AccountResetTests.swift in Sources */,
+				AA2685FB6E567FF812198F34 /* AuthManagerSessionTests.swift in Sources */,
+				172098B855A1C53C79B82A3A /* AuthSessionTests.swift in Sources */,
+				009A20B7A3DB8D73C8B59FB4 /* BackgroundTaskLaunchTests.swift in Sources */,
+				9BD39EA189D728CD3AFF642B /* CityCollectionsTests.swift in Sources */,
+				78EC5F1246E841CD0C1D815B /* CityGazetteerTests.swift in Sources */,
+				D67ED5EB886AF7247FA5025C /* CityVisitBackfillTests.swift in Sources */,
+				264B379DD464283C05C59BC8 /* CityVisitDetectionTests.swift in Sources */,
+				BD479826CE6932DE40F024B0 /* CityVisitPipelineTests.swift in Sources */,
+				4E16609B7E30669E3FF70D52 /* CountyDataTests.swift in Sources */,
+				E90B5DA8B5A050C96F2E4FB7 /* DwellTransitRulesTests.swift in Sources */,
 				587DC996DD345157E8ADF8D4 /* FootprintTests.swift in Sources */,
 				C584CE8BE7F2B76E49F8FDF6 /* GeoJSONParserTests.swift in Sources */,
 				3EFF51BB5197358A4405D7D3 /* GeographicDataTests.swift in Sources */,
-				D0638A5F50850958DC54537B /* LegacyPlaceMigrationTests.swift in Sources */,
+				2C35D184DB63A28BE82D4D23 /* LandmarkCatalogTests.swift in Sources */,
+				119368E93208613D1DC4CDC0 /* LandmarksRound2Tests.swift in Sources */,
+				8683BDA2B0E947F8BD310FD6 /* LegacyPlaceMigrationTests.swift in Sources */,
 				5CEF0A22F5A1F7DE0B603437 /* LocalizationTests.swift in Sources */,
 				BE9E4C9207CCD7D9CCD95336 /* LocationManagerTests.swift in Sources */,
 				8233A95DFCB1DAE0FA2CEDD8 /* MapViewTests.swift in Sources */,
+				CDB99EC9FDFE61D64219736E /* MedalDateRebuildTests.swift in Sources */,
+				FCE615276626992B5B57AE44 /* MedalEngineTests.swift in Sources */,
+				5132C99DDC014453C1D018DF /* MedalServiceTests.swift in Sources */,
+				24D3579697970762A05168F1 /* NamedRegionAppTests.swift in Sources */,
+				9B0B0B65865ACD3EB6FB8E95 /* NamedRegionTests.swift in Sources */,
+				A8BD507655190A1AB5BCF376 /* PhotoImportSummaryTests.swift in Sources */,
 				FE94CEE6A3849E4672F38897 /* PhotoImportTests.swift in Sources */,
-				2380ECFDA64406A97C13EBC5 /* SamplingPolicyTests.swift in Sources */,
+				D152FD952D2956ACA34F4687 /* PlaybackExportResumeTests.swift in Sources */,
+				6D0C691B5F1937E8CD9AC3E0 /* PlaybackExportTests.swift in Sources */,
+				8B9541D5498A1EB40A0F7716 /* PlaybackFeedbackRoundTests.swift in Sources */,
+				93B464860C63E5A042FACF17 /* PlaybackFixRound2Tests.swift in Sources */,
+				A5EEBC67C0738AA083A4614D /* PlaybackFlagsHomeTests.swift in Sources */,
+				F157EF0E1F0B5A459CE8DB2B /* PlaybackFollowUp2806Tests.swift in Sources */,
+				B8B9645B5BB4A375B0B70458 /* PlaybackPacingTests.swift in Sources */,
+				B9B38F9025C00206DB34B02B /* PlaybackPacingV2Tests.swift in Sources */,
+				4E6EF4713EC126B21E13776B /* PlaybackPerfReproTests.swift in Sources */,
+				14F5895D0A0AE5DCE26BC246 /* PlaybackPrerollTests.swift in Sources */,
+				DD022ED6E99505C0750CCF49 /* PlaybackRound3Tests.swift in Sources */,
+				CBB27FD1D6D011675A408289 /* PlaybackRound4Tests.swift in Sources */,
+				329FAADA1D0B1F8D97A3C33C /* PlaybackRound5Tests.swift in Sources */,
+				A0F83F02FB19712D1C1A62A0 /* RouteDiagnosticsTests.swift in Sources */,
+				EE20F14272162F1DDD3745C2 /* SamplingPolicyTests.swift in Sources */,
+				8DB7F0DF5BD62720A52AA3E6 /* ScratchPosterTests.swift in Sources */,
 				A0DA5719B97394A294D6B249 /* StatisticsTests.swift in Sources */,
+				FF4F4009594E49CD62F9BF4E /* SubdivisionCodeMigrationTests.swift in Sources */,
 				0737BB1F9D86379154F9D0A4 /* SyncManagerTests.swift in Sources */,
 				D44FEDF8663F350CA9E533A4 /* CloudMirrorTests.swift in Sources */,
+				3C770EB9111BED3A7A59F6BF /* TimelinePlaybackTests.swift in Sources */,
 				D2026A33178015955D82632C /* TokenRefreshTests.swift in Sources */,
-				5AC2B791F468D8C5A32301AF /* VisitDetectionTests.swift in Sources */,
-				C10044D6E4EAD3F08D538A8C /* VisitPipelineTests.swift in Sources */,
+				48D7378738714540DFFB8A27 /* VisitDetectionTests.swift in Sources */,
+				20A6A46AB241410C939CF4BB /* VisitLogBackfillTests.swift in Sources */,
+				1AF7C6E1C2EE8058807901C7 /* VisitLogTests.swift in Sources */,
+				B5E349A993226CEDA3CB12D4 /* VisitPipelineTests.swift in Sources */,
+				22BA49C3169987E40CBA741E /* VisitedDateBackfillTests.swift in Sources */,
 				45E1FFC622861A9FE5052A7F /* YearInReviewTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -768,8 +1361,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				801E01454D565C1907B971A9 /* CitiesView.swift in Sources */,
-				8C9C6EDB3CCADF88DEE62AE3 /* CityCollections.swift in Sources */,
 				FCB4258CB6E5774DB64EDD3D /* APIClient.swift in Sources */,
 				65EF95ECBDDFBD2549453C51 /* AccessibilityHelpers.swift in Sources */,
 				6A74D0A7AE3BAE28A916D841 /* AccessibleMapSummary.swift in Sources */,
@@ -777,10 +1368,23 @@
 				DAC886209B93ABDE1995D546 /* AnalyticsService.swift in Sources */,
 				F492A622DF45ED5AE201F7C2 /* AppSettings.swift in Sources */,
 				C00294798DCEC7A37B37ED02 /* AuthManager.swift in Sources */,
+				BA340EE379972B1B9FA4FB36 /* AuthSession.swift in Sources */,
+				1F1B18119F29885DDEFEF551 /* BackgroundTaskLaunch.swift in Sources */,
+				1750403E56F2CF3FE4D0B587 /* CitiesView.swift in Sources */,
+				54A4A0910565DBF47217D296 /* CityCollections.swift in Sources */,
+				64381D3DB41C7BEC42663190 /* CityGazetteer.swift in Sources */,
+				CDA47FFB3FA00E5891173840 /* CityMatcher+Medals.swift in Sources */,
+				F30684C8EBCE4009986B62E9 /* CityVisitBackfill.swift in Sources */,
+				FDE702910A0EB01FC1F03FFD /* CityVisitDetection.swift in Sources */,
+				99588B24B93D83900053259B /* CityVisitRecorder.swift in Sources */,
 				4B7C72868FA7C04D9388E1AD /* ContentView.swift in Sources */,
 				4239C1A84745E095920F0371 /* CountryBoundaries.swift in Sources */,
 				1422EE7E2E4EE9BC742FD37F /* CountryMapView.swift in Sources */,
 				9378E7527F8058C8D5F6FC71 /* CountryMemoriesView.swift in Sources */,
+				C4FBB6E4CED306B178DC7BF2 /* CountyData.swift in Sources */,
+				1B1ADAF4982B5F2DFC48F4EA /* CountyViews.swift in Sources */,
+				55FEC5C08962C51B2541CB73 /* CrashTracking.swift in Sources */,
+				18389B4C6361A296765E66B0 /* EarnedMedal.swift in Sources */,
 				2A48BD23E186DF4575ACB843 /* FeedbackView.swift in Sources */,
 				7E9BA923F26087F9A02CC08E /* FootprintApp.swift in Sources */,
 				65840D2D311111A13A0E17C1 /* FriendsView.swift in Sources */,
@@ -788,16 +1392,25 @@
 				2925948BBCFA8DEBC3F1E7E3 /* GeoLocationMatcher.swift in Sources */,
 				C3DA4A92918B7F9FBB3D698E /* GeographicData.swift in Sources */,
 				FC7599600395CD15F293F228 /* GoogleAuthManager.swift in Sources */,
+				732F006393560310D1CA937D /* HomeCountryInference.swift in Sources */,
+				8FF8B51BD0AD4A5B12D3647B /* HomeCountryPickerView.swift in Sources */,
 				3BE5321A01818A7532122666 /* ImportAPI.swift in Sources */,
 				6C2AC21EC0A9FAB8F4B6D6A0 /* ImportReviewView.swift in Sources */,
 				F4019DC5F70C971A1E9F5E49 /* ImportSourcesView.swift in Sources */,
 				773A433151F469273A0F55E4 /* ImportState.swift in Sources */,
 				5C7C9C7B86CEA115D9960682 /* ImportView.swift in Sources */,
-				F9AA5BE7501CFFD02C8C2F95 /* LegacyPlaceMigration.swift in Sources */,
+				63A76666748A3B062BA2E295 /* LandmarkArt.swift in Sources */,
+				307C8799C4B662E180410537 /* LandmarkCatalog.swift in Sources */,
+				15D24AD9562989C17DD4FAF9 /* LegacyPlaceMigration.swift in Sources */,
 				6199D393BC4DF3C98D21923A /* Localizable.swift in Sources */,
 				A1B3EE539616BC6CB2274094 /* LocationManager.swift in Sources */,
 				7337AA73A157A231C4B1C0DC /* Log.swift in Sources */,
+				06776E2B44E3539BD010F74A /* MedalCatalog.swift in Sources */,
+				1E3FDE59D8F92C8CB9543FDC /* MedalEngine.swift in Sources */,
+				69EAFD89FA7560A696EA5F50 /* MedalService.swift in Sources */,
+				334E27CA02106D0F25793185 /* MedalsView.swift in Sources */,
 				53941DA227B4868C955F5D6F /* MemoriesView.swift in Sources */,
+				54E224B434FF1905D5FE3F9F /* NamedRegion.swift in Sources */,
 				B5F565F4F6724EE154B16863 /* OnThisDayCardView.swift in Sources */,
 				CCF7F79FCEDDCE3233DF328C /* OnThisDayService.swift in Sources */,
 				BF8CFECEF4AB1DB1180FE992 /* OnboardingView.swift in Sources */,
@@ -805,25 +1418,53 @@
 				A788E9A469324C79F26E4D6F /* PhotoImportManager.swift in Sources */,
 				6FF6986ABC25EE9C4C0F3AB3 /* PhotoImportView.swift in Sources */,
 				3E947C0513ED39585FAD5731 /* PhotoLocation.swift in Sources */,
-				CCF9B411D1695F8091C4A55E /* PosterGeneratorView.swift in Sources */,
+				0ED8BC7EBC80CC4D5CF2B2F7 /* PlaybackExport.swift in Sources */,
+				433654607104A3666B50A5E3 /* PlaybackExportActivity.swift in Sources */,
+				D854CD66332C5B0CE32A6377 /* PlaybackExportCenter.swift in Sources */,
+				D7160FA57054648EAA0E9F6F /* PlaybackExportJob.swift in Sources */,
+				2DC325306432EA8E0BA5A555 /* PlaybackExportView.swift in Sources */,
+				26F6542728E0BFC3B0F78679 /* PlaybackFrameCache.swift in Sources */,
+				98FFA88792761E3DF5AD8EA2 /* PlaybackPacing.swift in Sources */,
+				00FBFA1659BFF83A432ED755 /* PlaybackPreroll.swift in Sources */,
+				2297780D9AAEF4592AC344C5 /* PlaybackVideoExporter.swift in Sources */,
 				915053CF31ACF098A3E2DF42 /* PushNotificationManager.swift in Sources */,
+				274AD4F9B218D77AA0AB1910 /* RegionsView.swift in Sources */,
+				8103B0E7349255F8D34D8A23 /* RouteDiagnostics.swift in Sources */,
 				54FCC0286410EC9476DC7830 /* SampleDataHelper.swift in Sources */,
-				754645B53A6ED43BB7D97B8C /* SamplingPolicy.swift in Sources */,
+				122764BB970CDCB8D237E930 /* SamplingPolicy.swift in Sources */,
+				937520DBF5B893161E890CC4 /* ScratchPoster.swift in Sources */,
+				CD436E611669EA8557FAF990 /* ScratchPosterRenderer.swift in Sources */,
+				47CFEA9AC000FFF535B9CFE9 /* ScratchPosterView.swift in Sources */,
 				718FE5C14649811F0D79F188 /* ShareCardView.swift in Sources */,
 				CB374866863929EBF05D7000 /* SplashScreenView.swift in Sources */,
 				5CD96E03A42FA7D4620C6F48 /* StateMapView.swift in Sources */,
 				2923FD02B05B1C2F77E5D5A5 /* Statistics.swift in Sources */,
+				B2F10E4559C900C0C6A80D6E /* SubdivisionCodeMigration.swift in Sources */,
 				FAEE1917D2F3D12D3722FA77 /* SyncManager.swift in Sources */,
 				B56768CEADEF4E99AB254623 /* CloudKitMirrorTransport.swift in Sources */,
 				7F51E17C94A82B7090C3EC8F /* CloudMirror.swift in Sources */,
 				0979415BE12C28D118AEE0CA /* CloudMirrorRecord.swift in Sources */,
+				BE31CBDE93639F22576CC0E9 /* TimelinePlayback.swift in Sources */,
 				302790B9FE43D7758F1809A3 /* TimelinePlaybackView.swift in Sources */,
-				D2CC95F8E0CB2CB01D2F89C6 /* VisitDetection.swift in Sources */,
-				2AB5735C210392428501960E /* VisitEvidence.swift in Sources */,
-				F1CB19047FF1034BFF89FB4D /* VisitPipeline.swift in Sources */,
+				AA5F2EE16BE8C45A9F2EEE12 /* VisitDetection.swift in Sources */,
+				F004CA0355CBE6CA4C504FD9 /* VisitEvidence.swift in Sources */,
+				54617D1B27CFA224638CE9B1 /* VisitLog.swift in Sources */,
+				1A3C91FE1662549CC42E519C /* VisitLogBackfill.swift in Sources */,
+				82C35849FD3CE03E1FE62314 /* VisitPipeline.swift in Sources */,
+				A64AC96FCD457A1E3BB5BFB7 /* VisitedDateBackfill.swift in Sources */,
 				7A481CFA80ACF0DEDBF67FEF /* VisitedPlace.swift in Sources */,
-				65B37778D59B7B59A2A89064 /* WorldMapExportView.swift in Sources */,
 				6D82B051FB164BBA2C5F3BC1 /* YearInReviewView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1D9CA855E3ABE8623F31287 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8C8F4EB16A83A390A729855B /* FootprintWidget.swift in Sources */,
+				E8ECCB59651F807B0C4A8AB3 /* FootprintWidgetBundle.swift in Sources */,
+				382F33B0F81916F44DD9D5AE /* PlaybackExportActivity.swift in Sources */,
+				B758112A3ED7B3D835A30531 /* PlaybackExportLiveActivity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -834,6 +1475,11 @@
 			isa = PBXTargetDependency;
 			target = 875A6FEFF1E0AF26ABF6F3BD /* Footprint */;
 			targetProxy = 16B711F2A2856EDDE454F942 /* PBXContainerItemProxy */;
+		};
+		49CE70B710D4C970D0C91D58 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 18055D240AE57AB7C9C5DCBA /* FootprintWidget */;
+			targetProxy = F822F5CEFCA7875D874A76DD /* PBXContainerItemProxy */;
 		};
 		4DD40669788A763A70AC01DF /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -1054,6 +1700,48 @@
 			};
 			name = Release;
 		};
+		A11578A35F2A685575B32B04 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = FootprintWidget/FootprintWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2026111801;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FootprintWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.2.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wouterdevriendt.footprint.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		B8386375ADBD867A2BF4F13C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = FootprintWidget/FootprintWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2026111801;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FootprintWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.2.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wouterdevriendt.footprint.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		BC79EDCBE77D0B2DAF93C160 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1128,6 +1816,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		27395097B66D3067C7539BA3 /* Build configuration list for PBXNativeTarget "FootprintWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B8386375ADBD867A2BF4F13C /* Debug */,
+				A11578A35F2A685575B32B04 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		5DB5940E6DF1728524ECB5F4 /* Build configuration list for PBXNativeTarget "FootprintTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1166,6 +1863,14 @@
 				minimumVersion = 11.0.0;
 			};
 		};
+		A18A251EE95CB0A491F0DE8B /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/getsentry/sentry-cocoa";
+			requirement = {
+				kind = exactVersion;
+				version = 8.58.4;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1173,6 +1878,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 9867F72FA423440EB50FA0A5 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseCrashlytics;
+		};
+		9940263DE2130C4145AA935E /* Sentry */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A18A251EE95CB0A491F0DE8B /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
+			productName = Sentry;
 		};
 		C5BB874552AF07620E00486D /* FirebaseAnalytics */ = {
 			isa = XCSwiftPackageProductDependency;
