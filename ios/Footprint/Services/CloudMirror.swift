@@ -184,6 +184,9 @@ final class CloudMirror {
         guard !records.isEmpty else { return }
         let local = Dictionary(Self.localRecords(in: context).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         for remote in records {
+            // The copy this device last mirrored of a row it has since deleted locally (the
+            // feed echoes this device's own saves): the delete uploads next, nothing restores.
+            if local[remote.name] == nil, state.manifest[remote.name] == remote.fingerprint { continue }
             if CloudMirrorRules.remoteWins(remote, over: local[remote.name]) {
                 switch remote.kind {
                 case .place: Self.applyPlace(remote, in: context)
