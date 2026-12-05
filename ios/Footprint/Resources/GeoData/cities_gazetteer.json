@@ -3753,7 +3753,7 @@
 {"id":"gn:1919014","name":"Lianghu","cc":"CN","sub":"CN-ZJ","lat":29.99152,"lon":120.89845,"r":3510,"pop":155000,"tz":"Asia/Shanghai"},
 {"id":"gn:1266486","name":"Kishangarh","cc":"IN","sub":"IN-RJ","lat":26.59006,"lon":74.85397,"r":3510,"pop":154886,"tz":"Asia/Kolkata"},
 {"id":"gn:6254843","name":"Birendranagar","cc":"NP","lat":28.59669,"lon":81.61658,"r":3510,"pop":154886,"tz":"Asia/Kathmandu"},
-{"id":"gn:10265162","name":"Dalūpura","cc":"IN","sub":"IN-UP","lat":28.6057,"lon":77.31901,"r":3510,"pop":154791,"tz":"Asia/Kolkata"},
+{"id":"gn:10265162","name":"Dalūpura","cc":"IN","sub":"IN-DL","lat":28.6057,"lon":77.31901,"r":3510,"pop":154791,"tz":"Asia/Kolkata"},
 {"id":"gn:1809879","name":"Guangshui","cc":"CN","sub":"CN-HB","lat":31.6199,"lon":113.9978,"r":3510,"pop":154771,"tz":"Asia/Shanghai"},
 {"id":"gn:935264","name":"Saint-Denis","cc":"RE","lat":-20.88231,"lon":55.4504,"r":3510,"pop":154765,"tz":"Indian/Reunion"},
 {"id":"gn:683902","name":"Brăila","cc":"RO","lat":45.27152,"lon":27.97429,"r":3510,"pop":154686,"tz":"Europe/Bucharest"},

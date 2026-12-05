@@ -32,6 +32,7 @@ from shapely.ops import unary_union
 ROOT = Path(__file__).resolve().parent.parent
 GEO_DIR = ROOT / "ios/Footprint/Resources/GeoData"
 MAX_BYTES = 230_000
+SMALL_SUBDIVISION_AREA = 0.5  # square degrees
 
 TR = {
     "01": "Adana",
@@ -421,13 +422,17 @@ def to_geometry(geom):
 def encode(cc, features, tolerance, min_area):
     out = []
     for code, ((_, name), kind, geom) in sorted(features.items()):
-        simple = geom.simplify(tolerance, preserve_topology=True)
-        if simple.geom_type == "MultiPolygon":
-            keep = [p for p in simple.geoms if p.area >= min_area]
-            # Never drop a subdivision's last polygon (small islands like Lakshadweep).
-            if not keep:
-                keep = [max(simple.geoms, key=lambda p: p.area)]
-            simple = unary_union(keep)
+        if geom.area < SMALL_SUBDIVISION_AREA:
+            # Island and enclave subdivisions (Lakshadweep, Puducherry, Daman and Diu) keep every
+            # polygon at a finer tolerance so their capitals and enclaves stay matchable.
+            simple = geom.simplify(min(tolerance, 0.001), preserve_topology=True)
+        else:
+            simple = geom.simplify(tolerance, preserve_topology=True)
+            if simple.geom_type == "MultiPolygon":
+                keep = [p for p in simple.geoms if p.area >= min_area]
+                if not keep:
+                    keep = [max(simple.geoms, key=lambda p: p.area)]
+                simple = unary_union(keep)
         out.append(
             {
                 "type": "Feature",
