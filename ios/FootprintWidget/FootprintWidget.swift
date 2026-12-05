@@ -1,60 +1,26 @@
 import SwiftUI
 import WidgetKit
 
-/// Timeline entry for the Footprint widget
-struct FootprintEntry: TimelineEntry {
-    let date: Date
-    let countriesVisited: Int
-    let totalCountries: Int
-    let statesVisited: Int
-    let totalStates: Int
-    let percentage: Int
-}
-
-/// Provider that supplies widget timeline entries
+/// Supplies every Footprint widget from the snapshot the app writes to the app group
+/// (`FootprintWidgetData.swift`).
 struct FootprintProvider: TimelineProvider {
     func placeholder(in context: Context) -> FootprintEntry {
-        FootprintEntry(
-            date: Date(),
-            countriesVisited: 25,
-            totalCountries: 195,
-            statesVisited: 15,
-            totalStates: 50,
-            percentage: 13
-        )
+        FootprintEntry(date: Date(), snapshot: .placeholder)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (FootprintEntry) -> Void) {
-        let entry = loadEntry()
-        completion(entry)
+        let snapshot: FootprintWidgetSnapshot = context.isPreview
+            ? .placeholder : FootprintWidgetStore.load(from: FootprintWidgetStore.sharedDefaults)
+        completion(FootprintEntry(date: Date(), snapshot: snapshot))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<FootprintEntry>) -> Void) {
-        let entry = loadEntry()
-        // Update every hour
-        let nextUpdate = Calendar.current.date(byAdding: .hour, value: 1, to: Date())!
-        let timeline = Timeline(entries: [entry], policy: .after(nextUpdate))
-        completion(timeline)
-    }
-
-    private func loadEntry() -> FootprintEntry {
-        // Load from shared UserDefaults (App Group)
-        let defaults = UserDefaults(suiteName: "group.com.wouterdevriendt.footprint") ?? UserDefaults.standard
-        let countriesVisited = defaults.integer(forKey: "countriesVisited")
-        let statesVisited = defaults.integer(forKey: "statesVisited")
-        let totalCountries = 195
-        let totalStates = 64 // 50 US states + DC + 13 CA provinces
-
-        let percentage = totalCountries > 0 ? (countriesVisited * 100) / totalCountries : 0
-
-        return FootprintEntry(
-            date: Date(),
-            countriesVisited: countriesVisited,
-            totalCountries: totalCountries,
-            statesVisited: statesVisited,
-            totalStates: totalStates,
-            percentage: percentage
-        )
+        let now = Date()
+        let snapshot = FootprintWidgetStore.load(from: FootprintWidgetStore.sharedDefaults)
+        completion(Timeline(
+            entries: FootprintTimeline.entries(for: snapshot, now: now),
+            policy: .after(FootprintTimeline.refreshDate(after: now))
+        ))
     }
 }
 
@@ -69,7 +35,7 @@ struct FootprintWidget: Widget {
         }
         .configurationDisplayName("Travel Stats")
         .description("See your travel progress at a glance.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 
@@ -88,6 +54,8 @@ struct FootprintWidgetEntryView: View {
             CircularWidgetView(entry: entry)
         case .accessoryRectangular:
             RectangularWidgetView(entry: entry)
+        case .accessoryInline:
+            Label("\(entry.countriesVisited) countries · \(entry.percentage)%", systemImage: "globe.americas.fill")
         default:
             SmallWidgetView(entry: entry)
         }
@@ -237,12 +205,11 @@ struct RectangularWidgetView: View {
 #Preview(as: .systemSmall) {
     FootprintWidget()
 } timeline: {
-    FootprintEntry(date: .now, countriesVisited: 25, totalCountries: 195, statesVisited: 15, totalStates: 64, percentage: 13)
-    FootprintEntry(date: .now, countriesVisited: 50, totalCountries: 195, statesVisited: 30, totalStates: 64, percentage: 26)
+    FootprintEntry(date: .now, snapshot: .placeholder)
 }
 
 #Preview(as: .systemMedium) {
     FootprintWidget()
 } timeline: {
-    FootprintEntry(date: .now, countriesVisited: 25, totalCountries: 195, statesVisited: 15, totalStates: 64, percentage: 13)
+    FootprintEntry(date: .now, snapshot: .placeholder)
 }

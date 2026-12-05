@@ -1,7 +1,6 @@
 import MapKit
 import SwiftData
 import SwiftUI
-import WidgetKit
 
 // MARK: - Visit Date Picker Sheet
 
@@ -199,6 +198,7 @@ struct ContentView: View {
     @Query(filter: #Predicate<VisitedPlace> { !$0.isDeleted })
     private var visitedPlaces: [VisitedPlace]
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab = 0
 
     var body: some View {
@@ -233,33 +233,29 @@ struct ContentView: View {
                 }
                 .tag(4)
         }
-        .onChange(of: visitedPlaces.count) {
-            updateWidgetData()
+        .onChange(of: widgetSignature) {
+            FootprintWidgetPublisher.publish(visitedPlaces)
         }
         .onAppear {
-            updateWidgetData()
+            FootprintWidgetPublisher.publish(visitedPlaces)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Streaks lapse with time alone; refresh them whenever the app is left.
+            if phase == .background {
+                FootprintWidgetPublisher.publish(visitedPlaces)
+            }
         }
     }
 
-    /// Update shared UserDefaults for widget
-    private func updateWidgetData() {
-        let countriesVisited = visitedPlaces.filter {
-            $0.regionType == VisitedPlace.RegionType.country.rawValue
-        }.count
+    /// Changes whenever a place is added, removed or edited (status, dates), so the widget
+    /// snapshot follows edits that keep the count the same.
+    private var widgetSignature: WidgetSignature {
+        WidgetSignature(count: visitedPlaces.count, lastEdit: visitedPlaces.map(\.lastModifiedAt).max())
+    }
 
-        let statesVisited = visitedPlaces.filter {
-            $0.regionType == VisitedPlace.RegionType.usState.rawValue ||
-            $0.regionType == VisitedPlace.RegionType.canadianProvince.rawValue
-        }.count
-
-        // Save to shared UserDefaults for widget
-        if let defaults = UserDefaults(suiteName: "group.com.wouterdevriendt.footprint") {
-            defaults.set(countriesVisited, forKey: "countriesVisited")
-            defaults.set(statesVisited, forKey: "statesVisited")
-        }
-
-        // Tell widget to reload
-        WidgetCenter.shared.reloadAllTimelines()
+    private struct WidgetSignature: Equatable {
+        let count: Int
+        let lastEdit: Date?
     }
 }
 
@@ -800,11 +796,7 @@ struct SettingsView: View {
         SyncManager.shared.forceResetSyncState()
 
         // Clear widget data
-        if let defaults = UserDefaults(suiteName: "group.com.wouterdevriendt.footprint") {
-            defaults.set(0, forKey: "countriesVisited")
-            defaults.set(0, forKey: "statesVisited")
-        }
-        WidgetCenter.shared.reloadAllTimelines()
+        FootprintWidgetPublisher.clear()
     }
 
     #if DEBUG
