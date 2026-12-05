@@ -9,6 +9,7 @@ final class RecordSyncTests: XCTestCase {
     private func rank(_ level: String) -> Int { tiers.firstIndex(of: level) ?? -1 }
 
     /// One simulated device: its own store, defaults and record watermark.
+    @MainActor
     final class Device {
         let container: ModelContainer
         let defaults: UserDefaults
@@ -25,6 +26,7 @@ final class RecordSyncTests: XCTestCase {
     }
 
     /// Mirrors backend `/sync/records`: LWW on last_modified_at, server time watermark.
+    @MainActor
     final class FakeServer {
         var visits: [String: (RecordSync.VisitRecord, Double)] = [:]
         var medals: [String: (RecordSync.MedalRecord, Double)] = [:]
