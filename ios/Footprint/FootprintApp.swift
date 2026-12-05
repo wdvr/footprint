@@ -202,6 +202,9 @@ struct DatabaseErrorView: View {
             try? fileManager.removeItem(at: storeURL)
             try? fileManager.removeItem(at: storeShmURL)
             try? fileManager.removeItem(at: storeWalURL)
+            // The mirror's manifest describes the deleted store; without it the next sync restores
+            // from iCloud instead of uploading the deletions.
+            try? fileManager.removeItem(at: CloudMirror.defaultStateURL)
 
             Log.app.info("Database files deleted, restarting app...")
         }
