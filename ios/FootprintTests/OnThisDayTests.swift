@@ -218,6 +218,14 @@ final class OnThisDayTests: XCTestCase {
         XCTAssertEqual(try memories(on: date(2026, 3, 1)).map(\.year), [2024])
     }
 
+    func testGrandfatheredMirrorOfASupersededDateIsNotAMemory() throws {
+        // Sync moved the place's date; its grandfathered log mirror still carries the old one.
+        insertPlace("NZ", visited: date(2021, 3, 1))
+        insertVisit("NZ", arrived: date(2019, 12, 5)).evidenceRaw = VisitEvidenceKind.grandfathered.rawValue
+        XCTAssertTrue(try memories(on: date(2026, 12, 5)).isEmpty)
+        XCTAssertEqual(try memories(on: date(2026, 3, 1)).map(\.year), [2021])
+    }
+
     func testRepeatVisitsInDifferentYearsAreSeparateMemories() throws {
         insertPlace("PT", visited: date(2019, 2, 28))
         insertVisit("PT", arrived: date(2024, 2, 29))

@@ -107,8 +107,8 @@ final class OnThisDayService {
     }
 
     /// Places visited on `today`'s calendar date in earlier years, most recent year first.
-    /// Built only from on-device data: each place's own visit range plus the dated full-visit
-    /// rows of the `Visit` log. Bucket-list, transit and deleted places never match; one memory
+    /// Built only from on-device data: each place's own visit range plus the dated, detected
+    /// full-visit rows of the `Visit` log. Bucket-list, transit and deleted places never match; one memory
     /// per place and year. Empty when there is nothing to show yet.
     static func memories(
         visitedPlaces: [VisitedPlace],
@@ -133,7 +133,8 @@ final class OnThisDayService {
                 stays.append((key: index, stay: OnThisDay.Stay(arrivedAt: visitedDate, departedAt: place.departureDate)))
             }
         }
-        for visit in visits where visit.isDateKnown && visit.kind == .visited {
+        // Grandfathered rows only mirror a place's own date, which may since have changed.
+        for visit in visits where visit.evidence == .detected && visit.isDateKnown && visit.kind == .visited {
             let stay = OnThisDay.Stay(arrivedAt: visit.arrivedAt, departedAt: visit.departedAt)
             guard !OnThisDay.matchingYears(of: stay, today: today, calendar: calendar).isEmpty else { continue }
             for (index, place) in places.enumerated() where VisitedDateBackfill.matches(place, visit: visit) {
