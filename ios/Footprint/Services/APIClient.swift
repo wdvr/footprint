@@ -59,7 +59,7 @@ actor APIClient {
     private var onSessionRevoked: (@Sendable () async -> Void)?
 
     init(
-        baseURL: String = "https://api.footprintmaps.com",
+        baseURL: String = "https://b173lmzqve.execute-api.us-east-1.amazonaws.com/prod",
         urlSession: URLSession = .shared,
         sessionStore: AuthSessionStore = KeychainAuthSessionStore(),
         now: @escaping @Sendable () -> Date = { Date() }
