@@ -4,8 +4,10 @@ import XCTest
 
 /// Flags + home country (owner feedback on build 2026112815, 2026-11-28
 /// 16:54-16:55 PT): one flag per country at its first entry only, no white
-/// banner around the flag, the flag settles into a persistent dot once
-/// playback moves on, and the home country gets no flag. Home is asked in
+/// banner around the flag, and the home country gets no flag. (The flag
+/// used to settle into a persistent dot once playback moved on; the owner
+/// reversed that on Nov 29 2026: flags stay flags, only the date label may
+/// drop when zoomed far out.) Home is asked in
 /// onboarding ("Where is home?", skippable, editable in Settings); when the
 /// user never answers, it is inferred from their photos: the all-time mode,
 /// unless the most recent 3+ months of photos cluster in one country, which
@@ -85,37 +87,36 @@ final class PlaybackFlagsHomeTests: XCTestCase {
         XCTAssertEqual(playback.entryFlags[0].dateLabel, "11/2015")
     }
 
-    // MARK: - Settling into a dot
+    // MARK: - Flags persist (owner ruling, Nov 29 2026)
 
-    func testFlagSettlesIntoDotAfterFurtherStops() {
+    // The settle-into-a-dot behaviour these tests used to pin is gone: on
+    // build 2824 the owner reported "flags go away. Those should stay for
+    // sure (unless zoomed out far, then only labels disappear)". A dropped
+    // flag now stays a flag for the rest of the playback; the only thing
+    // zoom may take is the date label, and the map view owns that (see
+    // EntryFlagPresentation and PlaybackFixRound2Tests).
+
+    func testFlagsNeverLeaveOnceDropped() {
         var playback = fiveCountryPlayback()
-        // Two stops revealed: both flags are still flags.
         playback.seek(toProgress: 0.4)
         XCTAssertEqual(playback.visibleEntryFlags.map(\.stopIndex), [0, 1])
-        XCTAssertTrue(playback.visibleEntryFlags.allSatisfy { !$0.settled })
-        // Four stops revealed: the first flag (3 stops back) has settled into
-        // its dot; the rest are still flags.
         playback.seek(toProgress: 0.8)
-        let visible = playback.visibleEntryFlags
-        XCTAssertEqual(visible.map(\.stopIndex), [0, 1, 2, 3])
-        XCTAssertEqual(visible.map(\.settled), [true, false, false, false])
-        // At the end only the freshest flags stand; the earliest are dots,
-        // and every flag is still on the map.
+        XCTAssertEqual(playback.visibleEntryFlags.map(\.stopIndex), [0, 1, 2, 3])
         playback.skipToEnd()
-        let end = playback.visibleEntryFlags
-        XCTAssertEqual(end.map(\.stopIndex), [0, 1, 2, 3, 4])
-        XCTAssertEqual(end.map(\.settled), [true, true, false, false, false])
-        // The underlying flags (entryFlags) are never settled themselves.
-        XCTAssertTrue(playback.entryFlags.allSatisfy { !$0.settled })
+        XCTAssertEqual(playback.visibleEntryFlags.map(\.stopIndex), [0, 1, 2, 3, 4])
+        // Every flag that ever dropped is still there at the end, in full:
+        // the visible set is exactly the entry flags, nothing transformed.
+        XCTAssertEqual(playback.visibleEntryFlags, playback.entryFlags)
     }
 
-    func testSettlingIsReversibleWhenScrubbingBack() {
+    func testScrubbingBackUnrevealsLaterFlagsButKeepsEarlierOnes() {
         var playback = fiveCountryPlayback()
         playback.skipToEnd()
-        XCTAssertTrue(playback.visibleEntryFlags[0].settled)
+        XCTAssertEqual(playback.visibleEntryFlags.count, 5)
         playback.seek(toProgress: 0.4)
         XCTAssertEqual(playback.visibleEntryFlags.map(\.stopIndex), [0, 1])
-        XCTAssertTrue(playback.visibleEntryFlags.allSatisfy { !$0.settled })
+        playback.skipToEnd()
+        XCTAssertEqual(playback.visibleEntryFlags.map(\.stopIndex), [0, 1, 2, 3, 4])
     }
 
     // MARK: - Home country inference

@@ -15,17 +15,11 @@ struct OnThisDayMemory: Identifiable, Equatable {
     let place: VisitedPlace
     let yearsAgo: Int
 
-    /// Flag emoji for country-type places
+    /// Flag emoji for country-type places (the shared, canonicalizing
+    /// builder; see CountryFlag, Dec 1 2026).
     var flagEmoji: String {
         guard place.regionTypeEnum == .country else { return "" }
-        let base: UInt32 = 127397
-        var flag = ""
-        for scalar in place.regionCode.uppercased().unicodeScalars {
-            if let unicode = UnicodeScalar(base + scalar.value) {
-                flag.append(String(unicode))
-            }
-        }
-        return flag
+        return CountryFlag.emoji(for: place.regionCode)
     }
 
     /// Human-readable description

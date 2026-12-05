@@ -23,10 +23,16 @@ struct FootprintApp: App {
     private let sharedModelContainer: ModelContainer?
 
     init() {
+        CrashTracking.start()   // 2026-11-28: self-hosted GlitchTip telemetry (no-op without a DSN)
+        // Warm the GeoJSON boundary cache on a background thread: the cold parse
+        // takes seconds and must never land on the main thread at first use.
+        Task.detached(priority: .utility) { GeoLocationMatcher.preloadBoundaries() }
         // Register background task for photo import (skip in testing)
         let isUITesting = CommandLine.arguments.contains("-UITestingMode")
         if !isUITesting {
             PhotoImportManager.registerBackgroundTask()
+            // Resumes an interrupted playback video export (Track C).
+            PlaybackExportCenter.registerBackgroundTasks()
         }
 
         // Disable animations in testing
@@ -67,6 +73,13 @@ struct FootprintApp: App {
             #endif
 
             SubdivisionCodeMigration.run(in: container.mainContext)
+            CountryCodeMigration.run(in: container.mainContext)
+            // The city layer's enable switch was never wired before build
+            // 2026120114, so no city visits were ever recorded: derive them from
+            // the visit log. Idempotent; later launches just merge new stays.
+            if CityLayer.isEnabled(.standard) {
+                CityVisitBackfill.run(in: container.mainContext)
+            }
             VisitPipeline.shared.configure(container: container)
             // Counties arrived after samples were recorded: derive county visits from them once.
             if AppSettings.isCountiesEnabled, let countyData = CountyIndex.shared?.source {
