@@ -82,6 +82,7 @@ enum L10n {
     enum App {
         static let version = NSLocalizedString("app.version", comment: "App version label")
         static let build = NSLocalizedString("app.build", comment: "App build label")
+        static let supportFootprint = NSLocalizedString("app.support_footprint", comment: "Settings row that opens the voluntary donation page")
     }
     
     // MARK: - Countries & Places

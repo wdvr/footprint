@@ -535,6 +535,20 @@ struct SettingsView: View {
                         Text(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1")
                             .foregroundStyle(.secondary)
                     }
+
+                    Link(destination: AppConfig.supportURL) {
+                        HStack {
+                            Label(L10n.App.supportFootprint, systemImage: "cup.and.saucer")
+                            Spacer()
+                            Text(verbatim: "Buy Me a Coffee")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Image(systemName: "arrow.up.right")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                        }
+                    }
                 }
 
                 // Data Management

@@ -41,6 +41,7 @@
 "data.restore_success" = "Seus dados foram restaurados do backup.";
 "app.version" = "Versão";
 "app.build" = "Build";
+"app.support_footprint" = "Apoie o Footprint";
 "places.countries" = "países";
 "places.visited" = "Visitado";
 "places.bucket_list" = "Lista de Desejos";

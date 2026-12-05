@@ -55,6 +55,7 @@
 // MARK: - App Information
 "app.version" = "Version";
 "app.build" = "Build";
+"app.support_footprint" = "Footprint unterstützen";
 
 // MARK: - Countries & Places
 "places.countries" = "länder";
