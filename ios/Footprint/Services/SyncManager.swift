@@ -145,7 +145,11 @@ class SyncManager {
     private func syncRecords(in context: ModelContext) async throws {
         let defaults = UserDefaults.standard
         let since = defaults.object(forKey: RecordSync.lastSyncDefaultsKey) as? Date
-        let request = RecordSync.pendingRequest(in: context, since: since, defaults: defaults)
+        var request = RecordSync.pendingRequest(in: context, since: since, defaults: defaults)
+        if !RecordSync.mayUpload(for: AuthManager.shared.user?.userId, defaults: defaults) {
+            request.visits = []
+            request.medals = []
+        }
         let response = try await APIClient.shared.syncRecords(request)
         let catalog = MedalService.shared.catalog
         RecordSync.apply(response, in: context, rank: { catalog?.rank(of: $0) ?? 0 })
@@ -158,7 +162,6 @@ class SyncManager {
         lastSyncAt = nil
         UserDefaults.standard.removeObject(forKey: "lastSyncAt")
         UserDefaults.standard.removeObject(forKey: RecordSync.lastSyncDefaultsKey)
-        UserDefaults.standard.removeObject(forKey: RecordSync.visitTombstonesKey)
         error = nil
     }
 

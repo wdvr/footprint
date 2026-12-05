@@ -171,6 +171,35 @@ final class RecordSyncTests: XCTestCase {
         XCTAssertEqual(RecordSync.mergeTiers(b, a, rank: rank), merged, "order independent")
     }
 
+    func testDeviceReuploadsTiersMissingFromNewerServerCopy() throws {
+        let device = try Device("missing-tier")
+        let medal = addMedal(device, id: "countries", tiers: [("bronze", date(2020)), ("silver", date(2021))], modified: date(2022))
+        let server = RecordSync.MedalRecord(
+            medalId: "countries", tierLevel: "bronze", earnedAt: date(2020).timeIntervalSinceReferenceDate,
+            tierHistory: [.init(level: "bronze", earnedAt: date(2020).timeIntervalSinceReferenceDate, trigger: "t")],
+            lastModifiedAt: date(2023).timeIntervalSinceReferenceDate
+        )
+        RecordSync.apply(.init(visits: [], medals: [server], syncedAt: 1, conflictsResolved: 0), in: device.context, rank: rank, now: date(2024))
+        XCTAssertEqual(medal.tierLevel, "silver")
+        XCTAssertEqual(medal.lastModifiedAt, date(2024), "queued so the server learns the silver tier")
+    }
+
+    func testTombstoneCarriesRemovalTime() throws {
+        let device = try Device("tombstone-time")
+        RecordSync.addVisitTombstones(["abc"], at: date(2020), defaults: device.defaults)
+        let request = RecordSync.pendingRequest(in: device.context, since: nil, defaults: device.defaults, now: date(2025))
+        XCTAssertEqual(request.visits.first?.lastModifiedAt, date(2020).timeIntervalSinceReferenceDate)
+    }
+
+    func testAccountSwitchDoesNotUploadPreviousAccountRecords() throws {
+        let defaults = try Device("owner").defaults
+        XCTAssertTrue(RecordSync.mayUpload(for: "alice", defaults: defaults), "first owner claims the store")
+        XCTAssertTrue(RecordSync.mayUpload(for: "alice", defaults: defaults))
+        XCTAssertFalse(RecordSync.mayUpload(for: "bob", defaults: defaults), "first sync after a switch only pulls")
+        XCTAssertTrue(RecordSync.mayUpload(for: "bob", defaults: defaults))
+        XCTAssertFalse(RecordSync.mayUpload(for: nil, defaults: defaults))
+    }
+
     // MARK: - Acceptance: disjoint offline edits converge
 
     func testTwoDevicesConvergeFromDisjointOfflineEdits() throws {

@@ -192,7 +192,7 @@ enum DataMaintenance {
             keptById[visit.id] = visit
             keptByKey[key] = visit
         }
-        RecordSync.addVisitTombstones(tombstones, defaults: defaults)
+        RecordSync.addVisitTombstones(tombstones, at: now, defaults: defaults)
     }
 
     // MARK: - Medals
@@ -246,6 +246,8 @@ enum LocalDataEraser {
         for medal in (try? context.fetch(FetchDescriptor<EarnedMedal>())) ?? [] { context.delete(medal) }
         try? context.save()
         UserDefaults.standard.removeObject(forKey: DataMaintenance.lastReportDefaultsKey)
+        UserDefaults.standard.removeObject(forKey: RecordSync.visitTombstonesKey)
+        UserDefaults.standard.removeObject(forKey: RecordSync.ownerDefaultsKey)
     }
 
     /// Deletes raw location samples only; visits, places and medals derived from them stay.

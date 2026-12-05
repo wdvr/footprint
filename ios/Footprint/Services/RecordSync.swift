@@ -68,6 +68,19 @@ enum RecordSync {
     }
 
     static let lastSyncDefaultsKey = "lastRecordSyncAt"
+    /// Account the local records were last synced with. After an account switch the first sync
+    /// only pulls, so the previous account's visits and medals are not uploaded to the new one;
+    /// the watermark it leaves keeps them out of later incremental uploads too.
+    static let ownerDefaultsKey = "recordSync.ownerUserId"
+
+    /// Whether local changes may be uploaded for `userId`. Claims the store for a first owner, and
+    /// on a different account re-owns it but refuses this one upload.
+    static func mayUpload(for userId: String?, defaults: UserDefaults = .standard) -> Bool {
+        guard let userId else { return false }
+        let owner = defaults.string(forKey: ownerDefaultsKey)
+        defaults.set(userId, forKey: ownerDefaultsKey)
+        return owner == nil || owner == userId
+    }
     static let visitTombstonesKey = "recordSync.visitTombstones"
 
     // MARK: - Pure rules
@@ -128,15 +141,18 @@ enum RecordSync {
 
     // MARK: - Tombstones
 
-    /// Ids of synced visits this device removed (maintenance dedupe), sent as tombstones once.
-    static func pendingVisitTombstones(_ defaults: UserDefaults = .standard) -> [String] {
-        defaults.stringArray(forKey: visitTombstonesKey) ?? []
+    /// Synced visits this device removed (maintenance dedupe) → removal time, sent as tombstones.
+    /// The tombstone carries the removal time, not the upload time, so a deletion queued while
+    /// offline cannot win over an edit another device made after it.
+    static func pendingVisitTombstones(_ defaults: UserDefaults = .standard) -> [String: Seconds] {
+        defaults.dictionary(forKey: visitTombstonesKey) as? [String: Seconds] ?? [:]
     }
 
-    static func addVisitTombstones(_ ids: [String], defaults: UserDefaults = .standard) {
+    static func addVisitTombstones(_ ids: [String], at date: Date = Date(), defaults: UserDefaults = .standard) {
         guard !ids.isEmpty else { return }
-        let all = Set(pendingVisitTombstones(defaults)).union(ids)
-        defaults.set(all.sorted(), forKey: visitTombstonesKey)
+        var all = pendingVisitTombstones(defaults)
+        for id in ids { all[id] = date.timeIntervalSinceReferenceDate }
+        defaults.set(all, forKey: visitTombstonesKey)
     }
 
     // MARK: - SwiftData
@@ -148,9 +164,9 @@ enum RecordSync {
         let visits = ((try? context.fetch(FetchDescriptor<Visit>())) ?? [])
             .filter { isSyncable($0) && !$0.isSyncedCopy && (since == nil || $0.lastModifiedAt > cutoff) }
             .map { record($0) }
-        let tombstones = pendingVisitTombstones(defaults).map { id in
+        let tombstones = pendingVisitTombstones(defaults).sorted { $0.key < $1.key }.map { id, removedAt in
             VisitRecord(recordId: id, level: "", kind: "", source: "", evidence: "", arrivedAt: 0,
-                        isDeleted: true, lastModifiedAt: now.timeIntervalSinceReferenceDate)
+                        isDeleted: true, lastModifiedAt: removedAt)
         }
         let medals = ((try? context.fetch(FetchDescriptor<EarnedMedal>())) ?? [])
             .filter { since == nil || $0.lastModifiedAt > cutoff }
@@ -228,7 +244,11 @@ enum RecordSync {
                 before = []
             }
             let merged = mergeTiers(before, serverTiers, rank: rank)
+            // Tiers this device holds that the server copy lacks must be uploaded again, even when
+            // the server copy is newer, or the server would keep the incomplete history.
+            let serverHasAll = mergeTiers(serverTiers, merged, rank: rank) == mergeTiers(serverTiers, [], rank: rank)
             if local != nil, merged == before {
+                if !serverHasAll { row.lastModifiedAt = now }
                 // Nothing new; still adopt the newer "seen" mark so the sheet does not resurface.
                 if let surfaced = server.surfacedAt, row.surfacedAt == nil, rank(row.tierLevel) <= rank(server.tierLevel) {
                     row.surfacedAt = Date(timeIntervalSinceReferenceDate: surfaced)
@@ -252,7 +272,6 @@ enum RecordSync {
                 row.surfacedAt = serverSurfaced
             }
             // A merge that added to the server's copy is a local change the server has not seen yet.
-            let serverHasAll = mergeTiers(serverTiers, merged, rank: rank) == mergeTiers(serverTiers, [], rank: rank)
             row.lastModifiedAt = serverHasAll ? Date(timeIntervalSinceReferenceDate: server.lastModifiedAt) : now
             applied.medalsChanged += 1
         }
