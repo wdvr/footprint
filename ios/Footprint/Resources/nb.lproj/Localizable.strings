@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail, Calendar, Photos";
 "import.photo_limit" = "Photo limit";
 "import.photo_limit_none" = "None";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "Google Maps Tidslinje";
+"import.timeline.sources_footer" = "Importer flere års reisehistorikk fra en eksport av Tidslinje. Filen leses bare på denne enheten.";
+"import.timeline.last_imported" = "Sist importert %@";
+"import.timeline.not_imported" = "Ikke importert ennå";
+"import.timeline.import_action" = "Importer";
+"import.timeline.choose_file" = "Velg eksportfil";
+"import.timeline.intro_body" = "Footprint leser Google Maps Tidslinje-eksporten din og legger til landene, regionene og byene du har besøkt, med datoer.";
+"import.timeline.how_to_title" = "Slik eksporterer du";
+"import.timeline.how_to_android" = "Android: Innstillinger > Posisjon > Posisjonstjenester > Tidslinje > Eksporter tidslinjedata";
+"import.timeline.how_to_ios" = "iPhone: Google Maps > Tidslinjen din > Mer > Innstillinger for posisjon og personvern > Eksporter tidslinjedata";
+"import.timeline.how_to_takeout" = "Eldre Google Takeout-filer (Semantic Location History, Records.json) fungerer også. Du kan velge flere filer samtidig.";
+"import.timeline.privacy" = "Filen leses bare på denne enheten. Rå posisjonshistorikk blir aldri lastet opp eller lagret; bare stedene du har besøkt og datoene lagres.";
+"import.timeline.reading" = "Leser tidslinjen din…";
+"import.timeline.importing" = "Importerer…";
+"import.timeline.new_places" = "Nye steder";
+"import.timeline.already_visited" = "Allerede i ditt footprint: %d (besøkshistorikken slås sammen)";
+"import.timeline.skipped_entries" = "Uleselige oppføringer hoppet over: %d";
+"import.timeline.failed_files" = "Filer som ikke kunne leses: %d";
+"import.timeline.layover" = "Mellomlanding";
+"import.timeline.first_visit" = "Første besøk %@";
+"import.timeline.section_countries" = "Land";
+"import.timeline.section_regions" = "Regioner";
+"import.timeline.section_counties" = "Counties";
+"import.timeline.section_cities" = "Byer";
+"import.timeline.import_button" = "Importer (%d)";
+"import.timeline.select_all" = "Velg alle";
+"import.timeline.deselect_all" = "Fjern alle";
+"import.timeline.nothing_new" = "Fant ingen nye steder";
+"import.timeline.done_title" = "Importen er fullført";
+"import.timeline.done_places" = "Steder lagt til: %d";
+"import.timeline.done_cities" = "Byer lagt til: %d";
+"import.timeline.done_medals" = "Nye medaljer: %d";
+"import.timeline.error_title" = "Kunne ikke importere";
+"import.timeline.error_not_json" = "Filen er ikke gyldig JSON. Den kan være ufullstendig; prøv å eksportere på nytt.";
+"import.timeline.error_format" = "Dette ser ikke ut som en Google Maps Tidslinje-eksport.";
+"import.timeline.error_no_data" = "Denne eksporten inneholder ingen posisjoner.";
+"import.timeline.error_read" = "Filen kunne ikke åpnes.";
+"import.timeline.try_again" = "Velg en annen fil";
 
 // MARK: - Data Management
 "data.backup" = "Backup Data";

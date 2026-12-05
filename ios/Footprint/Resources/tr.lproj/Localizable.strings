@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail, Calendar, Photos";
 "import.photo_limit" = "Photo limit";
 "import.photo_limit_none" = "None";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "Google Haritalar Zaman Çizelgesi";
+"import.timeline.sources_footer" = "Zaman Çizelgesi dışa aktarımından yılların seyahat geçmişini içe aktarın. Dosya yalnızca bu cihazda okunur.";
+"import.timeline.last_imported" = "Son içe aktarma %@";
+"import.timeline.not_imported" = "Henüz içe aktarılmadı";
+"import.timeline.import_action" = "İçe aktar";
+"import.timeline.choose_file" = "Dışa aktarma dosyasını seç";
+"import.timeline.intro_body" = "Footprint, Google Haritalar Zaman Çizelgesi dışa aktarımınızı okur ve ziyaret ettiğiniz ülkeleri, bölgeleri ve şehirleri tarihleriyle ekler.";
+"import.timeline.how_to_title" = "Nasıl dışa aktarılır";
+"import.timeline.how_to_android" = "Android: Ayarlar > Konum > Konum hizmetleri > Zaman Çizelgesi > Zaman Çizelgesi verilerini dışa aktar";
+"import.timeline.how_to_ios" = "iPhone: Google Haritalar > Zaman çizelgeniz > Diğer > Konum ve gizlilik ayarları > Zaman Çizelgesi verilerini dışa aktar";
+"import.timeline.how_to_takeout" = "Eski Google Takeout dosyaları (Semantic Location History, Records.json) da çalışır. Aynı anda birden fazla dosya seçebilirsiniz.";
+"import.timeline.privacy" = "Dosyanız yalnızca bu cihazda okunur. Ham konum geçmişi asla yüklenmez veya saklanmaz; yalnızca ziyaret ettiğiniz yerler ve tarihleri kaydedilir.";
+"import.timeline.reading" = "Zaman çizelgeniz okunuyor…";
+"import.timeline.importing" = "İçe aktarılıyor…";
+"import.timeline.new_places" = "Yeni yerler";
+"import.timeline.already_visited" = "Zaten footprint'inizde: %d (ziyaret geçmişi birleştirilecek)";
+"import.timeline.skipped_entries" = "Atlanan okunamayan kayıtlar: %d";
+"import.timeline.failed_files" = "Okunamayan dosyalar: %d";
+"import.timeline.layover" = "Aktarma";
+"import.timeline.first_visit" = "İlk ziyaret %@";
+"import.timeline.section_countries" = "Ülkeler";
+"import.timeline.section_regions" = "Bölgeler";
+"import.timeline.section_counties" = "İlçeler";
+"import.timeline.section_cities" = "Şehirler";
+"import.timeline.import_button" = "İçe aktar (%d)";
+"import.timeline.select_all" = "Tümünü seç";
+"import.timeline.deselect_all" = "Tüm seçimi kaldır";
+"import.timeline.nothing_new" = "Yeni yer bulunamadı";
+"import.timeline.done_title" = "İçe aktarma tamamlandı";
+"import.timeline.done_places" = "Eklenen yerler: %d";
+"import.timeline.done_cities" = "Eklenen şehirler: %d";
+"import.timeline.done_medals" = "Yeni madalyalar: %d";
+"import.timeline.error_title" = "İçe aktarılamadı";
+"import.timeline.error_not_json" = "Bu dosya geçerli bir JSON değil. Eksik olabilir; yeniden dışa aktarmayı deneyin.";
+"import.timeline.error_format" = "Bu bir Google Haritalar Zaman Çizelgesi dışa aktarımına benzemiyor.";
+"import.timeline.error_no_data" = "Bu dışa aktarım hiç konum içermiyor.";
+"import.timeline.error_read" = "Dosya açılamadı.";
+"import.timeline.try_again" = "Başka bir dosya seç";
 
 // MARK: - Data Management
 "data.backup" = "Backup Data";

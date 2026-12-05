@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail, Calendar, Photos";
 "import.photo_limit" = "Photo limit";
 "import.photo_limit_none" = "None";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "ไทม์ไลน์ของ Google Maps";
+"import.timeline.sources_footer" = "นำเข้าประวัติการเดินทางหลายปีจากไฟล์ส่งออกไทม์ไลน์ ไฟล์จะถูกอ่านบนอุปกรณ์นี้เท่านั้น";
+"import.timeline.last_imported" = "นำเข้าล่าสุด %@";
+"import.timeline.not_imported" = "ยังไม่ได้นำเข้า";
+"import.timeline.import_action" = "นำเข้า";
+"import.timeline.choose_file" = "เลือกไฟล์ส่งออก";
+"import.timeline.intro_body" = "Footprint จะอ่านไฟล์ส่งออกไทม์ไลน์ของ Google Maps และเพิ่มประเทศ ภูมิภาค และเมืองที่คุณเคยไปพร้อมวันที่";
+"import.timeline.how_to_title" = "วิธีส่งออก";
+"import.timeline.how_to_android" = "Android: การตั้งค่า > ตำแหน่ง > บริการตำแหน่ง > ไทม์ไลน์ > ส่งออกข้อมูลไทม์ไลน์";
+"import.timeline.how_to_ios" = "iPhone: Google Maps > ไทม์ไลน์ของคุณ > เพิ่มเติม > การตั้งค่าตำแหน่งและความเป็นส่วนตัว > ส่งออกข้อมูลไทม์ไลน์";
+"import.timeline.how_to_takeout" = "ไฟล์ Google Takeout รุ่นเก่า (Semantic Location History, Records.json) ก็ใช้ได้ คุณเลือกได้หลายไฟล์พร้อมกัน";
+"import.timeline.privacy" = "ไฟล์ของคุณจะถูกอ่านบนอุปกรณ์นี้เท่านั้น ประวัติตำแหน่งดิบจะไม่ถูกอัปโหลดหรือจัดเก็บ จะบันทึกเฉพาะสถานที่ที่คุณเคยไปและวันที่";
+"import.timeline.reading" = "กำลังอ่านไทม์ไลน์…";
+"import.timeline.importing" = "กำลังนำเข้า…";
+"import.timeline.new_places" = "สถานที่ใหม่";
+"import.timeline.already_visited" = "มีอยู่ใน footprint แล้ว: %d (จะรวมประวัติการเยือน)";
+"import.timeline.skipped_entries" = "ข้ามรายการที่อ่านไม่ได้: %d";
+"import.timeline.failed_files" = "ไฟล์ที่อ่านไม่ได้: %d";
+"import.timeline.layover" = "แวะพัก";
+"import.timeline.first_visit" = "เยือนครั้งแรก %@";
+"import.timeline.section_countries" = "ประเทศ";
+"import.timeline.section_regions" = "ภูมิภาค";
+"import.timeline.section_counties" = "เคาน์ตี";
+"import.timeline.section_cities" = "เมือง";
+"import.timeline.import_button" = "นำเข้า (%d)";
+"import.timeline.select_all" = "เลือกทั้งหมด";
+"import.timeline.deselect_all" = "ยกเลิกทั้งหมด";
+"import.timeline.nothing_new" = "ไม่พบสถานที่ใหม่";
+"import.timeline.done_title" = "นำเข้าเสร็จแล้ว";
+"import.timeline.done_places" = "สถานที่ที่เพิ่ม: %d";
+"import.timeline.done_cities" = "เมืองที่เพิ่ม: %d";
+"import.timeline.done_medals" = "เหรียญใหม่: %d";
+"import.timeline.error_title" = "นำเข้าไม่ได้";
+"import.timeline.error_not_json" = "ไฟล์นี้ไม่ใช่ JSON ที่ถูกต้อง อาจไม่สมบูรณ์ ลองส่งออกอีกครั้ง";
+"import.timeline.error_format" = "ไฟล์นี้ดูไม่เหมือนไฟล์ส่งออกไทม์ไลน์ของ Google Maps";
+"import.timeline.error_no_data" = "ไฟล์ส่งออกนี้ไม่มีตำแหน่งใดๆ";
+"import.timeline.error_read" = "เปิดไฟล์ไม่ได้";
+"import.timeline.try_again" = "เลือกไฟล์อื่น";
 
 // MARK: - Data Management
 "data.backup" = "Backup Data";

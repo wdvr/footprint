@@ -1,0 +1,58 @@
+[
+  {
+    "endTime": "2023-09-14T09:12:00.000-07:00",
+    "startTime": "2023-09-13T19:40:00.000-07:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "topCandidate": {
+        "probability": "0.912345",
+        "semanticType": "Unknown",
+        "placeID": "ChIJIQBpAG2ahYAR_6128GcTUEo",
+        "placeLocation": "geo:37.774929,-122.419416"
+      },
+      "probability": "0.873000"
+    }
+  },
+  {
+    "endTime": "2023-09-14T10:30:00.000-07:00",
+    "startTime": "2023-09-14T09:12:00.000-07:00",
+    "activity": {
+      "probability": "0.990000",
+      "end": "geo:37.335480,-121.893028",
+      "topCandidate": { "type": "in passenger vehicle", "probability": "0.950000" },
+      "distanceMeters": "77412.000000",
+      "start": "geo:37.774929,-122.419416"
+    }
+  },
+  {
+    "endTime": "2023-09-14T11:12:00.000-07:00",
+    "startTime": "2023-09-14T09:12:00.000-07:00",
+    "timelinePath": [
+      { "point": "geo:37.700000,-122.400000", "durationMinutesOffsetFromStartTime": "12" },
+      { "point": "geo:37.500000,-122.250000", "durationMinutesOffsetFromStartTime": "41" },
+      { "point": "geo:37.400000,-122.100000" }
+    ]
+  },
+  {
+    "endTime": "2023-09-15T08:00:00.000-07:00",
+    "startTime": "2023-09-14T10:30:00.000-07:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "topCandidate": {
+        "probability": "0.700000",
+        "semanticType": "Inferred Home",
+        "placeID": "ChIJ9T_5iuTKj4ARe3GfygqMnbk",
+        "placeLocation": "geo:37.335480,-121.893028"
+      },
+      "probability": "0.700000"
+    }
+  },
+  {
+    "endTime": "2023-09-15T09:00:00.000-07:00",
+    "startTime": "not-a-date",
+    "visit": {
+      "hierarchyLevel": "0",
+      "topCandidate": { "placeLocation": "geo:37.0,-122.0" }
+    }
+  }
+]

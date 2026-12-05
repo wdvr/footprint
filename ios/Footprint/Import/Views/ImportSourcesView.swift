@@ -8,6 +8,7 @@ struct ImportSourcesView: View {
 
     @State private var showingGoogleImport = false
     @State private var showingPhotoImport = false
+    @State private var showingTimelineImport = false
 
     private let googleAuth = GoogleAuthManager.shared
     private var photoManager: PhotoImportManager { PhotoImportManager.shared }
@@ -61,6 +62,17 @@ struct ImportSourcesView: View {
                     Text("Automatically find countries from photos with GPS data in your library.")
                 }
 
+                Section {
+                    TimelineRow(
+                        lastImported: UserDefaults.standard.object(forKey: TimelineImporter.lastImportDefaultsKey) as? Date,
+                        onImport: { showingTimelineImport = true }
+                    )
+                } header: {
+                    Text(L10n.Import.Timeline.title)
+                } footer: {
+                    Text(L10n.Import.Timeline.sourcesFooter)
+                }
+
                 // Disconnect Section - temporarily disabled with Google import
                 /*
                 if googleAuth.isConnected {
@@ -93,6 +105,9 @@ struct ImportSourcesView: View {
             // }
             .sheet(isPresented: $showingPhotoImport) {
                 PhotoImportView()
+            }
+            .sheet(isPresented: $showingTimelineImport) {
+                TimelineImportView()
             }
             // Google connection check - temporarily disabled
             // .task {
@@ -164,6 +179,41 @@ private struct ImportSourceRow: View {
     }
 }
 
+
+// MARK: - Timeline Row
+
+private struct TimelineRow: View {
+    let lastImported: Date?
+    let onImport: () -> Void
+
+    var body: some View {
+        HStack {
+            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                .font(.title2)
+                .foregroundStyle(.blue)
+                .frame(width: 32)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.Import.Timeline.title)
+                    .font(.body)
+                Text(lastImported.map { L10n.Import.Timeline.lastImported($0.formatted(date: .abbreviated, time: .omitted)) }
+                     ?? L10n.Import.Timeline.notImported)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            Button(L10n.Import.Timeline.importAction, action: onImport)
+                .font(.subheadline)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onImport() }
+    }
+}
 
 // MARK: - Photos Row
 

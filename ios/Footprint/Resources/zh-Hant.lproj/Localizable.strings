@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail, Calendar, Photos";
 "import.photo_limit" = "Photo limit";
 "import.photo_limit_none" = "None";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "Google 地圖時間軸";
+"import.timeline.sources_footer" = "從時間軸匯出檔案匯入多年的旅行紀錄。檔案只會在這部裝置上讀取。";
+"import.timeline.last_imported" = "上次匯入 %@";
+"import.timeline.not_imported" = "尚未匯入";
+"import.timeline.import_action" = "匯入";
+"import.timeline.choose_file" = "選擇匯出檔案";
+"import.timeline.intro_body" = "Footprint 會讀取你的 Google 地圖時間軸匯出檔案，並加入你去過的國家、地區和城市及其日期。";
+"import.timeline.how_to_title" = "如何匯出";
+"import.timeline.how_to_android" = "Android：設定 > 位置 > 定位服務 > 時間軸 > 匯出時間軸資料";
+"import.timeline.how_to_ios" = "iPhone：Google 地圖 > 你的時間軸 > 更多 > 位置和隱私權設定 > 匯出時間軸資料";
+"import.timeline.how_to_takeout" = "舊版 Google Takeout 檔案（Semantic Location History、Records.json）同樣適用。可以一次選擇多個檔案。";
+"import.timeline.privacy" = "檔案只會在這部裝置上讀取。原始位置紀錄絕不會上傳或儲存；只會儲存你去過的地點及日期。";
+"import.timeline.reading" = "正在讀取時間軸…";
+"import.timeline.importing" = "正在匯入…";
+"import.timeline.new_places" = "新地點";
+"import.timeline.already_visited" = "已在你的足跡中：%d（造訪紀錄將合併）";
+"import.timeline.skipped_entries" = "已略過無法讀取的項目：%d";
+"import.timeline.failed_files" = "無法讀取的檔案：%d";
+"import.timeline.layover" = "轉機";
+"import.timeline.first_visit" = "首次造訪 %@";
+"import.timeline.section_countries" = "國家";
+"import.timeline.section_regions" = "地區";
+"import.timeline.section_counties" = "郡";
+"import.timeline.section_cities" = "城市";
+"import.timeline.import_button" = "匯入（%d）";
+"import.timeline.select_all" = "全選";
+"import.timeline.deselect_all" = "取消全選";
+"import.timeline.nothing_new" = "未找到新地點";
+"import.timeline.done_title" = "匯入完成";
+"import.timeline.done_places" = "已加入地點：%d";
+"import.timeline.done_cities" = "已加入城市：%d";
+"import.timeline.done_medals" = "新獎牌：%d";
+"import.timeline.error_title" = "無法匯入";
+"import.timeline.error_not_json" = "此檔案不是有效的 JSON，可能不完整；請重新匯出。";
+"import.timeline.error_format" = "這看起來不是 Google 地圖時間軸匯出檔案。";
+"import.timeline.error_no_data" = "此匯出檔案不含任何位置。";
+"import.timeline.error_read" = "無法開啟檔案。";
+"import.timeline.try_again" = "選擇其他檔案";
 
 // MARK: - Data Management
 "data.backup" = "Backup Data";

@@ -1,0 +1,8 @@
+{
+  "locations": [
+    { "latitudeE7": 407127753, "longitudeE7": -740059728, "accuracy": 12, "source": "WIFI", "timestamp": "2016-03-01T14:00:00.000Z" },
+    { "latitudeE7": 407127800, "longitudeE7": -740059700, "accuracy": 8, "timestampMs": "1456844400000" },
+    { "latitudeE7": 0, "longitudeE7": 0, "accuracy": 5000, "timestamp": "2016-03-01T16:00:00Z" },
+    { "accuracy": 5, "timestamp": "2016-03-01T17:00:00Z" }
+  ]
+}

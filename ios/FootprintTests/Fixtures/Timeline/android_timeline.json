@@ -1,0 +1,128 @@
+{
+  "semanticSegments": [
+    {
+      "startTime": "2024-06-01T18:02:11.000+02:00",
+      "endTime": "2024-06-05T07:41:30.000+02:00",
+      "startTimeTimezoneUtcOffsetMinutes": 120,
+      "endTimeTimezoneUtcOffsetMinutes": 120,
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.9300000071525574,
+        "topCandidate": {
+          "placeId": "ChIJ6xQ0WrlxwkcRbYEUPxIQBd0",
+          "semanticType": "HOME",
+          "probability": 0.8826711177825928,
+          "placeLocation": { "latLng": "51.0543422°, 3.7174243°" }
+        }
+      }
+    },
+    {
+      "startTime": "2024-06-05T07:41:30.000+02:00",
+      "endTime": "2024-06-05T10:12:04.000+02:00",
+      "startTimeTimezoneUtcOffsetMinutes": 120,
+      "endTimeTimezoneUtcOffsetMinutes": 120,
+      "activity": {
+        "start": { "latLng": "51.0543422°, 3.7174243°" },
+        "end": { "latLng": "48.8809940°, 2.3553089°" },
+        "distanceMeters": 263418.25,
+        "probability": 0.9711558222770691,
+        "topCandidate": { "type": "IN_TRAIN", "probability": 0.8204745650291443 }
+      }
+    },
+    {
+      "startTime": "2024-06-05T08:00:00.000+02:00",
+      "endTime": "2024-06-05T10:00:00.000+02:00",
+      "timelinePath": [
+        { "point": "50.6292°, 3.0573°", "time": "2024-06-05T08:34:00.000+02:00" },
+        { "point": "49.8941°, 2.2958°", "time": "2024-06-05T09:21:00.000+02:00" },
+        { "point": "not a coordinate", "time": "2024-06-05T09:40:00.000+02:00" }
+      ]
+    },
+    {
+      "startTime": "2024-06-05T10:30:00.000+02:00",
+      "endTime": "2024-06-08T16:05:00.000+02:00",
+      "startTimeTimezoneUtcOffsetMinutes": 120,
+      "endTimeTimezoneUtcOffsetMinutes": 120,
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.8500000238418579,
+        "topCandidate": {
+          "placeId": "ChIJLU7jZClu5kcR4PcOOO6p3I0",
+          "semanticType": "SEARCHED_ADDRESS",
+          "probability": 0.6123512983322144,
+          "placeLocation": { "latLng": "48.8566140°, 2.3522219°" }
+        }
+      }
+    },
+    {
+      "startTime": "2024-06-06T12:00:00.000+02:00",
+      "endTime": "2024-06-06T13:00:00.000+02:00",
+      "visit": {
+        "hierarchyLevel": 1,
+        "probability": 0.4,
+        "topCandidate": {
+          "placeId": "missing-location",
+          "semanticType": "UNKNOWN",
+          "probability": 0.2
+        }
+      }
+    },
+    {
+      "startTime": "2024-06-08T16:05:00.000+02:00",
+      "endTime": "2024-06-08T18:31:00.000+02:00",
+      "activity": {
+        "start": { "latLng": "48.8809940°, 2.3553089°" },
+        "end": { "latLng": "51.0543422°, 3.7174243°" },
+        "distanceMeters": 263418.25,
+        "topCandidate": { "type": "IN_TRAIN", "probability": 0.79 }
+      }
+    },
+    {
+      "startTime": "2024-06-01T00:00:00.000+02:00",
+      "endTime": "2024-06-09T00:00:00.000+02:00",
+      "timelineMemory": {
+        "trip": {
+          "distanceFromOriginKms": 264,
+          "destinations": [ { "identifier": { "placeId": "ChIJD7fiBh9u5kcRYJSMaMOCCwQ" } } ]
+        }
+      }
+    }
+  ],
+  "rawSignals": [
+    {
+      "position": {
+        "LatLng": "48.8583701°, 2.2944813°",
+        "accuracyMeters": 13,
+        "altitudeMeters": 90.70000457763672,
+        "source": "WIFI",
+        "timestamp": "2024-06-06T11:44:37.000+02:00",
+        "speedMetersPerSecond": 0.07095485180616379
+      }
+    },
+    {
+      "wifiScan": {
+        "deliveryTime": "2024-06-06T11:44:38.000+02:00",
+        "devicesRecords": [ { "mac": 123456789, "rawRssi": -61 } ]
+      }
+    },
+    {
+      "activityRecord": {
+        "probableActivities": [ { "type": "STILL", "confidence": 0.98 } ],
+        "timestamp": "2024-06-06T11:45:00.000+02:00"
+      }
+    },
+    {
+      "position": {
+        "LatLng": "91.0°, 2.29°",
+        "accuracyMeters": 20,
+        "timestamp": "2024-06-06T11:50:00.000+02:00"
+      }
+    }
+  ],
+  "userLocationProfile": {
+    "frequentPlaces": [
+      { "placeId": "ChIJ6xQ0WrlxwkcRbYEUPxIQBd0", "placeLocation": "51.0543422°, 3.7174243°", "label": "HOME" }
+    ],
+    "persona": { "travelModeAffinities": [ { "mode": "WALKING", "affinity": 0.42 } ] }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "timelineObjects": [
+    {
+      "placeVisit": {
+        "location": {
+          "latitudeE7": 500506312,
+          "longitudeE7": 143439906,
+          "placeId": "ChIJEVE_wDqUC0cRZ8HTlcyRBGg",
+          "address": "Prague, Czechia",
+          "name": "Hotel",
+          "locationConfidence": 92.1
+        },
+        "duration": {
+          "startTimestampMs": "1554272037000",
+          "endTimestampMs": "1554315018000"
+        },
+        "placeConfidence": "HIGH_CONFIDENCE",
+        "centerLatE7": 500506312,
+        "centerLngE7": 143439906,
+        "visitConfidence": 85
+      }
+    },
+    {
+      "activitySegment": {
+        "startLocation": { "latitudeE7": 500506312, "longitudeE7": 143439906 },
+        "endLocation": { "latitudeE7": 481482000, "longitudeE7": 165890000 },
+        "duration": {
+          "startTimestamp": "2019-04-04T08:00:00Z",
+          "endTimestamp": "2019-04-04T12:30:00.123Z"
+        },
+        "distance": 290000,
+        "activityType": "IN_PASSENGER_VEHICLE",
+        "confidence": "HIGH",
+        "waypointPath": { "waypoints": [ { "latE7": 495000000, "lngE7": 155000000 } ] },
+        "simplifiedRawPath": {
+          "points": [
+            { "latE7": 491951000, "lngE7": 166068000, "accuracyMeters": 10, "timestamp": "2019-04-04T10:15:00Z" }
+          ]
+        }
+      }
+    },
+    {
+      "placeVisit": {
+        "location": { "latitudeE7": 482082000, "longitudeE7": 163738000, "name": "Vienna" },
+        "duration": {
+          "startTimestamp": "2019-04-04T12:45:00Z",
+          "endTimestamp": "2019-04-06T09:00:00Z"
+        }
+      }
+    },
+    {
+      "placeVisit": {
+        "location": { "placeId": "no-coordinates" },
+        "duration": { "startTimestamp": "2019-04-05T12:00:00Z", "endTimestamp": "2019-04-05T13:00:00Z" }
+      }
+    },
+    { "unknownObject": { "foo": "bar" } }
+  ]
+}

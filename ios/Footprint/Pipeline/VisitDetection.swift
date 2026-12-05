@@ -5,6 +5,8 @@ enum SampleSource: String, Codable, Sendable, CaseIterable {
     case gps
     case photo
     case manual
+    /// An imported Google Maps Timeline export; parsed on device, never stored as samples.
+    case timeline
 }
 
 /// All visit-detection thresholds (§3.3) in one place, so field tuning changes constants, not logic.

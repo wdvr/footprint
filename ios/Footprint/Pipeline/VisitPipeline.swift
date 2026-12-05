@@ -149,6 +149,31 @@ final class VisitPipeline {
         return newPlaces
     }
 
+    /// Records visits derived from imported history (a Google Timeline export) through the same
+    /// upserts as live detection, so re-importing a file, or importing history the phone already
+    /// recorded, extends the overlapping rows instead of counting a second visit. The imported
+    /// samples themselves are never stored.
+    @discardableResult
+    func importVisits(
+        _ visits: [DetectedVisit],
+        cityVisits: [DetectedCityVisit],
+        now: Date = Date()
+    ) -> (places: [NewPlace], cityIds: [String]) {
+        guard let context = container?.mainContext else { return ([], []) }
+        let arrivals = visits.map(\.arrivedAt) + cityVisits.map(\.arrivedAt)
+        guard let first = arrivals.min() else { return ([], []) }
+        let places = upsert(visits.sorted { $0.arrivedAt < $1.arrivedAt }, windowStart: first, in: context, now: now)
+        var cityIds: [String] = []
+        if !cityVisits.isEmpty, let gazetteer = cityLayer.resolvedGazetteer {
+            cityIds = CityVisitRecorder.upsert(
+                cityVisits.sorted { $0.arrivedAt < $1.arrivedAt }, gazetteer: gazetteer,
+                windowStart: first, in: context, now: now
+            )
+        }
+        try? context.save()
+        return (places, cityIds)
+    }
+
     func status() -> Status {
         guard let context = container?.mainContext else { return Status() }
         return Status(

@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail, Calendar, Photos";
 "import.photo_limit" = "Photo limit";
 "import.photo_limit_none" = "None";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "Oś czasu Map Google";
+"import.timeline.sources_footer" = "Zaimportuj lata historii podróży z eksportu osi czasu. Plik jest odczytywany wyłącznie na tym urządzeniu.";
+"import.timeline.last_imported" = "Ostatni import %@";
+"import.timeline.not_imported" = "Jeszcze nie zaimportowano";
+"import.timeline.import_action" = "Importuj";
+"import.timeline.choose_file" = "Wybierz plik eksportu";
+"import.timeline.intro_body" = "Footprint odczytuje eksport osi czasu Map Google i dodaje odwiedzone kraje, regiony i miasta wraz z datami.";
+"import.timeline.how_to_title" = "Jak wyeksportować";
+"import.timeline.how_to_android" = "Android: Ustawienia > Lokalizacja > Usługi lokalizacyjne > Oś czasu > Eksportuj dane osi czasu";
+"import.timeline.how_to_ios" = "iPhone: Mapy Google > Twoja oś czasu > Więcej > Ustawienia lokalizacji i prywatności > Eksportuj dane osi czasu";
+"import.timeline.how_to_takeout" = "Starsze pliki Google Takeout (Semantic Location History, Records.json) też działają. Możesz wybrać kilka plików naraz.";
+"import.timeline.privacy" = "Plik jest odczytywany wyłącznie na tym urządzeniu. Surowa historia lokalizacji nigdy nie jest wysyłana ani przechowywana; zapisywane są tylko odwiedzone miejsca i daty.";
+"import.timeline.reading" = "Odczytywanie osi czasu…";
+"import.timeline.importing" = "Importowanie…";
+"import.timeline.new_places" = "Nowe miejsca";
+"import.timeline.already_visited" = "Już w Twoim footprincie: %d (historia wizyt zostanie scalona)";
+"import.timeline.skipped_entries" = "Pominięte nieczytelne wpisy: %d";
+"import.timeline.failed_files" = "Pliki, których nie udało się odczytać: %d";
+"import.timeline.layover" = "Przesiadka";
+"import.timeline.first_visit" = "Pierwsza wizyta %@";
+"import.timeline.section_countries" = "Kraje";
+"import.timeline.section_regions" = "Regiony";
+"import.timeline.section_counties" = "Hrabstwa";
+"import.timeline.section_cities" = "Miasta";
+"import.timeline.import_button" = "Importuj (%d)";
+"import.timeline.select_all" = "Zaznacz wszystko";
+"import.timeline.deselect_all" = "Odznacz wszystko";
+"import.timeline.nothing_new" = "Nie znaleziono nowych miejsc";
+"import.timeline.done_title" = "Import zakończony";
+"import.timeline.done_places" = "Dodane miejsca: %d";
+"import.timeline.done_cities" = "Dodane miasta: %d";
+"import.timeline.done_medals" = "Nowe medale: %d";
+"import.timeline.error_title" = "Nie udało się zaimportować";
+"import.timeline.error_not_json" = "Ten plik nie jest prawidłowym JSON. Może być niekompletny; spróbuj wyeksportować go ponownie.";
+"import.timeline.error_format" = "To nie wygląda na eksport osi czasu Map Google.";
+"import.timeline.error_no_data" = "Ten eksport nie zawiera lokalizacji.";
+"import.timeline.error_read" = "Nie udało się otworzyć pliku.";
+"import.timeline.try_again" = "Wybierz inny plik";
 
 // MARK: - Data Management
 "data.backup" = "Backup Data";

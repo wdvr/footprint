@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail, Calendar, Photos";
 "import.photo_limit" = "Photo limit";
 "import.photo_limit_none" = "None";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "Google Maps Timeline";
+"import.timeline.sources_footer" = "Import years of travel history from a Timeline export. The file is read on this device only.";
+"import.timeline.last_imported" = "Last imported %@";
+"import.timeline.not_imported" = "Not yet imported";
+"import.timeline.import_action" = "Import";
+"import.timeline.choose_file" = "Choose Export File";
+"import.timeline.intro_body" = "Footprint reads your Google Maps Timeline export and adds the countries, regions and cities you visited, with their dates.";
+"import.timeline.how_to_title" = "How to export";
+"import.timeline.how_to_android" = "Android: Settings > Location > Location services > Timeline > Export Timeline data";
+"import.timeline.how_to_ios" = "iPhone: Google Maps > Your Timeline > More > Location & privacy settings > Export Timeline data";
+"import.timeline.how_to_takeout" = "Older Google Takeout files (Semantic Location History, Records.json) work too. You can select several files at once.";
+"import.timeline.privacy" = "Your file is read on this device only. Raw location history is never uploaded or stored; only the places you visited and their dates are saved.";
+"import.timeline.reading" = "Reading your Timeline…";
+"import.timeline.importing" = "Importing…";
+"import.timeline.new_places" = "New places";
+"import.timeline.already_visited" = "Already in your footprint: %d (visit history will be merged)";
+"import.timeline.skipped_entries" = "Unreadable entries skipped: %d";
+"import.timeline.failed_files" = "Files that couldn't be read: %d";
+"import.timeline.layover" = "Layover";
+"import.timeline.first_visit" = "First visit %@";
+"import.timeline.section_countries" = "Countries";
+"import.timeline.section_regions" = "Regions";
+"import.timeline.section_counties" = "Counties";
+"import.timeline.section_cities" = "Cities";
+"import.timeline.import_button" = "Import (%d)";
+"import.timeline.select_all" = "Select All";
+"import.timeline.deselect_all" = "Deselect All";
+"import.timeline.nothing_new" = "No new places found";
+"import.timeline.done_title" = "Import complete";
+"import.timeline.done_places" = "Places added: %d";
+"import.timeline.done_cities" = "Cities added: %d";
+"import.timeline.done_medals" = "New medals: %d";
+"import.timeline.error_title" = "Couldn't import";
+"import.timeline.error_not_json" = "This file isn't valid JSON. It may be incomplete; try exporting it again.";
+"import.timeline.error_format" = "This doesn't look like a Google Maps Timeline export.";
+"import.timeline.error_no_data" = "This Timeline export contains no locations.";
+"import.timeline.error_read" = "The file couldn't be opened.";
+"import.timeline.try_again" = "Choose Another File";
 
 // MARK: - Data Management
 "data.backup" = "Backup Data";

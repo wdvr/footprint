@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail, Kalender, Fotos";
 "import.photo_limit" = "Fotolimit";
 "import.photo_limit_none" = "Keins";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "Google Maps Zeitachse";
+"import.timeline.sources_footer" = "Importiere jahrelange Reisehistorie aus einem Zeitachsen-Export. Die Datei wird nur auf diesem Gerät gelesen.";
+"import.timeline.last_imported" = "Zuletzt importiert %@";
+"import.timeline.not_imported" = "Noch nicht importiert";
+"import.timeline.import_action" = "Importieren";
+"import.timeline.choose_file" = "Exportdatei wählen";
+"import.timeline.intro_body" = "Footprint liest deinen Google Maps Zeitachsen-Export und fügt die besuchten Länder, Regionen und Städte mit Datum hinzu.";
+"import.timeline.how_to_title" = "So exportierst du";
+"import.timeline.how_to_android" = "Android: Einstellungen > Standort > Standortdienste > Zeitachse > Zeitachsendaten exportieren";
+"import.timeline.how_to_ios" = "iPhone: Google Maps > Deine Zeitachse > Mehr > Standort- und Datenschutzeinstellungen > Zeitachsendaten exportieren";
+"import.timeline.how_to_takeout" = "Ältere Google Takeout-Dateien (Semantic Location History, Records.json) funktionieren auch. Du kannst mehrere Dateien gleichzeitig auswählen.";
+"import.timeline.privacy" = "Deine Datei wird nur auf diesem Gerät gelesen. Rohe Standortdaten werden nie hochgeladen oder gespeichert; nur besuchte Orte und ihre Daten werden gesichert.";
+"import.timeline.reading" = "Zeitachse wird gelesen…";
+"import.timeline.importing" = "Wird importiert…";
+"import.timeline.new_places" = "Neue Orte";
+"import.timeline.already_visited" = "Bereits in deinem Footprint: %d (Besuchshistorie wird zusammengeführt)";
+"import.timeline.skipped_entries" = "Unlesbare Einträge übersprungen: %d";
+"import.timeline.failed_files" = "Nicht lesbare Dateien: %d";
+"import.timeline.layover" = "Zwischenstopp";
+"import.timeline.first_visit" = "Erster Besuch %@";
+"import.timeline.section_countries" = "Länder";
+"import.timeline.section_regions" = "Regionen";
+"import.timeline.section_counties" = "Countys";
+"import.timeline.section_cities" = "Städte";
+"import.timeline.import_button" = "Importieren (%d)";
+"import.timeline.select_all" = "Alle auswählen";
+"import.timeline.deselect_all" = "Alle abwählen";
+"import.timeline.nothing_new" = "Keine neuen Orte gefunden";
+"import.timeline.done_title" = "Import abgeschlossen";
+"import.timeline.done_places" = "Hinzugefügte Orte: %d";
+"import.timeline.done_cities" = "Hinzugefügte Städte: %d";
+"import.timeline.done_medals" = "Neue Medaillen: %d";
+"import.timeline.error_title" = "Import fehlgeschlagen";
+"import.timeline.error_not_json" = "Diese Datei ist kein gültiges JSON. Sie ist eventuell unvollständig; exportiere sie erneut.";
+"import.timeline.error_format" = "Das sieht nicht nach einem Google Maps Zeitachsen-Export aus.";
+"import.timeline.error_no_data" = "Dieser Zeitachsen-Export enthält keine Standorte.";
+"import.timeline.error_read" = "Die Datei konnte nicht geöffnet werden.";
+"import.timeline.try_again" = "Andere Datei wählen";
 
 // MARK: - Data Management
 "data.backup" = "Daten sichern";
