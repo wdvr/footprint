@@ -1,9 +1,10 @@
 """Sync API routes for offline-first functionality."""
 
 from datetime import UTC, datetime
+from decimal import Decimal
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, Response
+from pydantic import BaseModel, ConfigDict
 
 from src.api.routes.auth import get_current_user
 from src.services.dynamodb import db_service
@@ -320,3 +321,172 @@ async def sync_simple(
         synced_at=datetime.now(UTC).isoformat(),
         conflicts_resolved=conflicts_resolved,
     )
+
+
+# --- Evidence record sync (§5.3): keys-only visits and earned medals ---
+#
+# Same contract as /sync/simple: last-write-wins per record on the client's
+# last_modified_at, soft deletes as tombstones. Times are Apple reference-date
+# seconds (Date.timeIntervalSinceReferenceDate), as the iOS encoder sends them.
+# Visits carry place keys and dates only: the models below have no coordinate
+# fields, so a centroid sent by a client is dropped before it reaches storage.
+
+APPLE_REFERENCE_EPOCH = 978307200.0  # 2001-01-01T00:00:00Z in unix seconds
+
+
+class VisitRecord(BaseModel):
+    """A `Visit` in its synced, keys-only form."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    record_id: str
+    level: str
+    country_code: str | None = None
+    subdivision_code: str | None = None
+    county_fips: str | None = None
+    city_id: str | None = None
+    region_ids: list[str] = []
+    kind: str = "visited"
+    source: str = "gps"
+    evidence: str = "detected"
+    arrived_at: float
+    departed_at: float | None = None
+    is_date_known: bool = True
+    is_deleted: bool = False
+    last_modified_at: float
+
+
+class MedalTierRecord(BaseModel):
+    """One earned tier of a medal."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    level: str
+    earned_at: float
+    trigger: str = ""
+    is_legacy: bool = False
+
+
+class MedalRecord(BaseModel):
+    """An `EarnedMedal` (one record per medal id)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    medal_id: str
+    tier_level: str
+    earned_at: float
+    is_retroactive: bool = False
+    surfaced_at: float | None = None
+    catalog_version: int = 1
+    trigger_name: str | None = None
+    tier_history: list[MedalTierRecord] = []
+    is_deleted: bool = False
+    last_modified_at: float
+
+
+class RecordSyncRequest(BaseModel):
+    """Client changes since its last record sync."""
+
+    last_sync_at: float | None = None
+    visits: list[VisitRecord] = []
+    medals: list[MedalRecord] = []
+
+
+class RecordSyncResponse(BaseModel):
+    """Server records changed since the client's last record sync."""
+
+    visits: list[VisitRecord]
+    medals: list[MedalRecord]
+    synced_at: float
+    conflicts_resolved: int
+
+
+def _to_dynamo(value):
+    """DynamoDB rejects floats: store numbers as Decimal."""
+    if isinstance(value, float):
+        return Decimal(str(value))
+    if isinstance(value, list):
+        return [_to_dynamo(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _to_dynamo(v) for k, v in value.items()}
+    return value
+
+
+def _from_dynamo(value):
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, list):
+        return [_from_dynamo(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _from_dynamo(v) for k, v in value.items()}
+    return value
+
+
+def _now_reference_seconds() -> float:
+    return datetime.now(UTC).timestamp() - APPLE_REFERENCE_EPOCH
+
+
+def apply_record_changes(
+    user_id: str, kind: str, changes: list[BaseModel], id_field: str, now: float
+) -> int:
+    """
+    Store client records under last-write-wins. Returns how many client
+    records lost to a newer server copy.
+    """
+    lost = 0
+    for change in changes:
+        record_id = getattr(change, id_field)
+        existing = db_service.get_sync_record(user_id, kind, record_id)
+        if existing and float(existing.get("last_modified_at", 0)) > (
+            change.last_modified_at
+        ):
+            lost += 1
+            continue
+        data = change.model_dump()
+        data["server_modified_at"] = now
+        db_service.put_sync_record(user_id, kind, record_id, _to_dynamo(data))
+    return lost
+
+
+def records_since(
+    user_id: str, kind: str, model: type[BaseModel], since: float | None
+) -> list[BaseModel]:
+    """Records the server accepted after `since` (all of them on a first sync)."""
+    out = []
+    for item in db_service.get_sync_records(user_id, kind):
+        item = _from_dynamo(item)
+        if since is not None and item.get("server_modified_at", 0) <= since:
+            continue
+        out.append(model.model_validate(item))
+    return out
+
+
+@router.post("/records", response_model=RecordSyncResponse)
+async def sync_records(
+    request: RecordSyncRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    Sync keys-only visits and earned medals (§5.3).
+
+    Client changes are applied first (last-write-wins per record), then every
+    record the server accepted after `last_sync_at` is returned, including the
+    client's own and tombstones, so all devices converge on the same set.
+    """
+    user_id = current_user["user_id"]
+    now = _now_reference_seconds()
+    lost = apply_record_changes(user_id, "visit", request.visits, "record_id", now)
+    lost += apply_record_changes(user_id, "medal", request.medals, "medal_id", now)
+    return RecordSyncResponse(
+        visits=records_since(user_id, "visit", VisitRecord, request.last_sync_at),
+        medals=records_since(user_id, "medal", MedalRecord, request.last_sync_at),
+        synced_at=now,
+        conflicts_resolved=lost,
+    )
+
+
+@router.delete("/records", status_code=204)
+async def delete_all_records(current_user: dict = Depends(get_current_user)):
+    """Hard-delete every synced visit and medal (Clear All Data)."""
+    db_service.delete_all_sync_records(current_user["user_id"])
+    return Response(status_code=204)

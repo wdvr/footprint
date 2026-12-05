@@ -239,6 +239,66 @@ class DynamoDBService:
         )
         return response.get("Items", [])
 
+    # Synced evidence records (§5.3): keys-only visits and earned medals
+    RECORD_PREFIXES = {"visit": "VISIT#", "medal": "MEDAL#"}
+
+    def _query_all(self, **kwargs: Any) -> list[dict[str, Any]]:
+        """Run a query and follow pagination to the end."""
+        items: list[dict[str, Any]] = []
+        while True:
+            response = table.query(**kwargs)
+            items.extend(response.get("Items", []))
+            last_key = response.get("LastEvaluatedKey")
+            if not last_key:
+                return items
+            kwargs["ExclusiveStartKey"] = last_key
+
+    def get_sync_record(
+        self, user_id: str, kind: str, record_id: str
+    ) -> dict[str, Any] | None:
+        """Get one synced record (kind = visit | medal)."""
+        response = table.get_item(
+            Key={
+                "pk": self._get_user_pk(user_id),
+                "sk": f"{self.RECORD_PREFIXES[kind]}{record_id}",
+            }
+        )
+        return response.get("Item")
+
+    def put_sync_record(
+        self, user_id: str, kind: str, record_id: str, data: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Store a synced record, replacing any previous version."""
+        item = {
+            **data,
+            "pk": self._get_user_pk(user_id),
+            "sk": f"{self.RECORD_PREFIXES[kind]}{record_id}",
+            "entity_type": f"sync_{kind}",
+            "user_id": user_id,
+            "updated_at": datetime.now(UTC).isoformat(),
+        }
+        table.put_item(Item=item)
+        return item
+
+    def get_sync_records(self, user_id: str, kind: str) -> list[dict[str, Any]]:
+        """All synced records of one kind for a user, tombstones included."""
+        return self._query_all(
+            KeyConditionExpression=Key("pk").eq(self._get_user_pk(user_id))
+            & Key("sk").begins_with(self.RECORD_PREFIXES[kind])
+        )
+
+    def delete_all_sync_records(self, user_id: str) -> int:
+        """Hard-delete every synced visit and medal record of a user."""
+        items = [
+            item
+            for kind in self.RECORD_PREFIXES
+            for item in self.get_sync_records(user_id, kind)
+        ]
+        with table.batch_writer() as batch:
+            for item in items:
+                batch.delete_item(Key={"pk": item["pk"], "sk": item["sk"]})
+        return len(items)
+
     # Friend operations
     FRIEND_SK = "FRIEND#{friend_id}"
     FRIEND_REQUEST_SK = "FRIEND_REQUEST#{request_id}"
