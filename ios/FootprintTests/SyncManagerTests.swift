@@ -13,7 +13,7 @@ final class SyncManagerTests: XCTestCase {
 
         // Create in-memory model container for testing
         let schema = Schema([VisitedPlace.self])
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let config = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         testContainer = try ModelContainer(for: schema, configurations: [config])
         testContext = testContainer.mainContext
     }
@@ -103,7 +103,7 @@ final class VisitedPlaceDataTests: XCTestCase {
         try super.setUpWithError()
 
         let schema = Schema([VisitedPlace.self])
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let config = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         testContainer = try ModelContainer(for: schema, configurations: [config])
         testContext = testContainer.mainContext
     }

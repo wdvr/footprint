@@ -69,16 +69,19 @@ enum CityVisitRecorder {
         for visit in detected {
             guard let city = gazetteer.city(id: visit.cityId) else { continue }
             if let row = existing.first(where: { overlaps($0, visit) }) {
+                let mirrored = (row.arrivedAt, row.departedAt, row.kindRaw)
                 let previousArrival = row.arrivedAt
                 row.arrivedAt = min(row.arrivedAt, visit.arrivedAt)
                 row.departedAt = max(row.departedAt ?? visit.departedAt, visit.departedAt)
                 row.sampleCount = max(row.sampleCount, visit.sampleCount)
                 row.centroidLat = visit.centroidLatitude
                 row.centroidLon = visit.centroidLongitude
+                row.hasCentroid = true
                 let upgraded = visit.kind == .visited && row.kind == .transit
                 if upgraded {
                     row.kindRaw = DetectedVisitKind.visited.rawValue
                 }
+                if mirrored != (row.arrivedAt, row.departedAt, row.kindRaw) { row.lastModifiedAt = now }
                 // An upgraded row is a confirmed visit not counted yet (transit never counts). Late
                 // evidence that moved the arrival earlier only backdates; re-deriving an unchanged
                 // row (e.g. one from before the user removed the city) never touches the place.

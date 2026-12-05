@@ -55,9 +55,12 @@ struct FootprintApp: App {
             EarnedMedal.self,
         ])
 
+        // CloudMirror mirrors a keys-only projection; SwiftData's own CloudKit sync (which the
+        // iCloud entitlement would otherwise turn on) would upload samples and centroids.
         let modelConfiguration = ModelConfiguration(
             schema: schema,
-            isStoredInMemoryOnly: isUITesting
+            isStoredInMemoryOnly: isUITesting,
+            cloudKitDatabase: .none
         )
 
         do {
@@ -212,6 +215,9 @@ struct DatabaseErrorView: View {
             try? fileManager.removeItem(at: storeURL)
             try? fileManager.removeItem(at: storeShmURL)
             try? fileManager.removeItem(at: storeWalURL)
+            // The mirror's manifest describes the deleted store: forget it, so the next sync
+            // restores from iCloud instead of uploading the deletions.
+            CloudMirror.forgetMirroredRecords()
 
             Log.app.info("Database files deleted, restarting app...")
         }
@@ -293,6 +299,9 @@ struct RootView: View {
                             // Configure sync manager and start sync
                             SyncManager.shared.configure(modelContext: modelContext)
                             await SyncManager.shared.sync()
+                            // iCloud mirror of the same records, independent of backend sign-in
+                            CloudMirror.shared.configure(modelContext: modelContext)
+                            await CloudMirror.shared.sync()
 
                             // Request push notification permission once
                             if !hasRequestedNotifications {
@@ -312,6 +321,7 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active, !isUITesting {
                 Task { await authManager.refreshSessionIfNeeded() }
+                Task { await CloudMirror.shared.sync() }
             }
         }
     }

@@ -13,7 +13,7 @@ final class VisitPipelineTests: XCTestCase {
     override func setUpWithError() throws {
         container = try ModelContainer(
             for: Schema([VisitedPlace.self, LocationSample.self, Visit.self]),
-            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+            configurations: [ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)]
         )
         defaults = UserDefaults(suiteName: "VisitPipelineTests")
         defaults.removePersistentDomain(forName: "VisitPipelineTests")

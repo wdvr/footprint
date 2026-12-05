@@ -364,10 +364,12 @@ struct SettingsView: View {
                 // Sync Section
                 Section("Sync") {
                     SyncStatusRow()
+                    CloudMirrorStatusRow()
 
                     Button {
                         Task {
                             await SyncManager.shared.forceFullSync()
+                            await CloudMirror.shared.sync()
                         }
                     } label: {
                         Label("Force Full Sync", systemImage: "arrow.triangle.2.circlepath")
@@ -799,6 +801,11 @@ struct SettingsView: View {
         // Clear sync state so next login does a full sync
         SyncManager.shared.forceResetSyncState()
 
+        // Hard-delete the iCloud mirror (§6.2); retried on the next sync if offline
+        Task {
+            await CloudMirror.shared.eraseMirror()
+        }
+
         // Clear widget data
         if let defaults = UserDefaults(suiteName: "group.com.wouterdevriendt.footprint") {
             defaults.set(0, forKey: "countriesVisited")
@@ -998,6 +1005,46 @@ struct SyncStatusRow: View {
                 }
                 .accessibilityLabel("Sync now")
                 .accessibilityHint("Double tap to synchronize your travel data")
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - iCloud Mirror
+
+struct CloudMirrorStatusRow: View {
+    @State private var mirror = CloudMirror.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: $mirror.isEnabled) {
+                Label("iCloud Mirror", systemImage: "icloud")
+            }
+            .onChange(of: mirror.isEnabled) { _, enabled in
+                if enabled { Task { await mirror.sync() } }
+            }
+
+            Group {
+                if !mirror.isEnabled {
+                    Text("Off: keep places, visits and medals on this device. On: mirror them to your private iCloud so your devices stay in sync; location samples never leave the device.")
+                } else if mirror.isAccountAvailable == false {
+                    Text("Sign in to iCloud to mirror your places across devices")
+                } else if mirror.isSyncing {
+                    Text("Mirroring...")
+                } else if let last = mirror.lastMirrorAt {
+                    Text("Last: \(last.formatted(date: .abbreviated, time: .shortened))")
+                } else {
+                    Text("Never mirrored")
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+            if let error = mirror.error {
+                Text(error)
+                    .font(.caption2)
+                    .foregroundStyle(.red)
             }
         }
         .accessibilityElement(children: .combine)
@@ -2610,6 +2657,7 @@ struct CountryListView: View {
     private func refreshData() async {
         isRefreshing = true
         await SyncManager.shared.sync()
+        await CloudMirror.shared.sync()
         isRefreshing = false
     }
 
