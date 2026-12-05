@@ -204,9 +204,10 @@ async def delete_account(current_user: dict = Depends(get_current_user)):
     Delete current user account.
 
     Permanently deletes the user account and all associated data.
-    This includes: PROFILE, PLACE#*, SYNC#*, FRIEND#*, FRIEND_REQUEST#*,
-    FEEDBACK#*, GOOGLE_TOKENS, DEVICE_TOKEN#*, IMPORT_JOB#*, IMPORT_RESULTS#*.
-    Also removes bidirectional friendships from other users.
+    This includes: PROFILE, PLACE#*, VISIT#*, MEDAL#*, SYNC#*, FRIEND#*,
+    FRIEND_REQUEST#*, FEEDBACK#*, GOOGLE_TOKENS, DEVICE_TOKEN#*, IMPORT_JOB#*,
+    IMPORT_RESULTS#*, REFRESH#*. Also removes bidirectional friendships and the
+    friend requests this user sent from other users' partitions.
     """
     user_id = current_user["user_id"]
     user_pk = f"USER#{user_id}"
@@ -257,6 +258,25 @@ async def delete_account(current_user: dict = Depends(get_current_user)):
         friend_pk = f"USER#{friend_id}"
         friend_sk = f"FRIEND#{user_id}"
         table.delete_item(Key={"pk": friend_pk, "sk": friend_sk})
+
+    # Step 4: Friend requests this user sent live in the recipients' partitions
+    sent_requests = []
+    last_evaluated_key = None
+    while True:
+        query_kwargs = {
+            "IndexName": "gsi1",
+            "KeyConditionExpression": "gsi1pk = :gsi1pk",
+            "ExpressionAttributeValues": {":gsi1pk": f"FRIEND_REQUEST#{user_id}"},
+        }
+        if last_evaluated_key:
+            query_kwargs["ExclusiveStartKey"] = last_evaluated_key
+        response = table.query(**query_kwargs)
+        sent_requests.extend(response.get("Items", []))
+        last_evaluated_key = response.get("LastEvaluatedKey")
+        if not last_evaluated_key:
+            break
+    for item in sent_requests:
+        table.delete_item(Key={"pk": item["pk"], "sk": item["sk"]})
 
     logger.info(f"Account deletion completed for user {user_id}")
 

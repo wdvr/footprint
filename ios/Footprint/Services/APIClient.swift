@@ -464,6 +464,14 @@ actor APIClient {
         return try await request(path: "/sync/simple", method: .post, body: body, authenticated: true)
     }
 
+    func syncRecords(_ body: RecordSync.Request) async throws -> RecordSync.Response {
+        try await request(path: "/sync/records", method: .post, body: body, authenticated: true)
+    }
+
+    func deleteAllSyncRecords() async throws {
+        let _: EmptyResponse = try await request(path: "/sync/records", method: .delete, authenticated: true)
+    }
+
     // MARK: - Stats Endpoints
 
     struct StatsResponse: Decodable {

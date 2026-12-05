@@ -56,9 +56,9 @@ enum CityVisitRecorder {
         now: Date
     ) -> [String] {
         let level = DetectedCityVisit.visitLevelRaw
-        var existing = (try? context.fetch(FetchDescriptor<Visit>(
+        var existing = ((try? context.fetch(FetchDescriptor<Visit>(
             predicate: #Predicate { $0.levelRaw == level && ($0.departedAt ?? $0.arrivedAt) >= windowStart }
-        ))) ?? []
+        ))) ?? []).filter { !$0.isSyncedCopy }
         var newCities: [String] = []
 
         for visit in detected {
@@ -70,6 +70,7 @@ enum CityVisitRecorder {
                 row.sampleCount = max(row.sampleCount, visit.sampleCount)
                 row.centroidLat = visit.centroidLatitude
                 row.centroidLon = visit.centroidLongitude
+                row.lastModifiedAt = now
                 let upgraded = visit.kind == .visited && row.kind == .transit
                 if upgraded {
                     row.kindRaw = DetectedVisitKind.visited.rawValue

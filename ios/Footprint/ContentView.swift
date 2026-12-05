@@ -440,6 +440,12 @@ struct SettingsView: View {
                 Section {
                     LabeledContent("Visit pipeline", value: pipelineStatusText)
                         .accessibilityIdentifier("visitPipelineStatus")
+                    NavigationLink {
+                        DataMaintenanceView()
+                    } label: {
+                        Label("Data Maintenance", systemImage: "wrench.and.screwdriver")
+                    }
+                    .accessibilityIdentifier("dataMaintenanceLink")
                 } header: {
                     Text("Advanced")
                 }
@@ -704,6 +710,8 @@ struct SettingsView: View {
             // Clear all local data
             await MainActor.run {
                 clearAllData()
+                // Account deletion leaves nothing of the account on the device, not even tombstones
+                LocalDataEraser.eraseAccountData(in: modelContext)
             }
             // Sign out
             await AuthManager.shared.signOut()
@@ -714,6 +722,8 @@ struct SettingsView: View {
         // Delete all places from server first (fire and forget)
         Task {
             try? await APIClient.shared.deleteAllPlaces()
+            // Synced visits and medals too, or the next full sync would bring them back
+            try? await APIClient.shared.deleteAllSyncRecords()
         }
 
         // Soft-delete all visited places
@@ -875,6 +885,88 @@ struct StateTrackingCountryPicker: View {
         }
         .navigationTitle("State Tracking")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Data Maintenance (§5.4)
+
+struct DataMaintenanceView: View {
+    @Environment(\.modelContext) private var modelContext
+    @State private var report: MaintenanceReport? = DataMaintenance.lastReport()
+    @State private var showingDeleteSamplesAlert = false
+    @State private var deletedSamples: Int?
+
+    private var reportURL: URL? {
+        guard let report else { return nil }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("footprint-maintenance-report.json")
+        do {
+            try report.exportData().write(to: url)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Button {
+                    report = DataMaintenance.run(in: modelContext)
+                } label: {
+                    Label("Run Maintenance", systemImage: "wrench.and.screwdriver")
+                }
+                .accessibilityIdentifier("runDataMaintenance")
+            } footer: {
+                Text("Merges duplicate places, visits and medals and repairs inconsistent records on this device. Safe to run any time.")
+            }
+
+            if let report {
+                Section("Last run") {
+                    LabeledContent("Ran", value: report.ranAt.formatted(date: .abbreviated, time: .shortened))
+                    LabeledContent("Fixed", value: "\(report.fixedCount)")
+                    LabeledContent("Duplicate places merged", value: "\(report.placeDuplicatesMerged + report.placeTombstonesPurged)")
+                    LabeledContent("Duplicate visits removed", value: "\(report.visitDuplicatesRemoved)")
+                    LabeledContent("Duplicate medals merged", value: "\(report.medalDuplicatesMerged)")
+                    LabeledContent("Records repaired", value: "\(report.placesRepaired + report.visitsRepaired + report.medalsRepaired)")
+                    LabeledContent("Checked", value: "\(report.placesChecked) places · \(report.visitsChecked) visits · \(report.medalsChecked) medals")
+                    ForEach(report.issues, id: \.self) { issue in
+                        Text(issue)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    if let reportURL {
+                        ShareLink(item: reportURL) {
+                            Label("Export Report", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                }
+            }
+
+            Section {
+                Button(role: .destructive) {
+                    showingDeleteSamplesAlert = true
+                } label: {
+                    Label("Delete Location History Only", systemImage: "location.slash")
+                }
+            } footer: {
+                Text("Deletes the raw location samples stored on this iPhone. Your places, visits and medals stay.")
+            }
+        }
+        .navigationTitle("Data Maintenance")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("Delete Location History?", isPresented: $showingDeleteSamplesAlert) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) {
+                deletedSamples = LocalDataEraser.eraseLocationSamples(in: modelContext)
+            }
+        } message: {
+            Text("Raw location samples never leave this iPhone. Deleting them cannot be undone, and visits can no longer be re-derived from them.")
+        }
+        .alert("Location History Deleted", isPresented: .init(get: { deletedSamples != nil }, set: { if !$0 { deletedSamples = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Deleted \(deletedSamples ?? 0) samples.")
+        }
     }
 }
 

@@ -254,16 +254,20 @@ class TestDeleteAccount:
         }
 
         # Simulate items returned by query (profile, a place, a friend)
-        mock_table.query.return_value = {
-            "Items": [
-                {"pk": "USER#user-123", "sk": "PROFILE"},
-                {"pk": "USER#user-123", "sk": "PLACE#country#US"},
-                {"pk": "USER#user-123", "sk": "FRIEND#friend-456"},
-                {"pk": "USER#user-123", "sk": "GOOGLE_TOKENS"},
-                {"pk": "USER#user-123", "sk": "FEEDBACK#fb-1"},
-                {"pk": "USER#user-123", "sk": "DEVICE_TOKEN#abc123"},
-            ],
-        }
+        # Then the gsi1 query for friend requests the user sent (none here)
+        mock_table.query.side_effect = [
+            {
+                "Items": [
+                    {"pk": "USER#user-123", "sk": "PROFILE"},
+                    {"pk": "USER#user-123", "sk": "PLACE#country#US"},
+                    {"pk": "USER#user-123", "sk": "FRIEND#friend-456"},
+                    {"pk": "USER#user-123", "sk": "GOOGLE_TOKENS"},
+                    {"pk": "USER#user-123", "sk": "FEEDBACK#fb-1"},
+                    {"pk": "USER#user-123", "sk": "DEVICE_TOKEN#abc123"},
+                ],
+            },
+            {"Items": []},
+        ]
 
         # Mock batch_writer context manager
         mock_batch = MagicMock()
@@ -343,6 +347,7 @@ class TestDeleteAccount:
             {
                 "Items": [{"pk": "USER#user-123", "sk": "PLACE#country#FR"}],
             },
+            {"Items": []},  # gsi1: friend requests the user sent
         ]
 
         mock_batch = MagicMock()
@@ -359,5 +364,5 @@ class TestDeleteAccount:
         assert response.status_code == 204
         # Two items deleted across two pages
         assert mock_batch.delete_item.call_count == 2
-        # Query called twice due to pagination
-        assert mock_table.query.call_count == 2
+        # Partition query twice due to pagination, then the sent-requests query
+        assert mock_table.query.call_count == 3

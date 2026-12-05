@@ -65,6 +65,11 @@ final class Visit {
     var evidenceRaw: String = VisitEvidenceKind.detected.rawValue
     /// False for a grandfathered place saved without a visit date.
     var isDateKnown: Bool = true
+    /// Last change to this row's keys or dates (sync last-write-wins, §5.3).
+    var lastModifiedAt: Date = Date.distantPast
+    /// Received from another device through sync: place keys and dates only. The centroid is
+    /// never synced, so it is 0/0 here and must not feed distance, medal coordinates or merges.
+    var isSyncedCopy: Bool = false
 
     init(_ detected: DetectedVisit) {
         self.arrivedAt = detected.arrivedAt
@@ -78,6 +83,7 @@ final class Visit {
         self.countryCode = detected.countryCode
         self.subdivisionCode = detected.subdivisionCode
         self.countyFips = detected.countyFips
+        self.lastModifiedAt = Date()
     }
 
     var source: SampleSource { SampleSource(rawValue: sourceRaw) ?? .gps }
@@ -92,7 +98,7 @@ final class Visit {
         VisitLogEntry(
             level: level, countryCode: countryCode ?? "", subdivisionCode: subdivisionCode, kind: kind,
             arrivedAt: arrivedAt, departedAt: departedAt, centroidLatitude: centroidLat, centroidLongitude: centroidLon,
-            source: source, evidence: evidence, isDateKnown: isDateKnown
+            source: source, evidence: evidence, isDateKnown: isDateKnown, hasCentroid: !isSyncedCopy
         )
     }
 }

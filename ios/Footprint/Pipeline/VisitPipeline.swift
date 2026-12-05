@@ -201,7 +201,7 @@ final class VisitPipeline {
         // Grandfathered rows mirror user records, not stays, so detections never merge into them.
         var existing = ((try? context.fetch(FetchDescriptor<Visit>(
             predicate: #Predicate { ($0.departedAt ?? $0.arrivedAt) >= windowStart }
-        ))) ?? []).filter { $0.evidence == .detected }
+        ))) ?? []).filter { $0.evidence == .detected && !$0.isSyncedCopy }
         var newPlaces: [NewPlace] = []
 
         for visit in detected {
@@ -211,6 +211,7 @@ final class VisitPipeline {
                 row.sampleCount = max(row.sampleCount, visit.sampleCount)
                 row.centroidLat = visit.centroidLatitude
                 row.centroidLon = visit.centroidLongitude
+                row.lastModifiedAt = now
                 if visit.kind == .visited, row.kind == .transit {
                     row.kindRaw = DetectedVisitKind.visited.rawValue
                     if let place = upsertPlace(for: visit, isNewVisit: false, in: context, now: now) {
