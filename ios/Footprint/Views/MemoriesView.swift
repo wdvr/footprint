@@ -310,6 +310,15 @@ struct MemoriesView: View {
             .navigationDestination(item: $selectedTrip) { trip in
                 TripDetailView(trip: trip)
             }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        OnThisDayView()
+                    } label: {
+                        Label(L10n.OnThisDay.title, systemImage: "calendar.badge.clock")
+                    }
+                }
+            }
         }
         .task {
             await loadTrips()

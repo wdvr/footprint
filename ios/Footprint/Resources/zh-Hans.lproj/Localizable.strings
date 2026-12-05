@@ -166,3 +166,16 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - On This Day
+"on_this_day.title" = "那年今日";
+"on_this_day.notification_title" = "旅行回忆";
+"on_this_day.empty_title" = "还没有回忆";
+"on_this_day.empty_message" = "往年%@去过的地方会显示在这里。";
+"on_this_day.header" = "往年%@的旅行";
+"on_this_day.one_year_ago" = "1年前";
+"on_this_day.years_ago" = "%d年前";
+"on_this_day.memory_one_year" = "1年前的今天，你去了%@";
+"on_this_day.memory_years" = "%1$d年前的今天，你去了%2$@";
+"on_this_day.dismiss" = "关闭回忆";
+"on_this_day.card_hint" = "轻点两下查看今天的所有回忆。";

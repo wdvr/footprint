@@ -166,3 +166,16 @@
 "onboarding.tip.tap_country" = "Appuyez sur un pays pour le marquer comme visité";
 "onboarding.tip.bucket_list" = "Appuyez longuement pour ajouter à votre liste de destinations";
 "onboarding.tip.photo_import" = "Importez des photos depuis Réglages pour voir les épingles sur la carte";
+
+// MARK: - On This Day
+"on_this_day.title" = "Ce jour-là";
+"on_this_day.notification_title" = "Souvenir de voyage";
+"on_this_day.empty_title" = "Aucun souvenir pour l'instant";
+"on_this_day.empty_message" = "Les lieux visités un %@ les années précédentes apparaîtront ici.";
+"on_this_day.header" = "Vos voyages du %@ les années précédentes";
+"on_this_day.one_year_ago" = "Il y a 1 an";
+"on_this_day.years_ago" = "Il y a %d ans";
+"on_this_day.memory_one_year" = "Il y a 1 an jour pour jour, vous visitiez %@";
+"on_this_day.memory_years" = "Il y a %1$d ans jour pour jour, vous visitiez %2$@";
+"on_this_day.dismiss" = "Masquer le souvenir";
+"on_this_day.card_hint" = "Touchez deux fois pour voir tous les souvenirs du jour.";

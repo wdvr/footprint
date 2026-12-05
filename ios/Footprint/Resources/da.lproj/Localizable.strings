@@ -166,3 +166,16 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - On This Day
+"on_this_day.title" = "På denne dag";
+"on_this_day.notification_title" = "Rejseminde";
+"on_this_day.empty_title" = "Ingen minder endnu";
+"on_this_day.empty_message" = "Steder, du besøgte den %@ i tidligere år, vises her.";
+"on_this_day.header" = "Dine rejser den %@ i tidligere år";
+"on_this_day.one_year_ago" = "For 1 år siden";
+"on_this_day.years_ago" = "For %d år siden";
+"on_this_day.memory_one_year" = "I dag for 1 år siden besøgte du %@";
+"on_this_day.memory_years" = "I dag for %1$d år siden besøgte du %2$@";
+"on_this_day.dismiss" = "Afvis minde";
+"on_this_day.card_hint" = "Tryk to gange for at se alle dagens minder.";

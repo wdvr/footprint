@@ -165,6 +165,31 @@ enum L10n {
         static let collapseStates = NSLocalizedString("map.collapse_states", comment: "Collapse states")
     }
     
+    // MARK: - On This Day
+    enum OnThisDay {
+        static let title = NSLocalizedString("on_this_day.title", comment: "On This Day screen and card title")
+        static let notificationTitle = NSLocalizedString("on_this_day.notification_title", comment: "On This Day notification title")
+        static let emptyTitle = NSLocalizedString("on_this_day.empty_title", comment: "On This Day empty state title")
+        static func emptyMessage(_ date: String) -> String {
+            String.localizedStringWithFormat(NSLocalizedString("on_this_day.empty_message", comment: "On This Day empty state message; %@ is today's month and day"), date)
+        }
+        static func header(_ date: String) -> String {
+            String.localizedStringWithFormat(NSLocalizedString("on_this_day.header", comment: "On This Day list header; %@ is today's month and day"), date)
+        }
+        static func yearsAgo(_ years: Int) -> String {
+            years == 1
+                ? NSLocalizedString("on_this_day.one_year_ago", comment: "1 year ago")
+                : String.localizedStringWithFormat(NSLocalizedString("on_this_day.years_ago", comment: "%d years ago"), years)
+        }
+        static func memoryDescription(yearsAgo years: Int, place: String) -> String {
+            years == 1
+                ? String.localizedStringWithFormat(NSLocalizedString("on_this_day.memory_one_year", comment: "1 year ago today you visited %@"), place)
+                : String.localizedStringWithFormat(NSLocalizedString("on_this_day.memory_years", comment: "%1$d years ago today you visited %2$@"), years, place)
+        }
+        static let dismiss = NSLocalizedString("on_this_day.dismiss", comment: "Dismiss the On This Day card")
+        static let cardHint = NSLocalizedString("on_this_day.card_hint", comment: "Accessibility hint for the On This Day card")
+    }
+
     // MARK: - Common Actions
     enum Action {
         static let cancel = NSLocalizedString("action.cancel", comment: "Cancel action")

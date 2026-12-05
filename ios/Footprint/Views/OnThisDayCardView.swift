@@ -10,6 +10,7 @@ import SwiftUI
 /// Banner card shown at the top of the map view when there are travel memories for today
 struct OnThisDayCardView: View {
     let memories: [OnThisDayMemory]
+    let onOpen: () -> Void
     let onDismiss: () -> Void
 
     @State private var currentIndex = 0
@@ -34,7 +35,7 @@ struct OnThisDayCardView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("On This Day")
+                    Text(L10n.OnThisDay.title)
                         .font(.caption)
                         .fontWeight(.semibold)
                         .foregroundStyle(.orange)
@@ -62,7 +63,7 @@ struct OnThisDayCardView: View {
                         .font(.title3)
                         .foregroundStyle(.secondary)
                 }
-                .accessibilityLabel("Dismiss memory")
+                .accessibilityLabel(L10n.OnThisDay.dismiss)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -83,6 +84,9 @@ struct OnThisDayCardView: View {
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: .black.opacity(0.1), radius: 8, x: 0, y: 2)
         .contentShape(Rectangle())
+        .onTapGesture {
+            onOpen()
+        }
         .gesture(
             DragGesture(minimumDistance: 30)
                 .onEnded { value in
@@ -101,9 +105,12 @@ struct OnThisDayCardView: View {
         )
         .accessibilityElement(children: .combine)
         .accessibilityLabel(memory.description)
-        .accessibilityHint(memories.count > 1 ? "Swipe to see more memories. Double tap to dismiss." : "Double tap to dismiss.")
+        .accessibilityHint(L10n.OnThisDay.cardHint)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction {
+            onOpen()
+        }
+        .accessibilityAction(named: L10n.OnThisDay.dismiss) {
             onDismiss()
         }
     }

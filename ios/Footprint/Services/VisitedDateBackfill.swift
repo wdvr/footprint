@@ -52,7 +52,8 @@ enum VisitedDateBackfill {
         return candidates.min()
     }
 
-    private static func matches(_ place: VisitedPlace, visit: Visit) -> Bool {
+    /// Whether `visit` is evidence for `place`.
+    static func matches(_ place: VisitedPlace, visit: Visit) -> Bool {
         switch place.regionTypeEnum {
         case .country:
             return visit.countryCode == place.regionCode
