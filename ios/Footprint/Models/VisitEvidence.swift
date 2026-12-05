@@ -65,6 +65,12 @@ final class Visit {
     var evidenceRaw: String = VisitEvidenceKind.detected.rawValue
     /// False for a grandfathered place saved without a visit date.
     var isDateKnown: Bool = true
+    /// Last change to a mirrored field (keys, dates, kind); drives the CloudKit mirror's
+    /// last-write-wins. nil on rows written before the mirror.
+    var lastModifiedAt: Date?
+    /// False on a row restored from the CloudKit mirror: its centroid stayed on the device that
+    /// recorded it, so it adds no coordinate or distance evidence here.
+    var hasCentroid: Bool = true
 
     init(_ detected: DetectedVisit) {
         self.arrivedAt = detected.arrivedAt
@@ -78,6 +84,7 @@ final class Visit {
         self.countryCode = detected.countryCode
         self.subdivisionCode = detected.subdivisionCode
         self.countyFips = detected.countyFips
+        self.lastModifiedAt = Date()
     }
 
     var source: SampleSource { SampleSource(rawValue: sourceRaw) ?? .gps }
@@ -92,7 +99,7 @@ final class Visit {
         VisitLogEntry(
             level: level, countryCode: countryCode ?? "", subdivisionCode: subdivisionCode, kind: kind,
             arrivedAt: arrivedAt, departedAt: departedAt, centroidLatitude: centroidLat, centroidLongitude: centroidLon,
-            source: source, evidence: evidence, isDateKnown: isDateKnown
+            source: source, evidence: evidence, isDateKnown: isDateKnown, hasCentroid: hasCentroid
         )
     }
 }

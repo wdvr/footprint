@@ -12,6 +12,7 @@
 		8C9C6EDB3CCADF88DEE62AE3 /* CityCollections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B984A56E6AC1716B0A5B7E1 /* CityCollections.swift */; };
 		0199A64A69EC8814EFD4DC56 /* GoogleService-Info.plist.template in Resources */ = {isa = PBXBuildFile; fileRef = 0E5AE1412BAE013D749B62E4 /* GoogleService-Info.plist.template */; };
 		0737BB1F9D86379154F9D0A4 /* SyncManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C78AD6C2BFDF458E421F0A /* SyncManagerTests.swift */; };
+		D44FEDF8663F350CA9E533A4 /* CloudMirrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B1DBE631924191FAE9C949D /* CloudMirrorTests.swift */; };
 		1422EE7E2E4EE9BC742FD37F /* CountryMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F77B77706A1622EA6FF7F3AB /* CountryMapView.swift */; };
 		150A55D6DD7CC4941B818BDD /* NO_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 3EF9885B3503717799261D95 /* NO_states.geojson */; };
 		1C4F3F89AA8C54F38236C5B6 /* ES_states.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 663EE1FA3A86A62EF60C0174 /* ES_states.geojson */; };
@@ -101,6 +102,9 @@
 		F8F0D0F741001DB122F501F8 /* APIClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BB3A459FA117DC6B0399CF2 /* APIClientTests.swift */; };
 		F9AA5BE7501CFFD02C8C2F95 /* LegacyPlaceMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35E567E765765F4A6887ACF6 /* LegacyPlaceMigration.swift */; };
 		FAEE1917D2F3D12D3722FA77 /* SyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2188CD92D5369E26F73572A1 /* SyncManager.swift */; };
+		B56768CEADEF4E99AB254623 /* CloudKitMirrorTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C277C3CE88C70795D3B03E94 /* CloudKitMirrorTransport.swift */; };
+		7F51E17C94A82B7090C3EC8F /* CloudMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = D55BA549C080AF84F8A80AB8 /* CloudMirror.swift */; };
+		0979415BE12C28D118AEE0CA /* CloudMirrorRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04347B07695623B95E1A2986 /* CloudMirrorRecord.swift */; };
 		FC7599600395CD15F293F228 /* GoogleAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66D967C52E3E0B6832CE862B /* GoogleAuthManager.swift */; };
 		FCB4258CB6E5774DB64EDD3D /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C4E1A64A7722E32CCA5A978 /* APIClient.swift */; };
 		FE94CEE6A3849E4672F38897 /* PhotoImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1149D39665C92DFFBFB16DC6 /* PhotoImportTests.swift */; };
@@ -143,6 +147,9 @@
 		1E4277758F60A4544446B42D /* FootprintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FootprintTests.swift; sourceTree = "<group>"; };
 		1E8E48046E7E99816692FE3B /* OnThisDayService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnThisDayService.swift; sourceTree = "<group>"; };
 		2188CD92D5369E26F73572A1 /* SyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncManager.swift; sourceTree = "<group>"; };
+		C277C3CE88C70795D3B03E94 /* CloudKitMirrorTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudKitMirrorTransport.swift; sourceTree = "<group>"; };
+		D55BA549C080AF84F8A80AB8 /* CloudMirror.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudMirror.swift; sourceTree = "<group>"; };
+		04347B07695623B95E1A2986 /* CloudMirrorRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudMirrorRecord.swift; sourceTree = "<group>"; };
 		221007570AA4D5B06DC821A6 /* YearInReviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YearInReviewTests.swift; sourceTree = "<group>"; };
 		232160EB290B6A778B8E1598 /* LocalizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationTests.swift; sourceTree = "<group>"; };
 		23A8F0E817FAB1819BC8F0E6 /* TimelinePlaybackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelinePlaybackView.swift; sourceTree = "<group>"; };
@@ -170,6 +177,7 @@
 		4BD49E051098C660A03F947F /* world_cities.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = world_cities.json; sourceTree = "<group>"; };
 		4C1A4A4234DF0AC33F9927E7 /* NL_states.geojson */ = {isa = PBXFileReference; path = NL_states.geojson; sourceTree = "<group>"; };
 		50C78AD6C2BFDF458E421F0A /* SyncManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncManagerTests.swift; sourceTree = "<group>"; };
+		2B1DBE631924191FAE9C949D /* CloudMirrorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudMirrorTests.swift; sourceTree = "<group>"; };
 		5120429E3C2B61408BA5D7FF /* VisitPipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitPipelineTests.swift; sourceTree = "<group>"; };
 		51429A1923835748B6EABB4B /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/Localizable.strings; sourceTree = "<group>"; };
 		518F6F8A1F382978654FFC75 /* SamplingPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SamplingPolicy.swift; sourceTree = "<group>"; };
@@ -318,6 +326,9 @@
 				4B441D5627284D09C789D5A5 /* PhotoImportManager.swift */,
 				5310B087269E2425049568DA /* PushNotificationManager.swift */,
 				2188CD92D5369E26F73572A1 /* SyncManager.swift */,
+				C277C3CE88C70795D3B03E94 /* CloudKitMirrorTransport.swift */,
+				D55BA549C080AF84F8A80AB8 /* CloudMirror.swift */,
+				04347B07695623B95E1A2986 /* CloudMirrorRecord.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -467,6 +478,7 @@
 				3CF398029624D6DEBADB54C3 /* SamplingPolicyTests.swift */,
 				2D0C590CA81C1D3BBC0E60A7 /* StatisticsTests.swift */,
 				50C78AD6C2BFDF458E421F0A /* SyncManagerTests.swift */,
+				2B1DBE631924191FAE9C949D /* CloudMirrorTests.swift */,
 				F5D65959B9D51819794EFBB8 /* TokenRefreshTests.swift */,
 				F784BFCAD6DF19C104C92BF0 /* VisitDetectionTests.swift */,
 				5120429E3C2B61408BA5D7FF /* VisitPipelineTests.swift */,
@@ -744,6 +756,7 @@
 				2380ECFDA64406A97C13EBC5 /* SamplingPolicyTests.swift in Sources */,
 				A0DA5719B97394A294D6B249 /* StatisticsTests.swift in Sources */,
 				0737BB1F9D86379154F9D0A4 /* SyncManagerTests.swift in Sources */,
+				D44FEDF8663F350CA9E533A4 /* CloudMirrorTests.swift in Sources */,
 				D2026A33178015955D82632C /* TokenRefreshTests.swift in Sources */,
 				5AC2B791F468D8C5A32301AF /* VisitDetectionTests.swift in Sources */,
 				C10044D6E4EAD3F08D538A8C /* VisitPipelineTests.swift in Sources */,
@@ -801,6 +814,9 @@
 				5CD96E03A42FA7D4620C6F48 /* StateMapView.swift in Sources */,
 				2923FD02B05B1C2F77E5D5A5 /* Statistics.swift in Sources */,
 				FAEE1917D2F3D12D3722FA77 /* SyncManager.swift in Sources */,
+				B56768CEADEF4E99AB254623 /* CloudKitMirrorTransport.swift in Sources */,
+				7F51E17C94A82B7090C3EC8F /* CloudMirror.swift in Sources */,
+				0979415BE12C28D118AEE0CA /* CloudMirrorRecord.swift in Sources */,
 				302790B9FE43D7758F1809A3 /* TimelinePlaybackView.swift in Sources */,
 				D2CC95F8E0CB2CB01D2F89C6 /* VisitDetection.swift in Sources */,
 				2AB5735C210392428501960E /* VisitEvidence.swift in Sources */,

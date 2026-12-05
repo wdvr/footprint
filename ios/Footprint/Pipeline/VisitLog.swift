@@ -24,13 +24,15 @@ struct VisitLogEntry: Sendable, Equatable {
     /// False for grandfathered places saved without a visit date; `arrivedAt` is then only when
     /// the place was marked.
     var isDateKnown = true
+    /// False for a row restored from the CloudKit mirror, whose centroid stayed on another device.
+    var hasCentroid = true
 
     var placeID: VisitLog.PlaceID {
         VisitLog.PlaceID(level: level, countryCode: countryCode, subdivisionCode: subdivisionCode)
     }
 
     /// Has a real stay centroid: detected from GPS samples.
-    var hasTrackPoint: Bool { evidence == .detected && source == .gps }
+    var hasTrackPoint: Bool { evidence == .detected && source == .gps && hasCentroid }
 }
 
 /// Stats derived from the `Visit` log alone (§4.2), so they survive sample retention and can be
