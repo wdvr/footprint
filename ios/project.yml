@@ -97,6 +97,7 @@ targets:
     sources:
       - FootprintWidget
       - Footprint/Map/PlaybackExportActivity.swift
+      - Footprint/Widgets/FootprintWidgetData.swift
     settings:
       base:
         INFOPLIST_FILE: FootprintWidget/Info.plist
