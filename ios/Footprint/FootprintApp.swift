@@ -280,6 +280,9 @@ struct RootView: View {
                             // Configure sync manager and start sync
                             SyncManager.shared.configure(modelContext: modelContext)
                             await SyncManager.shared.sync()
+                            // iCloud mirror of the same records, independent of backend sign-in
+                            CloudMirror.shared.configure(modelContext: modelContext)
+                            await CloudMirror.shared.sync()
 
                             // Request push notification permission once
                             if !hasRequestedNotifications {
@@ -299,6 +302,7 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active, !isUITesting {
                 Task { await authManager.refreshSessionIfNeeded() }
+                Task { await CloudMirror.shared.sync() }
             }
         }
     }

@@ -206,17 +206,20 @@ final class VisitPipeline {
 
         for visit in detected {
             if let row = existing.first(where: { overlaps($0, visit) }) {
+                let mirrored = (row.arrivedAt, row.departedAt, row.kindRaw)
                 row.arrivedAt = min(row.arrivedAt, visit.arrivedAt)
                 row.departedAt = max(row.departedAt ?? visit.departedAt, visit.departedAt)
                 row.sampleCount = max(row.sampleCount, visit.sampleCount)
                 row.centroidLat = visit.centroidLatitude
                 row.centroidLon = visit.centroidLongitude
+                row.hasCentroid = true
                 if visit.kind == .visited, row.kind == .transit {
                     row.kindRaw = DetectedVisitKind.visited.rawValue
                     if let place = upsertPlace(for: visit, isNewVisit: false, in: context, now: now) {
                         newPlaces.append(place)
                     }
                 }
+                if mirrored != (row.arrivedAt, row.departedAt, row.kindRaw) { row.lastModifiedAt = now }
             } else {
                 let row = Visit(visit)
                 context.insert(row)

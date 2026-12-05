@@ -1,0 +1,389 @@
+import Foundation
+import SwiftData
+
+/// CloudKit private-database mirror of the synced records (§5.3, Phase 6): `VisitedPlace`, the
+/// keys-only form of detected `Visit` rows, and `EarnedMedal`.
+///
+/// The local SwiftData store is the truth. The mirror and the backend (`SyncManager`) are both
+/// projections of it; the backend stays the only path for anything social. Conflicts resolve
+/// last-write-wins per record on `lastModifiedAt`, as in `SyncManager`; places are soft-deleted.
+/// `LocationSample` rows and visit centroids never leave the device (§6.2).
+@MainActor
+@Observable
+final class CloudMirror {
+    static let shared = CloudMirror(transport: CloudMirror.isRunningTests ? nil : CloudKitMirrorTransport())
+
+    static let enabledKey = "cloudMirrorEnabled"
+
+    var isSyncing = false
+    var lastMirrorAt: Date?
+    var error: String?
+    /// nil until the iCloud account was checked.
+    var isAccountAvailable: Bool?
+    var isEnabled: Bool {
+        didSet {
+            defaults.set(isEnabled, forKey: Self.enabledKey)
+            if isEnabled { error = nil }
+        }
+    }
+
+    struct State: Codable, Equatable {
+        var token: Data?
+        /// Record name -> fingerprint of the copy last known to be in the mirror.
+        var manifest: [String: String] = [:]
+        var lastMirrorAt: Date?
+        /// An erase that has not reached iCloud yet (e.g. offline); retried before any upload.
+        var pendingErase = false
+    }
+
+    private let transport: (any CloudMirrorTransport)?
+    private let stateURL: URL
+    private let defaults: UserDefaults
+    private var modelContext: ModelContext?
+    private(set) var state: State
+    /// Bumped by `eraseMirror()` so a sync in flight drops its results.
+    private var generation = 0
+
+    init(
+        transport: (any CloudMirrorTransport)?,
+        stateURL: URL = CloudMirror.defaultStateURL,
+        defaults: UserDefaults = .standard
+    ) {
+        self.transport = transport
+        self.stateURL = stateURL
+        self.defaults = defaults
+        self.isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
+        let saved = (try? Data(contentsOf: stateURL)).flatMap { try? JSONDecoder().decode(State.self, from: $0) }
+        self.state = saved ?? State()
+        self.lastMirrorAt = state.lastMirrorAt
+    }
+
+    nonisolated static var defaultStateURL: URL {
+        URL.applicationSupportDirectory.appending(path: "CloudMirrorState.json")
+    }
+
+    nonisolated static var isRunningTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
+
+    func configure(modelContext: ModelContext) {
+        self.modelContext = modelContext
+    }
+
+    // MARK: - Sync
+
+    /// Pulls mirror changes into the local store, then pushes local changes. Silent and
+    /// opportunistic: without iCloud nothing happens and everything stays queued locally.
+    func sync() async {
+        guard let transport, let context = modelContext, !isSyncing else { return }
+        guard isEnabled || state.pendingErase else { return }
+        let generation = self.generation
+        isSyncing = true
+        defer { isSyncing = false }
+
+        let available = await transport.isAvailable()
+        isAccountAvailable = available
+        guard available, generation == self.generation else { return }
+
+        do {
+            if state.pendingErase {
+                try await transport.eraseAll()
+                guard generation == self.generation else { return }
+                state.pendingErase = false
+                persist()
+            }
+            guard isEnabled else { return }
+
+            let changes = try await transport.fetchChanges(since: state.token)
+            guard generation == self.generation else { return }
+            if changes.zoneMissing, !state.manifest.isEmpty {
+                // The mirror was erased elsewhere (account deletion on another device, or the
+                // user removing Footprint's iCloud data). Re-uploading would undo that, so this
+                // device stops mirroring until the user turns it back on.
+                state = State()
+                persist()
+                isEnabled = false
+                error = "Your iCloud copy was deleted. Turn iCloud mirror back on to upload this device's data again."
+                return
+            }
+            apply(changes.records, in: context)
+            removeLocal(changes.deletedNames, in: context)
+            state.token = changes.token
+            try context.save()
+
+            let plan = CloudMirrorRules.plan(local: Self.localRecords(in: context), manifest: state.manifest)
+            if !plan.save.isEmpty {
+                let serverWins = try await transport.save(plan.save)
+                guard generation == self.generation else { return }
+                for record in plan.save { state.manifest[record.name] = record.fingerprint }
+                apply(serverWins, in: context)
+                try context.save()
+            }
+            if !plan.delete.isEmpty {
+                try await transport.delete(plan.delete)
+                guard generation == self.generation else { return }
+                for name in plan.delete { state.manifest[name] = nil }
+            }
+
+            let now = Date()
+            state.lastMirrorAt = now
+            lastMirrorAt = now
+            error = nil
+            persist()
+        } catch {
+            self.error = "iCloud mirror failed: \(error.localizedDescription)"
+            persist()
+        }
+    }
+
+    /// Account deletion (§6.2): hard-deletes every mirrored record and forgets the mirror state.
+    /// If iCloud is unreachable the erase is retried on the next sync, before anything uploads.
+    /// Local samples are not touched; deleting them is the user's separate choice.
+    func eraseMirror() async {
+        generation += 1
+        state = State(pendingErase: true)
+        lastMirrorAt = nil
+        persist()
+        guard let transport else { return }
+        let generation = self.generation
+        do {
+            try await transport.eraseAll()
+            guard generation == self.generation else { return }
+            state.pendingErase = false
+            persist()
+        } catch {
+            self.error = "iCloud mirror erase pending: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - Applying mirror changes
+
+    private func apply(_ records: [MirrorRecord], in context: ModelContext) {
+        guard !records.isEmpty else { return }
+        let local = Dictionary(Self.localRecords(in: context).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        for remote in records {
+            if CloudMirrorRules.remoteWins(remote, over: local[remote.name]) {
+                switch remote.kind {
+                case .place: Self.applyPlace(remote, in: context)
+                case .visit: Self.applyVisit(remote, in: context)
+                case .medal: Self.applyMedal(remote, in: context)
+                }
+            }
+            // What the mirror holds now. A losing (older) remote copy therefore differs from the
+            // local record, which the push step sends.
+            state.manifest[remote.name] = remote.fingerprint
+        }
+    }
+
+    private func removeLocal(_ names: [String], in context: ModelContext) {
+        for name in names {
+            state.manifest[name] = nil
+            switch MirrorRecord.Kind(recordName: name) {
+            case .visit:
+                guard let id = UUID(uuidString: String(name.dropFirst(MirrorRecord.Kind.visit.namePrefix.count))) else { continue }
+                let rows = (try? context.fetch(FetchDescriptor<Visit>(predicate: #Predicate { $0.id == id }))) ?? []
+                for row in rows { context.delete(row) }
+            case .medal:
+                let medalId = String(name.dropFirst(MirrorRecord.Kind.medal.namePrefix.count))
+                let rows = (try? context.fetch(FetchDescriptor<EarnedMedal>(predicate: #Predicate { $0.medalId == medalId }))) ?? []
+                for row in rows { context.delete(row) }
+            case .place, nil:
+                // Places are soft-deleted through their record; a hard delete only follows an erase.
+                continue
+            }
+        }
+    }
+
+    static func applyPlace(_ remote: MirrorRecord, in context: ModelContext) {
+        typealias F = CloudMirrorRules.PlaceFields
+        guard let typeRaw = remote.string(F.regionType), let code = remote.string(F.regionCode),
+              let type = VisitedPlace.RegionType(rawValue: typeRaw)
+        else { return }
+        var rows = (try? context.fetch(FetchDescriptor<VisitedPlace>(
+            predicate: #Predicate { $0.regionType == typeRaw && $0.regionCode == code }
+        ))) ?? []
+        let isNew = rows.isEmpty
+        if isNew {
+            let place = VisitedPlace(regionType: type, regionCode: code, regionName: remote.string(F.regionName) ?? code)
+            context.insert(place)
+            rows = [place]
+        }
+        let remoteDate = remote.date(F.visitedDate)
+        for place in rows {
+            // Same rule as `SyncManager`: the earlier first-visit date survives either side.
+            let merged = isNew ? remoteDate : SyncManager.mergedVisitedDate(local: place.visitedDate, server: remoteDate)
+            place.regionName = remote.string(F.regionName) ?? place.regionName
+            place.status = remote.string(F.status) ?? VisitedPlace.PlaceStatus.visited.rawValue
+            place.visitType = remote.string(F.visitType) ?? VisitedPlace.VisitType.visited.rawValue
+            place.visitedDate = merged
+            place.departureDate = remote.date(F.departureDate)
+            place.visitCount = remote.int(F.visitCount) ?? 1
+            place.notes = remote.string(F.notes)
+            place.markedAt = remote.date(F.markedAt) ?? place.markedAt
+            place.isDeleted = remote.bool(F.isDeleted)
+            // A kept earlier local date is a local edit on top of the remote copy: it must win the
+            // next round, so it gets a newer timestamp.
+            place.lastModifiedAt = merged == remoteDate ? remote.modifiedAt : max(Date(), remote.modifiedAt.addingTimeInterval(0.001))
+            place.isSynced = false
+        }
+    }
+
+    static func applyVisit(_ remote: MirrorRecord, in context: ModelContext) {
+        typealias F = CloudMirrorRules.VisitFields
+        guard let id = UUID(uuidString: String(remote.name.dropFirst(MirrorRecord.Kind.visit.namePrefix.count))) else { return }
+        let row: Visit
+        if let existing = (try? context.fetch(FetchDescriptor<Visit>(predicate: #Predicate { $0.id == id })))?.first {
+            row = existing
+        } else {
+            row = Visit(DetectedVisit(
+                level: .country, countryCode: "", subdivisionCode: nil, kind: .visited,
+                arrivedAt: .distantPast, departedAt: .distantPast,
+                centroidLatitude: 0, centroidLongitude: 0, sampleCount: 0, source: .gps
+            ))
+            row.id = id
+            // The centroid stayed on the device that recorded this stay.
+            row.hasCentroid = false
+            context.insert(row)
+        }
+        row.arrivedAt = remote.date(F.arrivedAt) ?? .distantPast
+        row.departedAt = remote.date(F.departedAt)
+        row.levelRaw = remote.string(F.level) ?? PlaceLevel.country.rawValue
+        row.kindRaw = remote.string(F.kind) ?? DetectedVisitKind.visited.rawValue
+        row.countryCode = remote.string(F.countryCode)
+        row.subdivisionCode = remote.string(F.subdivisionCode)
+        row.countyFips = remote.string(F.countyFips)
+        row.cityId = remote.string(F.cityId)
+        row.regionIds = remote[F.regionIds]?.stringsValue ?? []
+        row.sourceRaw = remote.string(F.source) ?? SampleSource.gps.rawValue
+        row.isDateKnown = remote.bool(F.isDateKnown)
+        row.evidenceRaw = VisitEvidenceKind.detected.rawValue
+        row.lastModifiedAt = remote.modifiedAt
+    }
+
+    static func applyMedal(_ remote: MirrorRecord, in context: ModelContext) {
+        typealias F = CloudMirrorRules.MedalFields
+        guard let medalId = remote.string(F.medalId) else { return }
+        var rows = (try? context.fetch(FetchDescriptor<EarnedMedal>(predicate: #Predicate { $0.medalId == medalId }))) ?? []
+        if rows.isEmpty {
+            let medal = EarnedMedal(medalId: medalId, tierLevel: remote.string(F.tierLevel) ?? MedalTierLevel.bronze.rawValue,
+                                    earnedAt: remote.date(F.earnedAt) ?? .distantPast, isRetroactive: remote.bool(F.isRetroactive),
+                                    catalogVersion: remote.int(F.catalogVersion) ?? 1, triggerName: remote.string(F.triggerName))
+            context.insert(medal)
+            rows = [medal]
+        }
+        for medal in rows {
+            medal.tierLevel = remote.string(F.tierLevel) ?? medal.tierLevel
+            medal.earnedAt = remote.date(F.earnedAt) ?? medal.earnedAt
+            medal.isRetroactive = remote.bool(F.isRetroactive)
+            medal.surfacedAt = remote.date(F.surfacedAt)
+            medal.catalogVersion = remote.int(F.catalogVersion) ?? medal.catalogVersion
+            medal.triggerName = remote.string(F.triggerName)
+            medal.tierHistoryData = remote[F.tierHistory]?.dataValue
+            medal.lastModifiedAt = remote.modifiedAt
+        }
+    }
+
+    // MARK: - Local projection
+
+    /// The mirror's view of the local store: one record per place key, per detected visit and
+    /// per medal. Grandfathered visit rows are not mirrored: every device derives them from the
+    /// mirrored places (`VisitLogBackfill`).
+    static func localRecords(in context: ModelContext) -> [MirrorRecord] {
+        try? context.save()
+        let places = (try? context.fetch(FetchDescriptor<VisitedPlace>())) ?? []
+        // `VisitedPlace.isDeleted` shadows `PersistentModel.isDeleted`, which saved rows can
+        // report instead; the store query reads the stored flag.
+        let deletedIDs = Set(((try? context.fetch(FetchDescriptor<VisitedPlace>(
+            predicate: #Predicate { $0.isDeleted }
+        ))) ?? []).map(\.persistentModelID))
+        let isDeleted = { (place: VisitedPlace) in deletedIDs.contains(place.persistentModelID) }
+        let visits = (try? context.fetch(FetchDescriptor<Visit>())) ?? []
+        let medals = (try? context.fetch(FetchDescriptor<EarnedMedal>())) ?? []
+
+        var placeByKey: [String: VisitedPlace] = [:]
+        for place in places {
+            let key = placeKey(type: place.regionType, code: place.regionCode)
+            guard let current = placeByKey[key] else { placeByKey[key] = place; continue }
+            // Duplicate rows of one place: the live, most recently edited row speaks for it.
+            if (isDeleted(current) && !isDeleted(place))
+                || (isDeleted(current) == isDeleted(place) && place.lastModifiedAt > current.lastModifiedAt) {
+                placeByKey[key] = place
+            }
+        }
+        var medalById: [String: EarnedMedal] = [:]
+        for medal in medals where medalById[medal.medalId].map({ medal.lastModifiedAt > $0.lastModifiedAt }) ?? true {
+            medalById[medal.medalId] = medal
+        }
+
+        return placeByKey.values.map { record(for: $0, isDeleted: isDeleted($0)) }
+            + visits.filter { $0.evidence == .detected }.map(record(for:))
+            + medalById.values.map(record(for:))
+    }
+
+    static func placeKey(type: String, code: String) -> String { "\(type).\(code)" }
+
+    static func record(for place: VisitedPlace, isDeleted: Bool) -> MirrorRecord {
+        typealias F = CloudMirrorRules.PlaceFields
+        return MirrorRecord(kind: .place, key: placeKey(type: place.regionType, code: place.regionCode), modifiedAt: place.lastModifiedAt, fields: [
+            F.regionType: .string(place.regionType),
+            F.regionCode: .string(place.regionCode),
+            F.regionName: .string(place.regionName),
+            F.status: .string(place.status),
+            F.visitType: .string(place.visitType),
+            F.visitedDate: .optional(place.visitedDate),
+            F.departureDate: .optional(place.departureDate),
+            F.visitCount: .count(place.visitCount),
+            F.notes: .optional(place.notes),
+            F.markedAt: .date(place.markedAt),
+            F.isDeleted: .bool(isDeleted),
+        ])
+    }
+
+    /// Keys-only (§5.3): place keys, dates and source. No centroid, no sample count.
+    static func record(for visit: Visit) -> MirrorRecord {
+        typealias F = CloudMirrorRules.VisitFields
+        return MirrorRecord(kind: .visit, key: visit.id.uuidString, modifiedAt: visit.mirrorModifiedAt, fields: [
+            F.level: .string(visit.levelRaw),
+            F.kind: .string(visit.kindRaw),
+            F.countryCode: .optional(visit.countryCode),
+            F.subdivisionCode: .optional(visit.subdivisionCode),
+            F.countyFips: .optional(visit.countyFips),
+            F.cityId: .optional(visit.cityId),
+            F.regionIds: .strings(visit.regionIds),
+            F.arrivedAt: .date(visit.arrivedAt),
+            F.departedAt: .optional(visit.departedAt),
+            F.source: .string(visit.sourceRaw),
+            F.isDateKnown: .bool(visit.isDateKnown),
+        ])
+    }
+
+    static func record(for medal: EarnedMedal) -> MirrorRecord {
+        typealias F = CloudMirrorRules.MedalFields
+        return MirrorRecord(kind: .medal, key: medal.medalId, modifiedAt: medal.lastModifiedAt, fields: [
+            F.medalId: .string(medal.medalId),
+            F.tierLevel: .string(medal.tierLevel),
+            F.earnedAt: .date(medal.earnedAt),
+            F.isRetroactive: .bool(medal.isRetroactive),
+            F.surfacedAt: .optional(medal.surfacedAt),
+            F.catalogVersion: .count(medal.catalogVersion),
+            F.triggerName: .optional(medal.triggerName),
+            F.tierHistory: medal.tierHistoryData.map(MirrorValue.data),
+        ])
+    }
+
+    // MARK: - State
+
+    private func persist() {
+        do {
+            try FileManager.default.createDirectory(at: stateURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(state).write(to: stateURL, options: .atomic)
+        } catch {
+            self.error = "iCloud mirror state not saved: \(error.localizedDescription)"
+        }
+    }
+}
+
+extension Visit {
+    /// Rows written before `lastModifiedAt` existed fall back to their latest date.
+    var mirrorModifiedAt: Date { lastModifiedAt ?? departedAt ?? arrivedAt }
+}
