@@ -18,4 +18,24 @@ final class ChallengesPresentationTests: XCTestCase {
         XCTAssertEqual(L10n.Challenges.cityHopperDescription(5, 7), "Visit 5 cities within 7 days this year")
         XCTAssertEqual(L10n.Challenges.completedCount(1, 4), "1 of 4 completed")
     }
+
+    func testManuallyMarkedCitiesCountTowardCityHopper() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let start = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 6, day: 1, hour: 12)))
+        let places = (0..<5).map { index in
+            VisitedPlace(
+                regionType: .city, regionCode: "city-\(index)", regionName: "City \(index)",
+                visitedDate: calendar.date(byAdding: .day, value: index, to: start)
+            )
+        }
+        let undated = VisitedPlace(regionType: .city, regionCode: "city-x", regionName: "City X", visitedDate: nil)
+        let summary = ChallengeEngine.summary(
+            visits: [], places: places + [undated], calendar: calendar,
+            asOf: try XCTUnwrap(calendar.date(byAdding: .day, value: 10, to: start))
+        )
+        let hopper = try XCTUnwrap(summary.challenges.first { $0.id == "city_hopper_year" })
+        XCTAssertEqual(hopper.value, 5)
+        XCTAssertEqual(hopper.completedAt, calendar.date(byAdding: .day, value: 4, to: start))
+    }
 }

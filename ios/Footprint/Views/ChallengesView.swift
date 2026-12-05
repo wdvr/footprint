@@ -4,14 +4,23 @@ import SwiftUI
 // MARK: - Evidence
 
 extension ChallengeEngine {
-    /// Challenges and streaks from SwiftData `Visit` rows: boundary-level log rows plus dated city visits.
-    static func summary(visits: [Visit], calendar: Calendar = .current, asOf now: Date = Date()) -> Summary {
+    /// Challenges and streaks from SwiftData: boundary-level `Visit` log rows, plus dated city visits from
+    /// detected `Visit` rows and from cities marked by hand (which only exist as `VisitedPlace` rows).
+    static func summary(
+        visits: [Visit], places: [VisitedPlace], calendar: Calendar = .current, asOf now: Date = Date()
+    ) -> Summary {
         let entries = visits.filter(\.isLogRow).map(\.logEntry)
-        let cities = visits.compactMap { visit -> CityVisitFact? in
+        let detected = visits.compactMap { visit -> CityVisitFact? in
             guard visit.isCityVisit, visit.kind == .visited, visit.isDateKnown, let id = visit.cityId else { return nil }
             return CityVisitFact(cityId: id, date: visit.arrivedAt)
         }
-        return evaluate(entries: entries, cities: cities, calendar: calendar, asOf: now)
+        let cityType = VisitedPlace.RegionType.city.rawValue
+        let manual = places.compactMap { place -> CityVisitFact? in
+            guard place.regionType == cityType, !place.isDeleted, place.isVisited, place.isFullVisit,
+                  let date = place.visitedDate else { return nil }
+            return CityVisitFact(cityId: place.regionCode, date: date)
+        }
+        return evaluate(entries: entries, cities: detected + manual, calendar: calendar, asOf: now)
     }
 }
 
@@ -64,9 +73,10 @@ private extension ChallengeEngine.StreakStatus {
 struct ChallengesProgressView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Visit.arrivedAt) private var visits: [Visit]
+    @Query(filter: #Predicate<VisitedPlace> { !$0.isDeleted }) private var places: [VisitedPlace]
 
     var body: some View {
-        let summary = ChallengeEngine.summary(visits: visits)
+        let summary = ChallengeEngine.summary(visits: visits, places: places)
         let next = summary.challenges.filter { !$0.isComplete }.max { $0.fraction < $1.fraction }
 
         NavigationLink {
@@ -182,9 +192,10 @@ struct ChallengeProgressRow: View {
 
 struct ChallengesView: View {
     @Query(sort: \Visit.arrivedAt) private var visits: [Visit]
+    @Query(filter: #Predicate<VisitedPlace> { !$0.isDeleted }) private var places: [VisitedPlace]
 
     var body: some View {
-        let summary = ChallengeEngine.summary(visits: visits)
+        let summary = ChallengeEngine.summary(visits: visits, places: places)
         List {
             Section(L10n.Challenges.streaks) {
                 ForEach([summary.weeks, summary.months], id: \.title) { status in
