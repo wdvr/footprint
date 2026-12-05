@@ -33,6 +33,9 @@ from shapely.ops import unary_union
 ROOT = Path(__file__).resolve().parent.parent
 GEO_DIR = ROOT / "ios/Footprint/Resources/GeoData"
 MAX_BYTES = 230_000
+# Indonesia has thousands of islands; a larger budget keeps coastal towns (Sorong, Waisai) inside.
+MAX_BYTES_BY_COUNTRY = {"ID": 330_000}
+SEPARATE_TERRITORIES = {"CN": ["HK", "MO"]}
 SMALL_SUBDIVISION_AREA = 0.5  # square degrees
 MAX_MIN_AREA = 0.002  # square degrees
 GRID = 1e-4  # matches round_coords(places=4)
@@ -426,6 +429,10 @@ _country_outlines = {}
 
 
 def country_outline(cc):
+    return country_outlines()[cc]
+
+
+def country_outlines():
     if not _country_outlines:
         data = json.loads((GEO_DIR / "countries.geojson").read_text(encoding="utf-8"))
         for feature in data["features"]:
@@ -433,7 +440,82 @@ def country_outline(cc):
             _country_outlines[code] = shapely.set_precision(
                 shape(feature["geometry"]).buffer(0), GRID
             )
-    return _country_outlines[cc]
+    return _country_outlines
+
+
+def split_by_nearest(gap, simplified):
+    """Split a gap polygon among the subdivisions it borders, each part going to its nearest one."""
+    minx, miny, maxx, maxy = gap.bounds
+    window = shapely.box(minx - 0.5, miny - 0.5, maxx + 0.5, maxy + 0.5)
+    near = {c: g for c, g in simplified.items() if g.intersects(window)}
+    if len(near) > 1 and max(maxx - minx, maxy - miny) < 0.2:
+        # Small slivers between neighbours: the nearest one is good enough.
+        near = {min(near, key=lambda c: near[c].distance(gap)): None}
+    if not near:
+        near = {min(simplified, key=lambda c: simplified[c].distance(gap)): None}
+    if len(near) == 1:
+        return {next(iter(near)): gap}
+    zone = gap.buffer(0.05)
+    labels = {}
+    for code, geom in near.items():
+        local = geom.intersection(zone.buffer(0.01))
+        polygons = [
+            g
+            for g in shapely.get_parts(local)
+            if g.geom_type == "Polygon" and not g.is_empty
+        ]
+        if not polygons:
+            continue
+        outline = shapely.boundary(shapely.multipolygons(polygons))
+        edge = shapely.segmentize(outline, 0.01).intersection(zone)
+        for xy in shapely.get_coordinates(edge):
+            labels.setdefault((round(xy[0], 6), round(xy[1], 6)), code)
+    if len(set(labels.values())) < 2:
+        code = min(near, key=lambda c: near[c].distance(gap))
+        return {code: gap}
+    points = shapely.points(list(labels))
+    cells = shapely.voronoi_polygons(
+        shapely.multipoints(points), extend_to=zone.envelope
+    )
+    tree = shapely.STRtree(points)
+    parts = {}
+    for cell in cells.geoms:
+        hit = tree.query(cell, predicate="contains")
+        if len(hit) == 0:
+            continue
+        xy = shapely.get_coordinates(points[hit[0]])[0]
+        code = labels[(round(xy[0], 6), round(xy[1], 6))]
+        parts.setdefault(code, []).append(cell)
+    out = {}
+    for code, group in parts.items():
+        piece = gap.intersection(unary_union(group))
+        if not piece.is_empty and piece.area > 0:
+            out[code] = piece
+    return out
+
+
+def fill_gaps(cc, geoms, tolerance=None):
+    """Give land inside the country outline but outside every subdivision to its nearest one.
+
+    The country outline comes from a different source, so border towns (e.g. Mengmao on the
+    Myanmar border) can fall inside the country but outside every subdivision.
+    """
+    placed = unary_union(list(geoms.values()))
+    gaps = country_outline(cc).difference(placed)
+    territories = [country_outline(t) for t in SEPARATE_TERRITORIES.get(cc, [])]
+    if territories:
+        # The coarse outline can swallow territories tracked separately.
+        gaps = gaps.difference(unary_union(territories))
+    for gap in getattr(gaps, "geoms", [gaps]):
+        if gap.geom_type != "Polygon" or gap.area < 1e-8:
+            continue
+        if tolerance is None:
+            parts = split_by_nearest(gap, geoms)
+        else:
+            # Post-simplification slivers are at most a few tolerances wide: nearest is enough.
+            parts = {min(geoms, key=lambda c: geoms[c].distance(gap)): gap}
+        for code, piece in parts.items():
+            geoms[code] = shapely.set_precision(geoms[code].union(piece), GRID)
 
 
 def encode(cc, features, tolerance, min_area):
@@ -470,17 +552,7 @@ def encode(cc, features, tolerance, min_area):
                 geom = unary_union([p for p in geom.geoms if p.area >= 1e-7])
         simplified[code] = geom
         placed = simplified[code] if placed is None else placed.union(simplified[code])
-    # The country outline comes from a different source, so border towns (e.g. Mengmao on the
-    # Myanmar border) can fall inside the country but outside every subdivision. Give each such
-    # gap to the nearest subdivision so a country match always yields a subdivision.
-    gaps = country_outline(cc).difference(placed)
-    for gap in getattr(gaps, "geoms", [gaps]):
-        if gap.geom_type != "Polygon" or gap.area < 1e-8:
-            continue
-        nearest = min(simplified, key=lambda c: simplified[c].distance(gap))
-        simplified[nearest] = shapely.set_precision(
-            simplified[nearest].union(gap), GRID
-        )
+    fill_gaps(cc, simplified, tolerance)
     out = []
     for code, ((_, name), kind, _) in sorted(features.items()):
         out.append(
@@ -503,12 +575,23 @@ def encode(cc, features, tolerance, min_area):
 
 
 def write(cc, features):
+    # Fill large source-level gaps first (split between neighbours), then only the slivers that
+    # simplification opens are filled per tolerance in encode().
+    geoms = {code: geom for code, (_, _, geom) in features.items()}
+    fill_gaps(cc, geoms)
+    features = {
+        code: (meta, kind, geoms[code]) for code, (meta, kind, _) in features.items()
+    }
     tolerance, min_area = 0.002, 0.0005
     while True:
         text = encode(cc, features, tolerance, min_area)
-        if len(text.encode()) <= MAX_BYTES:
+        if len(text.encode()) <= MAX_BYTES_BY_COUNTRY.get(cc, MAX_BYTES):
             break
         tolerance *= 1.25
+        if tolerance > 0.1:
+            raise SystemExit(
+                f"{cc}: cannot fit {MAX_BYTES_BY_COUNTRY.get(cc, MAX_BYTES)} bytes"
+            )
         # Cap the island cutoff so inhabited islands (e.g. Lembeh, North Sulawesi) survive.
         min_area = min(min_area * 1.25, MAX_MIN_AREA)
     path = GEO_DIR / f"{cc}_states.geojson"
