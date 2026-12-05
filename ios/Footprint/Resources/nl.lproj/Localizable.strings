@@ -166,3 +166,30 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - Challenges & Streaks
+"challenges.title" = "Uitdagingen & reeksen";
+"challenges.streaks" = "Reeksen";
+"challenges.challenges" = "Uitdagingen";
+"challenges.streak.weekly" = "Weekreeks";
+"challenges.streak.monthly" = "Maandreeks";
+"challenges.streak.weeks" = "weken";
+"challenges.streak.months" = "maanden";
+"challenges.streak.best" = "Beste: %d";
+"challenges.streak.secured_week" = "Deze week heeft al een nieuwe plek";
+"challenges.streak.secured_month" = "Deze maand heeft al een nieuwe plek";
+"challenges.streak.keep_alive" = "Bezoek vóór %@ een nieuwe plek om de reeks te houden";
+"challenges.streak.start" = "Bezoek een nieuwe plek om een reeks te starten";
+"challenges.new_places_month.title" = "Ontdekkingen van de maand";
+"challenges.new_places_month.description" = "Bezoek deze maand %d nieuwe plekken";
+"challenges.new_country_quarter.title" = "Nieuwe vlag";
+"challenges.new_country_quarter.description" = "Bezoek dit kwartaal een nieuw land";
+"challenges.city_hopper_year.title" = "Stedenhopper";
+"challenges.city_hopper_year.description" = "Bezoek dit jaar %1$d steden binnen %2$d dagen";
+"challenges.new_places_year.title" = "Jaar van ontdekking";
+"challenges.new_places_year.description" = "Bezoek dit jaar %d nieuwe plekken";
+"challenges.completed_on" = "Voltooid op %@";
+"challenges.ends_on" = "Eindigt op %@";
+"challenges.completed_count" = "%1$d van %2$d voltooid";
+"challenges.progress" = "%1$d van %2$d";
+"challenges.footnote" = "Een nieuwe plek is je eerste bezoek aan een land, staat of regio. Uitdagingen en reeksen worden op dit apparaat berekend, in je lokale kalender.";

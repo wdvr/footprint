@@ -166,3 +166,30 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - Challenges & Streaks
+"challenges.title" = "Wyzwania i serie";
+"challenges.streaks" = "Serie";
+"challenges.challenges" = "Wyzwania";
+"challenges.streak.weekly" = "Seria tygodniowa";
+"challenges.streak.monthly" = "Seria miesięczna";
+"challenges.streak.weeks" = "tyg.";
+"challenges.streak.months" = "mies.";
+"challenges.streak.best" = "Rekord: %d";
+"challenges.streak.secured_week" = "W tym tygodniu jest już nowe miejsce";
+"challenges.streak.secured_month" = "W tym miesiącu jest już nowe miejsce";
+"challenges.streak.keep_alive" = "Odwiedź nowe miejsce do %@, aby ją utrzymać";
+"challenges.streak.start" = "Odwiedź nowe miejsce, aby rozpocząć serię";
+"challenges.new_places_month.title" = "Odkrycia miesiąca";
+"challenges.new_places_month.description" = "Odwiedź %d nowe miejsca w tym miesiącu";
+"challenges.new_country_quarter.title" = "Nowa flaga";
+"challenges.new_country_quarter.description" = "Odwiedź nowy kraj w tym kwartale";
+"challenges.city_hopper_year.title" = "Miejski podróżnik";
+"challenges.city_hopper_year.description" = "Odwiedź %1$d miast w ciągu %2$d dni w tym roku";
+"challenges.new_places_year.title" = "Rok odkryć";
+"challenges.new_places_year.description" = "Odwiedź %d nowych miejsc w tym roku";
+"challenges.completed_on" = "Ukończono %@";
+"challenges.ends_on" = "Kończy się %@";
+"challenges.completed_count" = "Ukończono %1$d z %2$d";
+"challenges.progress" = "%1$d z %2$d";
+"challenges.footnote" = "Nowe miejsce to Twoja pierwsza wizyta w kraju, stanie lub regionie. Wyzwania i serie są obliczane na tym urządzeniu według Twojego lokalnego kalendarza.";

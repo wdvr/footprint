@@ -2970,6 +2970,9 @@ struct StatsView: View {
                     BadgesProgressView(visitedPlaces: visitedPlaces)
                         .padding(.horizontal)
 
+                    ChallengesProgressView()
+                        .padding(.horizontal)
+
                     // Bucket List Section
                     if totalBucketList > 0 {
                         Divider()

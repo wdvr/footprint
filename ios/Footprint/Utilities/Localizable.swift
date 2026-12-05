@@ -221,6 +221,53 @@ enum L10n {
         static let oceania = NSLocalizedString("continent.oceania", comment: "Oceania continent")
         static let southAmerica = NSLocalizedString("continent.south_america", comment: "South America continent")
     }
+
+    // MARK: - Challenges & Streaks
+    enum Challenges {
+        static let title = NSLocalizedString("challenges.title", comment: "Challenges and streaks section title")
+        static let streaks = NSLocalizedString("challenges.streaks", comment: "Streaks section header")
+        static let challenges = NSLocalizedString("challenges.challenges", comment: "Challenges section header")
+        static let weeklyStreak = NSLocalizedString("challenges.streak.weekly", comment: "Weekly new-place streak title")
+        static let monthlyStreak = NSLocalizedString("challenges.streak.monthly", comment: "Monthly new-place streak title")
+        static let weeks = NSLocalizedString("challenges.streak.weeks", comment: "Unit under the weekly streak count")
+        static let months = NSLocalizedString("challenges.streak.months", comment: "Unit under the monthly streak count")
+        static func best(_ count: Int) -> String {
+            String.localizedStringWithFormat(NSLocalizedString("challenges.streak.best", comment: "Longest streak"), count)
+        }
+        static let securedWeek = NSLocalizedString("challenges.streak.secured_week", comment: "Weekly streak already extended this week")
+        static let securedMonth = NSLocalizedString("challenges.streak.secured_month", comment: "Monthly streak already extended this month")
+        static func keepAlive(_ date: String) -> String {
+            String.localizedStringWithFormat(NSLocalizedString("challenges.streak.keep_alive", comment: "Deadline to extend a streak"), date)
+        }
+        static let startStreak = NSLocalizedString("challenges.streak.start", comment: "No current streak")
+        static let newPlacesMonthTitle = NSLocalizedString("challenges.new_places_month.title", comment: "Challenge: new places this month")
+        static func newPlacesMonthDescription(_ target: Int) -> String {
+            String.localizedStringWithFormat(NSLocalizedString("challenges.new_places_month.description", comment: "Challenge: new places this month"), target)
+        }
+        static let newCountryQuarterTitle = NSLocalizedString("challenges.new_country_quarter.title", comment: "Challenge: new country this quarter")
+        static let newCountryQuarterDescription = NSLocalizedString("challenges.new_country_quarter.description", comment: "Challenge: new country this quarter")
+        static let cityHopperTitle = NSLocalizedString("challenges.city_hopper_year.title", comment: "Challenge: cities in one trip window")
+        static func cityHopperDescription(_ cities: Int, _ days: Int) -> String {
+            String.localizedStringWithFormat(NSLocalizedString("challenges.city_hopper_year.description", comment: "Challenge: cities in one trip window"), cities, days)
+        }
+        static let newPlacesYearTitle = NSLocalizedString("challenges.new_places_year.title", comment: "Challenge: new places this year")
+        static func newPlacesYearDescription(_ target: Int) -> String {
+            String.localizedStringWithFormat(NSLocalizedString("challenges.new_places_year.description", comment: "Challenge: new places this year"), target)
+        }
+        static func completedOn(_ date: String) -> String {
+            String.localizedStringWithFormat(NSLocalizedString("challenges.completed_on", comment: "Challenge completion date"), date)
+        }
+        static func endsOn(_ date: String) -> String {
+            String.localizedStringWithFormat(NSLocalizedString("challenges.ends_on", comment: "Challenge period end date"), date)
+        }
+        static func completedCount(_ done: Int, _ total: Int) -> String {
+            String.localizedStringWithFormat(NSLocalizedString("challenges.completed_count", comment: "Challenges completed this period"), done, total)
+        }
+        static func progress(_ value: Int, _ target: Int) -> String {
+            String.localizedStringWithFormat(NSLocalizedString("challenges.progress", comment: "Challenge progress"), value, target)
+        }
+        static let footnote = NSLocalizedString("challenges.footnote", comment: "How challenges and streaks are computed")
+    }
 }
 
 // MARK: - String Extension for Localization

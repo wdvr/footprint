@@ -166,3 +166,30 @@
 "onboarding.tip.tap_country" = "Appuyez sur un pays pour le marquer comme visité";
 "onboarding.tip.bucket_list" = "Appuyez longuement pour ajouter à votre liste de destinations";
 "onboarding.tip.photo_import" = "Importez des photos depuis Réglages pour voir les épingles sur la carte";
+
+// MARK: - Challenges & Streaks
+"challenges.title" = "Défis et séries";
+"challenges.streaks" = "Séries";
+"challenges.challenges" = "Défis";
+"challenges.streak.weekly" = "Série hebdomadaire";
+"challenges.streak.monthly" = "Série mensuelle";
+"challenges.streak.weeks" = "semaines";
+"challenges.streak.months" = "mois";
+"challenges.streak.best" = "Record : %d";
+"challenges.streak.secured_week" = "Cette semaine compte déjà un nouveau lieu";
+"challenges.streak.secured_month" = "Ce mois-ci compte déjà un nouveau lieu";
+"challenges.streak.keep_alive" = "Visitez un nouveau lieu avant le %@ pour la prolonger";
+"challenges.streak.start" = "Visitez un nouveau lieu pour commencer une série";
+"challenges.new_places_month.title" = "Découvertes du mois";
+"challenges.new_places_month.description" = "Visitez %d nouveaux lieux ce mois-ci";
+"challenges.new_country_quarter.title" = "Nouveau drapeau";
+"challenges.new_country_quarter.description" = "Visitez un nouveau pays ce trimestre";
+"challenges.city_hopper_year.title" = "Globe-trotteur urbain";
+"challenges.city_hopper_year.description" = "Visitez %1$d villes en %2$d jours cette année";
+"challenges.new_places_year.title" = "Année d’exploration";
+"challenges.new_places_year.description" = "Visitez %d nouveaux lieux cette année";
+"challenges.completed_on" = "Terminé le %@";
+"challenges.ends_on" = "Se termine le %@";
+"challenges.completed_count" = "%1$d sur %2$d terminés";
+"challenges.progress" = "%1$d sur %2$d";
+"challenges.footnote" = "Un nouveau lieu est votre première visite dans un pays, un État ou une région. Les défis et les séries sont calculés sur cet appareil, selon votre calendrier local.";

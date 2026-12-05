@@ -166,3 +166,30 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - Challenges & Streaks
+"challenges.title" = "चुनौतियाँ और सिलसिले";
+"challenges.streaks" = "सिलसिले";
+"challenges.challenges" = "चुनौतियाँ";
+"challenges.streak.weekly" = "साप्ताहिक सिलसिला";
+"challenges.streak.monthly" = "मासिक सिलसिला";
+"challenges.streak.weeks" = "सप्ताह";
+"challenges.streak.months" = "महीने";
+"challenges.streak.best" = "सर्वश्रेष्ठ: %d";
+"challenges.streak.secured_week" = "इस सप्ताह पहले से एक नई जगह है";
+"challenges.streak.secured_month" = "इस महीने पहले से एक नई जगह है";
+"challenges.streak.keep_alive" = "सिलसिला जारी रखने के लिए %@ तक कोई नई जगह घूमें";
+"challenges.streak.start" = "सिलसिला शुरू करने के लिए कोई नई जगह घूमें";
+"challenges.new_places_month.title" = "महीने की खोजें";
+"challenges.new_places_month.description" = "इस महीने %d नई जगहें घूमें";
+"challenges.new_country_quarter.title" = "नया झंडा";
+"challenges.new_country_quarter.description" = "इस तिमाही कोई नया देश घूमें";
+"challenges.city_hopper_year.title" = "शहर घुमक्कड़";
+"challenges.city_hopper_year.description" = "इस साल %2$d दिनों में %1$d शहर घूमें";
+"challenges.new_places_year.title" = "खोज का साल";
+"challenges.new_places_year.description" = "इस साल %d नई जगहें घूमें";
+"challenges.completed_on" = "%@ को पूरा हुआ";
+"challenges.ends_on" = "%@ को समाप्त";
+"challenges.completed_count" = "%2$d में से %1$d पूरी";
+"challenges.progress" = "%2$d में से %1$d";
+"challenges.footnote" = "नई जगह किसी देश, राज्य या क्षेत्र की आपकी पहली यात्रा है। चुनौतियाँ और सिलसिले इसी डिवाइस पर आपके स्थानीय कैलेंडर के अनुसार गिने जाते हैं।";

@@ -166,3 +166,30 @@
 "onboarding.tip.tap_country" = "Tap any country to mark it as visited";
 "onboarding.tip.bucket_list" = "Long press to add to your bucket list";
 "onboarding.tip.photo_import" = "Import photos from Settings to see pins on the map";
+
+// MARK: - Challenges & Streaks
+"challenges.title" = "Udfordringer og stimer";
+"challenges.streaks" = "Stimer";
+"challenges.challenges" = "Udfordringer";
+"challenges.streak.weekly" = "Ugestime";
+"challenges.streak.monthly" = "Månedsstime";
+"challenges.streak.weeks" = "uger";
+"challenges.streak.months" = "måneder";
+"challenges.streak.best" = "Bedste: %d";
+"challenges.streak.secured_week" = "Denne uge har allerede et nyt sted";
+"challenges.streak.secured_month" = "Denne måned har allerede et nyt sted";
+"challenges.streak.keep_alive" = "Besøg et nyt sted inden %@ for at holde stimen i live";
+"challenges.streak.start" = "Besøg et nyt sted for at starte en stime";
+"challenges.new_places_month.title" = "Månedens opdagelser";
+"challenges.new_places_month.description" = "Besøg %d nye steder denne måned";
+"challenges.new_country_quarter.title" = "Nyt flag";
+"challenges.new_country_quarter.description" = "Besøg et nyt land i dette kvartal";
+"challenges.city_hopper_year.title" = "Byhopper";
+"challenges.city_hopper_year.description" = "Besøg %1$d byer inden for %2$d dage i år";
+"challenges.new_places_year.title" = "Opdagelsesår";
+"challenges.new_places_year.description" = "Besøg %d nye steder i år";
+"challenges.completed_on" = "Fuldført %@";
+"challenges.ends_on" = "Slutter %@";
+"challenges.completed_count" = "%1$d af %2$d fuldført";
+"challenges.progress" = "%1$d af %2$d";
+"challenges.footnote" = "Et nyt sted er dit første besøg i et land, en delstat eller en region. Udfordringer og stimer beregnes på denne enhed efter din lokale kalender.";
