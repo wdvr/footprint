@@ -138,6 +138,17 @@ final class OnThisDayTests: XCTestCase {
         XCTAssertEqual(matches[0].stay.arrivedAt, date(2023, 7, 10), "Earliest arrival wins for a place and year")
     }
 
+    func testSameArrivalKeepsTheStayThatKnowsItsDeparture() {
+        let arrival = date(2023, 7, 14, hour: 9)
+        let matches = OnThisDay.matches([
+            (key: "FR", stay: stay(arrival)),
+            (key: "FR", stay: stay(arrival, date(2023, 7, 18))),
+            (key: "FR", stay: stay(arrival)),
+        ], today: date(2026, 7, 14), calendar: utc)
+        XCTAssertEqual(matches.count, 1)
+        XCTAssertEqual(matches[0].stay.departedAt, date(2023, 7, 18))
+    }
+
     func testNoStaysMeansNoMatches() {
         XCTAssertTrue(OnThisDay.matches([(key: String, stay: OnThisDay.Stay)](), today: date(2026, 1, 1), calendar: utc).isEmpty)
     }

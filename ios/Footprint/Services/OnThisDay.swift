@@ -61,7 +61,7 @@ enum OnThisDay {
     }
 
     /// Every (key, year) whose stays covered today's date in an earlier year, one match per pair
-    /// (the earliest arrival wins), most recent year first. Empty when nothing matches.
+    /// (the earliest arrival wins, then the one that knows its departure), most recent year first. Empty when nothing matches.
     static func matches<Key: Hashable>(
         _ stays: [(key: Key, stay: Stay)],
         today: Date,
@@ -73,7 +73,7 @@ enum OnThisDay {
         for (key, stay) in stays {
             for year in matchingYears(of: stay, today: today, calendar: calendar) {
                 let pair = Pair(key: key, year: year)
-                if let existing = best[pair], existing.stay.arrivedAt <= stay.arrivedAt { continue }
+                if let existing = best[pair], !isBetter(stay, than: existing.stay) { continue }
                 best[pair] = Match(key: key, year: year, yearsAgo: todayYear - year, stay: stay)
             }
         }
@@ -81,6 +81,11 @@ enum OnThisDay {
             if $0.year != $1.year { return $0.year > $1.year }
             return $0.stay.arrivedAt < $1.stay.arrivedAt
         }
+    }
+
+    private static func isBetter(_ stay: Stay, than other: Stay) -> Bool {
+        if stay.arrivedAt != other.arrivedAt { return stay.arrivedAt < other.arrivedAt }
+        return (stay.departedAt ?? stay.arrivedAt) > (other.departedAt ?? other.arrivedAt)
     }
 
     /// Years are Gregorian whatever calendar the user picked: era-based calendars (Japanese)
