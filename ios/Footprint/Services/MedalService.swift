@@ -289,8 +289,8 @@ final class MedalService {
         return places.map { place in
             var zones: Set<Int> = []
             if place.regionType == VisitedPlace.RegionType.country.rawValue {
-                // MX/BR count their main zone only when no state was visited, as in the stats screen.
-                if !(["MX", "BR"].contains(place.regionCode) && countriesWithStates.contains(place.regionCode)) {
+                // MX/BR/ID count their main zone only when no state was visited, as in the stats screen.
+                if !(["MX", "BR", "ID"].contains(place.regionCode) && countriesWithStates.contains(place.regionCode)) {
                     zones = TimeZoneLocalStats.calculate(visitedCountries: [place.regionCode]).visitedZones
                 }
             } else if let country = countryCode(forSubdivisionType: place.regionType) {

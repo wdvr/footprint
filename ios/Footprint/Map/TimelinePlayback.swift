@@ -60,6 +60,13 @@ struct TimelineStop: Identifiable, Equatable, Sendable {
         VisitedPlace.RegionType.japanesePrefecture.rawValue: "JP",
         VisitedPlace.RegionType.southKoreanProvince.rawValue: "KR",
         VisitedPlace.RegionType.norwegianCounty.rawValue: "NO",
+        VisitedPlace.RegionType.turkishProvince.rawValue: "TR",
+        VisitedPlace.RegionType.swedishCounty.rawValue: "SE",
+        VisitedPlace.RegionType.chineseProvince.rawValue: "CN",
+        VisitedPlace.RegionType.indianState.rawValue: "IN",
+        VisitedPlace.RegionType.indonesianProvince.rawValue: "ID",
+        VisitedPlace.RegionType.polishVoivodeship.rawValue: "PL",
+        VisitedPlace.RegionType.czechRegion.rawValue: "CZ",
     ]
 
     /// Visited countries and subdivisions (not counties, not bucket list), oldest first; undated

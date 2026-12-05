@@ -150,10 +150,11 @@ enum ScratchPosterScope: Sendable, Equatable {
     /// Plural name for a country's first-level subdivisions, as printed on its poster.
     static func subdivisionLabel(for countryCode: String) -> String {
         switch countryCode {
-        case "CA", "AR", "NL", "BE", "ES", "KR": "provinces"
-        case "FR", "IT": "regions"
+        case "CA", "AR", "NL", "BE", "ES", "KR", "TR", "CN", "ID": "provinces"
+        case "FR", "IT", "CZ": "regions"
         case "JP": "prefectures"
-        case "NO": "counties"
+        case "NO", "SE": "counties"
+        case "PL": "voivodeships"
         case "GB": "council areas"
         case "RU": "federal subjects"
         default: "states"

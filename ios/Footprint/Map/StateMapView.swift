@@ -136,6 +136,48 @@ struct StateMapView: UIViewRepresentable {
                 center: CLLocationCoordinate2D(latitude: 23.6, longitude: -102.5),
                 span: MKCoordinateSpan(latitudeDelta: 20, longitudeDelta: 25)
             )
+        case "TR":
+            // Turkey
+            return MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: 39.0, longitude: 35.2),
+                span: MKCoordinateSpan(latitudeDelta: 10, longitudeDelta: 22)
+            )
+        case "SE":
+            // Sweden
+            return MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: 62.5, longitude: 16.5),
+                span: MKCoordinateSpan(latitudeDelta: 16, longitudeDelta: 16)
+            )
+        case "CN":
+            // China
+            return MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: 35.5, longitude: 104.0),
+                span: MKCoordinateSpan(latitudeDelta: 40, longitudeDelta: 62)
+            )
+        case "IN":
+            // India
+            return MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: 22.5, longitude: 82.0),
+                span: MKCoordinateSpan(latitudeDelta: 32, longitudeDelta: 32)
+            )
+        case "ID":
+            // Indonesia
+            return MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: -2.5, longitude: 118.0),
+                span: MKCoordinateSpan(latitudeDelta: 20, longitudeDelta: 48)
+            )
+        case "PL":
+            // Poland
+            return MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: 52.0, longitude: 19.4),
+                span: MKCoordinateSpan(latitudeDelta: 7, longitudeDelta: 11)
+            )
+        case "CZ":
+            // Czech Republic
+            return MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: 49.8, longitude: 15.5),
+                span: MKCoordinateSpan(latitudeDelta: 4, longitudeDelta: 8)
+            )
         default:
             // Default fallback - world view
             return MKCoordinateRegion(
