@@ -81,7 +81,8 @@ struct TimeZoneProgressView: View {
              VisitedPlace.RegionType.russianFederalSubject.rawValue,
              VisitedPlace.RegionType.australianState.rawValue,
              VisitedPlace.RegionType.mexicanState.rawValue,
-             VisitedPlace.RegionType.brazilianState.rawValue].contains($0.regionType)
+             VisitedPlace.RegionType.brazilianState.rawValue,
+             VisitedPlace.RegionType.indonesianProvince.rawValue].contains($0.regionType)
         }.map { ($0.regionType, $0.regionCode) }
 
         return TimeZoneLocalStats.calculate(visitedCountries: visitedCountries, visitedStates: visitedStates)
