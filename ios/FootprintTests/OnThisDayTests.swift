@@ -209,6 +209,15 @@ final class OnThisDayTests: XCTestCase {
         XCTAssertEqual(Set(result.map(\.id)).count, result.count, "Memory ids are unique per place and year")
     }
 
+    func testLayoverDateOfAnUpgradedPlaceIsNotAMemory() throws {
+        // Layover in 2022 dated the place; a later full visit upgraded it without redating it.
+        insertPlace("QA", visited: date(2022, 12, 5, hour: 6))
+        insertVisit("QA", arrived: date(2022, 12, 5, hour: 6), kind: .transit)
+        insertVisit("QA", arrived: date(2024, 3, 1))
+        XCTAssertTrue(try memories(on: date(2026, 12, 5)).isEmpty)
+        XCTAssertEqual(try memories(on: date(2026, 3, 1)).map(\.year), [2024])
+    }
+
     func testRepeatVisitsInDifferentYearsAreSeparateMemories() throws {
         insertPlace("PT", visited: date(2019, 2, 28))
         insertVisit("PT", arrived: date(2024, 2, 29))

@@ -119,9 +119,17 @@ final class OnThisDayService {
         let places = visitedPlaces.filter { !$0.isDeleted && $0.isVisited && $0.isFullVisit }
         guard !places.isEmpty else { return [] }
 
+        // A layover can date a place that a later full visit upgraded (§2.5): that date is not a visit.
+        let layovers = visits.filter { $0.isDateKnown && $0.kind == .transit }
+        let layoverArrivals = Set(layovers.map(\.arrivedAt))
+        func isLayoverDated(_ place: VisitedPlace, _ date: Date) -> Bool {
+            layoverArrivals.contains(date)
+                && layovers.contains { $0.arrivedAt == date && VisitedDateBackfill.matches(place, visit: $0) }
+        }
+
         var stays: [(key: Int, stay: OnThisDay.Stay)] = []
         for (index, place) in places.enumerated() {
-            if let visitedDate = place.visitedDate {
+            if let visitedDate = place.visitedDate, !isLayoverDated(place, visitedDate) {
                 stays.append((key: index, stay: OnThisDay.Stay(arrivedAt: visitedDate, departedAt: place.departureDate)))
             }
         }
