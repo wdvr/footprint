@@ -2,7 +2,8 @@ import SwiftUI
 import WidgetKit
 
 // Lock Screen widgets (issue #113). Each also offers the small Home Screen size, in the same
-// style as the Travel Stats widget.
+// style as the Travel Stats widget. Place names and dates are `privacySensitive`, so iOS
+// redacts them on a locked device when the user hides widget data on the Lock Screen.
 
 // MARK: - Travel Streak
 
@@ -152,14 +153,17 @@ struct PlaceWidgetView: View {
                     .font(.caption)
                     .widgetAccentable()
                 if let place {
-                    Text(verbatim: flag.isEmpty ? place.name : "\(flag) \(place.name)")
-                        .font(.headline)
-                        .lineLimit(1)
-                    if let detail {
-                        Text(detail)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    Group {
+                        Text(verbatim: flag.isEmpty ? place.name : "\(flag) \(place.name)")
+                            .font(.headline)
+                            .lineLimit(1)
+                        if let detail {
+                            Text(detail)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    .privacySensitive()
                 } else {
                     Text(emptyText)
                         .font(.headline)
@@ -170,6 +174,7 @@ struct PlaceWidgetView: View {
             if let place {
                 Label {
                     Text(verbatim: flag.isEmpty ? place.name : "\(flag) \(place.name)")
+                        .privacySensitive()
                 } icon: {
                     Image(systemName: systemImage)
                 }
@@ -186,6 +191,7 @@ struct PlaceWidgetView: View {
                     if !flag.isEmpty {
                         Text(flag)
                             .font(.title)
+                            .privacySensitive()
                     }
                 }
                 Spacer()
@@ -193,7 +199,7 @@ struct PlaceWidgetView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Group {
-                    if let place { Text(verbatim: place.name) } else { Text(emptyText) }
+                    if let place { Text(verbatim: place.name).privacySensitive() } else { Text(emptyText) }
                 }
                 .font(.headline)
                 .lineLimit(2)
@@ -202,6 +208,7 @@ struct PlaceWidgetView: View {
                     Text(detail)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .privacySensitive()
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
