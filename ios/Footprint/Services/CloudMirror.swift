@@ -89,7 +89,12 @@ final class CloudMirror {
         guard let account, generation == self.generation else { return }
         if let previous = state.accountID, previous != account {
             // A different iCloud account: this device's records belong to the previous one, so
-            // nothing uploads until the user turns the mirror back on for this account.
+            // nothing uploads until the user turns the mirror back on for this account. A
+            // pending erase still targets the previous account: it waits for that account.
+            guard !state.pendingErase else {
+                error = "iCloud mirror deletion is waiting for the previous iCloud account."
+                return
+            }
             state = State(accountID: account)
             persist()
             isEnabled = false
@@ -256,11 +261,39 @@ final class CloudMirror {
         let rows = (try? context.fetch(FetchDescriptor<VisitedPlace>(
             predicate: #Predicate { $0.regionType == typeRaw && $0.regionCode == code }
         ))) ?? []
+        let deletedIDs = storedDeletedPlaceIDs(in: context)
+        guard let speaker = representative(of: rows, isDeleted: { deletedIDs.contains($0.persistentModelID) }),
+              speaker.visitedDate.map({ remoteDate < $0 }) ?? true
+        else { return }
         for place in rows where place.visitedDate.map({ remoteDate < $0 }) ?? true {
             place.visitedDate = remoteDate
-            place.lastModifiedAt = max(Date(), place.lastModifiedAt.addingTimeInterval(0.001))
-            place.isSynced = false
         }
+        // Only the row the projection mirrors is re-stamped, so it stays the one that speaks.
+        speaker.lastModifiedAt = max(Date(), speaker.lastModifiedAt.addingTimeInterval(0.001))
+        speaker.isSynced = false
+    }
+
+    /// Ids of places whose stored `isDeleted` flag is set. `VisitedPlace.isDeleted` shadows
+    /// `PersistentModel.isDeleted`, which saved rows can report instead; the store query reads
+    /// the stored flag.
+    static func storedDeletedPlaceIDs(in context: ModelContext) -> Set<PersistentIdentifier> {
+        try? context.save()
+        return Set(((try? context.fetch(FetchDescriptor<VisitedPlace>(
+            predicate: #Predicate { $0.isDeleted }
+        ))) ?? []).map(\.persistentModelID))
+    }
+
+    /// Duplicate rows of one place: the live, most recently edited row speaks for it.
+    static func representative(of rows: [VisitedPlace], isDeleted: (VisitedPlace) -> Bool) -> VisitedPlace? {
+        var best: VisitedPlace?
+        for place in rows {
+            guard let current = best else { best = place; continue }
+            if (isDeleted(current) && !isDeleted(place))
+                || (isDeleted(current) == isDeleted(place) && place.lastModifiedAt > current.lastModifiedAt) {
+                best = place
+            }
+        }
+        return best
     }
 
     static func applyVisit(_ remote: MirrorRecord, in context: ModelContext) {
@@ -335,16 +368,19 @@ final class CloudMirror {
         }
     }
 
-    /// Union of both tier histories, one award per level (the earliest), lowest tier first.
+    /// The winning remote history plus any tier level only the local side has earned, lowest
+    /// tier first. Remote awards keep their dates, so a newer date repair is not undone.
     static func mergedTierHistory(local: [EarnedMedalTier], remote: [EarnedMedalTier]) -> [EarnedMedalTier] {
-        guard !local.isEmpty else { return remote }
-        var byLevel: [String: EarnedMedalTier] = [:]
-        for award in remote + local where byLevel[award.level].map({ award.earnedAt < $0.earnedAt }) ?? true {
-            byLevel[award.level] = award
+        let remoteLevels = Set(remote.map(\.level))
+        var localOnly: [String: EarnedMedalTier] = [:]
+        for award in local where !remoteLevels.contains(award.level)
+            && (localOnly[award.level].map { award.earnedAt < $0.earnedAt } ?? true) {
+            localOnly[award.level] = award
         }
-        guard byLevel.count != remote.count || remote.contains(where: { byLevel[$0.level] != $0 }) else { return remote }
+        guard !localOnly.isEmpty else { return remote }
+        let byLevel = remote + localOnly.values
         let rank = { (level: String) in MedalTierLevel.allCases.firstIndex { $0.rawValue == level } ?? Int.max }
-        return byLevel.values.sorted { (rank($0.level), $0.earnedAt) < (rank($1.level), $1.earnedAt) }
+        return byLevel.sorted { (rank($0.level), $0.earnedAt) < (rank($1.level), $1.earnedAt) }
     }
 
     // MARK: - Local projection
@@ -353,27 +389,14 @@ final class CloudMirror {
     /// per medal. Grandfathered visit rows are not mirrored: every device derives them from the
     /// mirrored places (`VisitLogBackfill`).
     static func localRecords(in context: ModelContext) -> [MirrorRecord] {
-        try? context.save()
+        let deletedIDs = storedDeletedPlaceIDs(in: context)
         let places = (try? context.fetch(FetchDescriptor<VisitedPlace>())) ?? []
-        // `VisitedPlace.isDeleted` shadows `PersistentModel.isDeleted`, which saved rows can
-        // report instead; the store query reads the stored flag.
-        let deletedIDs = Set(((try? context.fetch(FetchDescriptor<VisitedPlace>(
-            predicate: #Predicate { $0.isDeleted }
-        ))) ?? []).map(\.persistentModelID))
         let isDeleted = { (place: VisitedPlace) in deletedIDs.contains(place.persistentModelID) }
         let visits = (try? context.fetch(FetchDescriptor<Visit>())) ?? []
         let medals = (try? context.fetch(FetchDescriptor<EarnedMedal>())) ?? []
 
-        var placeByKey: [String: VisitedPlace] = [:]
-        for place in places {
-            let key = placeKey(type: place.regionType, code: place.regionCode)
-            guard let current = placeByKey[key] else { placeByKey[key] = place; continue }
-            // Duplicate rows of one place: the live, most recently edited row speaks for it.
-            if (isDeleted(current) && !isDeleted(place))
-                || (isDeleted(current) == isDeleted(place) && place.lastModifiedAt > current.lastModifiedAt) {
-                placeByKey[key] = place
-            }
-        }
+        let placeByKey = Dictionary(grouping: places) { placeKey(type: $0.regionType, code: $0.regionCode) }
+            .compactMapValues { representative(of: $0, isDeleted: isDeleted) }
         var medalById: [String: EarnedMedal] = [:]
         for medal in medals where medalById[medal.medalId].map({ medal.lastModifiedAt > $0.lastModifiedAt }) ?? true {
             medalById[medal.medalId] = medal

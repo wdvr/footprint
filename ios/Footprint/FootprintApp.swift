@@ -281,12 +281,11 @@ struct RootView: View {
                         // Skip network operations in UI testing
                         if !isUITesting {
                             // Configure sync manager and start sync
-                            // iCloud mirror first, so a restored device holds its full records
-                            // before the backend's place-only copy is merged in
-                            CloudMirror.shared.configure(modelContext: modelContext)
-                            await CloudMirror.shared.sync()
                             SyncManager.shared.configure(modelContext: modelContext)
                             await SyncManager.shared.sync()
+                            // iCloud mirror of the same records, independent of backend sign-in
+                            CloudMirror.shared.configure(modelContext: modelContext)
+                            await CloudMirror.shared.sync()
 
                             // Request push notification permission once
                             if !hasRequestedNotifications {
