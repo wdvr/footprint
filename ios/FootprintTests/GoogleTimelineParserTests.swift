@@ -34,7 +34,8 @@ final class GoogleTimelineParserTests: XCTestCase {
         XCTAssertEqual(result.rawPositions, 1)
         // Visit without a location, unparseable path point, out-of-range raw position.
         XCTAssertEqual(result.skippedEntries, 3)
-        XCTAssertEqual(result.samples.count, 11)
+        // Endpoints plus 6-hourly fills across the 86 h and 78 h visits.
+        XCTAssertEqual(result.samples.count, 37)
         XCTAssertTrue(result.samples.allSatisfy { $0.source == .timeline })
         XCTAssertEqual(result.samples.map(\.timestamp), result.samples.map(\.timestamp).sorted())
 
@@ -59,7 +60,7 @@ final class GoogleTimelineParserTests: XCTestCase {
         // Path offsets are minutes from the segment start; a point without one is skipped.
         XCTAssertEqual(result.pathPoints, 2)
         XCTAssertEqual(result.skippedEntries, 2)
-        XCTAssertEqual(result.samples.count, 8)
+        XCTAssertEqual(result.samples.count, 13)
         XCTAssertEqual(result.firstDate, date("2023-09-14T02:40:00Z"))
 
         let pathPoint = try XCTUnwrap(result.samples.first { $0.timestamp == date("2023-09-14T16:24:00Z") })
@@ -77,7 +78,7 @@ final class GoogleTimelineParserTests: XCTestCase {
         XCTAssertEqual(result.activities, 1)
         XCTAssertEqual(result.pathPoints, 1)
         XCTAssertEqual(result.skippedEntries, 2)
-        XCTAssertEqual(result.samples.count, 7)
+        XCTAssertEqual(result.samples.count, 15)
 
         let prague = try XCTUnwrap(result.samples.first)
         XCTAssertEqual(prague.timestamp, Date(timeIntervalSince1970: 1_554_272_037))
@@ -100,7 +101,7 @@ final class GoogleTimelineParserTests: XCTestCase {
     func testByteOrderMarkIsIgnored() throws {
         let result = try GoogleTimelineParser.parse(fixture("takeout_semantic_with_bom.json"))
         XCTAssertEqual(result.format, .takeoutSemantic)
-        XCTAssertEqual(result.samples.count, 2)
+        XCTAssertEqual(result.samples.count, 3)
     }
 
     // MARK: - Malformed input
@@ -181,9 +182,23 @@ final class GoogleTimelineParserTests: XCTestCase {
         XCTAssertEqual(GoogleTimelineParser.date("1554272037000"), Date(timeIntervalSince1970: 1_554_272_037))
         XCTAssertEqual(GoogleTimelineParser.date("1554272037"), Date(timeIntervalSince1970: 1_554_272_037))
         XCTAssertEqual(GoogleTimelineParser.date(1_554_272_037_000), Date(timeIntervalSince1970: 1_554_272_037))
-        for invalid: Any? in [nil, "", "yesterday", "2024-13-45T99:00:00Z", ["time": "x"], 5, "1970-01-01T00:00:00Z"] {
+        for invalid: Any? in [nil, "", "yesterday", "2024-13-45T99:00:00Z", ["time": "x"], 5, "1970-01-01T00:00:00Z",
+                              1e300, -9.3e18, "99999999999999999999", Double.nan] {
             XCTAssertNil(GoogleTimelineParser.date(invalid), "\(String(describing: invalid))")
         }
+    }
+
+    func testLongVisitIsFilledSoNoGapExceedsTheFillInterval() throws {
+        let json = """
+        {"semanticSegments": [{"startTime": "2024-01-01T00:00:00Z", "endTime": "2024-01-04T01:00:00Z",
+          "visit": {"topCandidate": {"placeLocation": {"latLng": "52.37°, 4.89°"}}}}]}
+        """
+        let samples = try GoogleTimelineParser.parse(Data(json.utf8)).samples
+        XCTAssertEqual(samples.first?.timestamp, date("2024-01-01T00:00:00Z"))
+        XCTAssertEqual(samples.last?.timestamp, date("2024-01-04T01:00:00Z"))
+        let gaps = zip(samples.dropFirst(), samples).map { $0.timestamp.timeIntervalSince($1.timestamp) }
+        XCTAssertEqual(samples.count, 14)
+        XCTAssertTrue(gaps.allSatisfy { $0 > 0 && $0 <= GoogleTimelineParser.stayFillInterval })
     }
 
     // MARK: - Multiple files
@@ -198,7 +213,7 @@ final class GoogleTimelineParserTests: XCTestCase {
         let (result, failures) = GoogleTimelineParser.parse(files: files)
 
         let merged = try XCTUnwrap(result)
-        XCTAssertEqual(merged.samples.count, 9)
+        XCTAssertEqual(merged.samples.count, 18)
         XCTAssertEqual(merged.visits, 3)
         XCTAssertEqual(merged.samples.map(\.timestamp), merged.samples.map(\.timestamp).sorted())
         XCTAssertEqual(failures, [1: .notJSON, 3: .unrecognizedFormat])

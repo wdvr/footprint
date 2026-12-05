@@ -47,6 +47,10 @@ enum GoogleTimelineParser {
     static let visitAccuracyMeters = 50.0
     /// Accuracy given to activity endpoints and path points, which Timeline does not report.
     static let pathAccuracyMeters = 100.0
+    /// Spacing of the fixes filled in across a long visit. Detection treats a silence longer than
+    /// `VisitDetectionConfig.maxLayover` as the end of a presence, so a visit's two endpoints alone
+    /// would never form a stay; this keeps every gap well inside that.
+    static let stayFillInterval: TimeInterval = 6 * 3600
 
     static func parse(_ data: Data) throws -> GoogleTimelineParseResult {
         var bytes = data
@@ -236,9 +240,13 @@ enum GoogleTimelineParser {
     private static func appendStay(at coordinate: Coordinate, from start: Date, to end: Date?,
                                    into result: inout GoogleTimelineParseResult) {
         result.samples.append(sample(coordinate, at: start, accuracy: visitAccuracyMeters))
-        if let end, end > start {
-            result.samples.append(sample(coordinate, at: end, accuracy: visitAccuracyMeters))
+        guard let end, end > start else { return }
+        var fill = start.addingTimeInterval(stayFillInterval)
+        while fill < end {
+            result.samples.append(sample(coordinate, at: fill, accuracy: visitAccuracyMeters))
+            fill.addTimeInterval(stayFillInterval)
         }
+        result.samples.append(sample(coordinate, at: end, accuracy: visitAccuracyMeters))
     }
 
     private static func sample(_ coordinate: Coordinate, at timestamp: Date, accuracy: Double) -> EvidenceSample {
@@ -300,7 +308,9 @@ enum GoogleTimelineParser {
     }
 
     private static func parseDate(_ value: Any?) -> Date? {
-        guard let text = value as? String ?? (number(value).map { String(Int64($0)) }) else { return nil }
+        // Bounded before the Int64 conversion, which traps on out-of-range values.
+        let numeric = number(value).flatMap { $0.isFinite && abs($0) < 1e15 ? String(Int64($0)) : nil }
+        guard let text = value as? String ?? numeric else { return nil }
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         if !trimmed.isEmpty, trimmed.allSatisfy(\.isNumber), let millis = Double(trimmed) {
             // Epoch milliseconds; a 10-digit value is seconds.
