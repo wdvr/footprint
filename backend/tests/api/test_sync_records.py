@@ -9,6 +9,7 @@ from moto import mock_aws
 
 from src.api.main import app
 from src.api.routes.auth import get_current_user
+from src.api.routes.sync import SYNC_OVERLAP_SECONDS
 
 
 @pytest.fixture
@@ -124,14 +125,48 @@ def test_tombstone_is_returned_to_other_devices(table):
 def test_incremental_sync_returns_only_newer_records(table):
     client = TestClient(app)
     first = _sync(client, visits=[_visit("v1")])
-    second = _sync(client, last_sync_at=first["synced_at"], visits=[_visit("v2")])
-    assert [v["record_id"] for v in second["visits"]] == ["v2"]
-    third = _sync(client, last_sync_at=second["synced_at"])
-    assert third["visits"] == [] and third["medals"] == []
+    later = first["synced_at"] + SYNC_OVERLAP_SECONDS + 1
+    import src.api.routes.sync as sync_routes
+
+    real_now = sync_routes._now_reference_seconds
+    sync_routes._now_reference_seconds = lambda: later
+    try:
+        second = _sync(client, last_sync_at=first["synced_at"] + SYNC_OVERLAP_SECONDS)
+        assert second["visits"] == [], "outside the overlap window"
+        second = _sync(client, last_sync_at=later - 1, visits=[_visit("v2")])
+        assert [v["record_id"] for v in second["visits"]] == ["v2"]
+    finally:
+        sync_routes._now_reference_seconds = real_now
 
 
-def test_delete_all_records(table):
+def test_overlap_window_resends_records_committed_near_the_cursor(table):
+    """A sync whose write lands just before another client's cursor is not lost."""
+    client = TestClient(app)
+    first = _sync(client, visits=[_visit("v1")])
+    again = _sync(client, last_sync_at=first["synced_at"])
+    assert [v["record_id"] for v in again["visits"]] == ["v1"]
+
+
+def test_conditional_write_rejects_stale_upload(table):
+    from src.services.dynamodb import db_service
+
+    db_service.put_sync_record("u1", "visit", "v1", {"last_modified_at": 200})
+    assert (
+        db_service.put_sync_record(
+            "u1", "visit", "v1", {"last_modified_at": 150}, not_newer_than=150
+        )
+        is None
+    )
+    assert db_service.get_sync_record("u1", "visit", "v1")["last_modified_at"] == 200
+
+
+def test_delete_all_records_tombstones_for_other_devices(table):
     client = TestClient(app)
     _sync(client, visits=[_visit("v1"), _visit("v2")], medals=[_medal()])
     assert client.delete("/sync/records").status_code == 204
-    assert table.scan()["Items"] == []
+    other_device = _sync(client)
+    assert all(v["is_deleted"] for v in other_device["visits"])
+    assert all(m["is_deleted"] for m in other_device["medals"])
+    # A device that still holds the old copies cannot resurrect them.
+    data = _sync(client, visits=[_visit("v1", modified=100.0)])
+    assert data["conflicts_resolved"] == 1

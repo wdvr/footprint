@@ -332,6 +332,10 @@ async def sync_simple(
 # fields, so a centroid sent by a client is dropped before it reaches storage.
 
 APPLE_REFERENCE_EPOCH = 978307200.0  # 2001-01-01T00:00:00Z in unix seconds
+# Incremental pulls re-send records stamped this long before the client's
+# cursor, so a concurrent sync that commits after a later one has read is not
+# missed. Re-applying a record is a no-op on the client (LWW / tier union).
+SYNC_OVERLAP_SECONDS = 300.0
 
 
 class VisitRecord(BaseModel):
@@ -436,15 +440,16 @@ def apply_record_changes(
     lost = 0
     for change in changes:
         record_id = getattr(change, id_field)
-        existing = db_service.get_sync_record(user_id, kind, record_id)
-        if existing and float(existing.get("last_modified_at", 0)) > (
-            change.last_modified_at
-        ):
+        data = _to_dynamo({**change.model_dump(), "server_modified_at": now})
+        stored = db_service.put_sync_record(
+            user_id,
+            kind,
+            record_id,
+            data,
+            not_newer_than=data["last_modified_at"],
+        )
+        if stored is None:
             lost += 1
-            continue
-        data = change.model_dump()
-        data["server_modified_at"] = now
-        db_service.put_sync_record(user_id, kind, record_id, _to_dynamo(data))
     return lost
 
 
@@ -455,7 +460,10 @@ def records_since(
     out = []
     for item in db_service.get_sync_records(user_id, kind):
         item = _from_dynamo(item)
-        if since is not None and item.get("server_modified_at", 0) <= since:
+        if (
+            since is not None
+            and item.get("server_modified_at", 0) <= since - SYNC_OVERLAP_SECONDS
+        ):
             continue
         out.append(model.model_validate(item))
     return out
@@ -469,8 +477,9 @@ async def sync_records(
     """
     Sync keys-only visits and earned medals (§5.3).
 
-    Client changes are applied first (last-write-wins per record), then every
-    record the server accepted after `last_sync_at` is returned, including the
+    Client changes are applied first (last-write-wins per record, enforced by
+    a conditional write), then every record the server accepted after
+    `last_sync_at` (minus an overlap window) is returned, including the
     client's own and tombstones, so all devices converge on the same set.
     """
     user_id = current_user["user_id"]
@@ -487,6 +496,8 @@ async def sync_records(
 
 @router.delete("/records", status_code=204)
 async def delete_all_records(current_user: dict = Depends(get_current_user)):
-    """Hard-delete every synced visit and medal (Clear All Data)."""
-    db_service.delete_all_sync_records(current_user["user_id"])
+    """Tombstone every synced visit and medal (Clear All Data)."""
+    db_service.tombstone_all_sync_records(
+        current_user["user_id"], Decimal(str(_now_reference_seconds()))
+    )
     return Response(status_code=204)

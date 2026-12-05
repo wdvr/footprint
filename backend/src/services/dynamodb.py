@@ -266,9 +266,20 @@ class DynamoDBService:
         return response.get("Item")
 
     def put_sync_record(
-        self, user_id: str, kind: str, record_id: str, data: dict[str, Any]
-    ) -> dict[str, Any]:
-        """Store a synced record, replacing any previous version."""
+        self,
+        user_id: str,
+        kind: str,
+        record_id: str,
+        data: dict[str, Any],
+        not_newer_than: Any = None,
+    ) -> dict[str, Any] | None:
+        """
+        Store a synced record, replacing any previous version. With
+        `not_newer_than`, the write is conditional: it only lands if the stored
+        copy is missing or its last_modified_at is not newer, so concurrent
+        uploads cannot let an older edit overwrite a newer one. Returns None
+        when the condition fails.
+        """
         item = {
             **data,
             "pk": self._get_user_pk(user_id),
@@ -277,7 +288,17 @@ class DynamoDBService:
             "user_id": user_id,
             "updated_at": datetime.now(UTC).isoformat(),
         }
-        table.put_item(Item=item)
+        if not_newer_than is None:
+            table.put_item(Item=item)
+            return item
+        try:
+            table.put_item(
+                Item=item,
+                ConditionExpression="attribute_not_exists(sk) OR last_modified_at <= :lmt",
+                ExpressionAttributeValues={":lmt": not_newer_than},
+            )
+        except table.meta.client.exceptions.ConditionalCheckFailedException:
+            return None
         return item
 
     def get_sync_records(self, user_id: str, kind: str) -> list[dict[str, Any]]:
@@ -287,17 +308,29 @@ class DynamoDBService:
             & Key("sk").begins_with(self.RECORD_PREFIXES[kind])
         )
 
-    def delete_all_sync_records(self, user_id: str) -> int:
-        """Hard-delete every synced visit and medal record of a user."""
-        items = [
-            item
-            for kind in self.RECORD_PREFIXES
-            for item in self.get_sync_records(user_id, kind)
-        ]
+    def tombstone_all_sync_records(self, user_id: str, modified_at: Any) -> int:
+        """
+        Mark every synced visit and medal of a user deleted at `modified_at`.
+        Tombstones (not hard deletes) so other devices drop the records too and
+        older local copies uploaded later lose under last-write-wins.
+        """
+        count = 0
         with table.batch_writer() as batch:
-            for item in items:
-                batch.delete_item(Key={"pk": item["pk"], "sk": item["sk"]})
-        return len(items)
+            for kind in self.RECORD_PREFIXES:
+                for item in self.get_sync_records(user_id, kind):
+                    if item.get("is_deleted"):
+                        continue
+                    batch.put_item(
+                        Item={
+                            **item,
+                            "is_deleted": True,
+                            "last_modified_at": modified_at,
+                            "server_modified_at": modified_at,
+                            "updated_at": datetime.now(UTC).isoformat(),
+                        }
+                    )
+                    count += 1
+        return count
 
     # Friend operations
     FRIEND_SK = "FRIEND#{friend_id}"
