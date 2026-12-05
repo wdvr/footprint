@@ -212,6 +212,7 @@ enum RecordSync {
                 EarnedMedalTier(level: $0.level, earnedAt: Date(timeIntervalSinceReferenceDate: $0.earnedAt),
                                 trigger: $0.trigger, isLegacy: $0.isLegacy)
             }
+            let previousTop = local?.tierLevel
             let row: EarnedMedal
             let before: [EarnedMedalTier]
             if let local {
@@ -242,7 +243,14 @@ enum RecordSync {
             }
             row.isRetroactive = local.map { $0.isRetroactive && server.isRetroactive } ?? server.isRetroactive
             row.catalogVersion = max(row.catalogVersion, server.catalogVersion)
-            row.surfacedAt = server.tierLevel == row.tierLevel ? server.surfacedAt.map { Date(timeIntervalSinceReferenceDate: $0) } : nil
+            let serverSurfaced = server.tierLevel == row.tierLevel
+                ? server.surfacedAt.map { Date(timeIntervalSinceReferenceDate: $0) } : nil
+            if previousTop != row.tierLevel {
+                // A new top tier: "seen" only if the device that earned it already showed it.
+                row.surfacedAt = serverSurfaced
+            } else if row.surfacedAt == nil {
+                row.surfacedAt = serverSurfaced
+            }
             // A merge that added to the server's copy is a local change the server has not seen yet.
             let serverHasAll = mergeTiers(serverTiers, merged, rank: rank) == mergeTiers(serverTiers, [], rank: rank)
             row.lastModifiedAt = serverHasAll ? Date(timeIntervalSinceReferenceDate: server.lastModifiedAt) : now

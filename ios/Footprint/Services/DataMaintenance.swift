@@ -144,8 +144,10 @@ enum DataMaintenance {
             return GeographicData.countries.contains { $0.id == place.regionCode }
         }
         guard let country = VisitLogBackfill.subdivisionCountry[place.regionType] else { return true }
+        let states = GeographicData.states(for: country)
+        guard !states.isEmpty else { return true }
         let code = String(place.regionCode.split(separator: "-").last ?? Substring(place.regionCode))
-        return GeographicData.states(for: country).contains { $0.id == code }
+        return states.contains { $0.id == code || $0.id == place.regionCode }
     }
 
     // MARK: - Visits
