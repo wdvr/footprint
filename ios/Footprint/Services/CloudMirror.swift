@@ -50,7 +50,13 @@ final class CloudMirror {
         state.hasMirrored = state.hasMirrored || !state.manifest.isEmpty
         state.manifest = [:]
         state.token = nil
-        try? JSONEncoder().encode(state).write(to: stateURL, options: .atomic)
+        do {
+            try JSONEncoder().encode(state).write(to: stateURL, options: .atomic)
+        } catch {
+            // A stale manifest would turn the emptied store into deletions; dropping the whole
+            // state instead makes the next sync restore.
+            try? FileManager.default.removeItem(at: stateURL)
+        }
     }
 
     private let transport: (any CloudMirrorTransport)?
