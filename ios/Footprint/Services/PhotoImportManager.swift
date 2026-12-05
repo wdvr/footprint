@@ -1621,6 +1621,13 @@ final class PhotoImportManager: NSObject {
         case "JP": return .japanesePrefecture
         case "KR": return .southKoreanProvince
         case "NO": return .norwegianCounty
+        case "TR": return .turkishProvince
+        case "SE": return .swedishCounty
+        case "CN": return .chineseProvince
+        case "IN": return .indianState
+        case "ID": return .indonesianProvince
+        case "PL": return .polishVoivodeship
+        case "CZ": return .czechRegion
         default: return .country  // Fallback, shouldn't happen
         }
     }

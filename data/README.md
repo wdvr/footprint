@@ -57,3 +57,9 @@ These are smaller, optimized versions suitable for bundling with the app:
   `scripts/build_city_gazetteer.py extract --geonames <dir with cities500.txt>`. CI rebuilds it and fails on drift.
 
 `world_cities.json` and `world_landmarks.json` are bundled but not read by any Swift code.
+
+### Subdivision boundaries for TR, SE, CN, IN, ID, PL, CZ
+`<CC>_states.geojson` for these countries is built by `scripts/build_admin1_boundaries.py` from
+[Natural Earth](https://www.naturalearthdata.com/) 10m admin-1 v5.1.1 (public domain). Indonesia's 38 current
+provinces are dissolved from [geoBoundaries](https://www.geoboundaries.org/) IDN ADM2 regencies (ODbL), because
+Natural Earth predates North Kalimantan and the 2022 Papua split. Codes are ISO 3166-2.

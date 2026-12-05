@@ -33,6 +33,13 @@ struct CountryCoverage {
         case "JP": return "prefectures"
         case "KR": return "provinces"
         case "NO": return "counties"
+        case "TR": return "provinces"
+        case "SE": return "counties"
+        case "CN": return "provinces"
+        case "IN": return "states"
+        case "ID": return "provinces"
+        case "PL": return "voivodeships"
+        case "CZ": return "regions"
         default: return "regions"
         }
     }

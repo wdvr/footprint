@@ -133,6 +133,13 @@ final class AppSettings {
         ("JP", "Japan"),
         ("KR", "South Korea"),
         ("NO", "Norway"),
+        ("TR", "Turkey"),
+        ("SE", "Sweden"),
+        ("CN", "China"),
+        ("IN", "India"),
+        ("ID", "Indonesia"),
+        ("PL", "Poland"),
+        ("CZ", "Czech Republic"),
     ]
 
     /// Current country tracking mode

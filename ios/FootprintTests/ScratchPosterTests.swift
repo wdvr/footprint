@@ -181,7 +181,7 @@ final class ScratchPosterTests: XCTestCase {
 
     func testPosterCountriesAreTheOnesWithBundledBoundaries() {
         let codes = Set(ScratchPosterScope.posterCountries.map(\.code))
-        XCTAssertEqual(codes, ["US", "CA", "AR", "BE", "ES", "FR", "GB", "IT", "JP", "KR", "NL", "NO", "RU"])
+        XCTAssertEqual(codes, ["US", "CA", "AR", "BE", "CN", "CZ", "ES", "FR", "GB", "ID", "IN", "IT", "JP", "KR", "NL", "NO", "PL", "RU", "SE", "TR"])
         // Subdivisions are tracked for these, but no boundary polygons are bundled yet.
         for code in ["DE", "AU", "MX", "BR"] {
             XCTAssertFalse(GeoJSONParser.hasStateBoundaries(forCountry: code), code)
@@ -452,6 +452,13 @@ final class ScratchPosterTests: XCTestCase {
             ("NL", (51.35, 3.36), (52.25, 7.03)),
             ("NO", (58.97, 5.73), (70.98, 25.97)),
             ("RU", (59.93, 30.34), (43.12, 131.89)),
+            ("TR", (41.01, 28.98), (38.50, 43.38)),
+            ("SE", (55.60, 13.00), (67.85, 20.23)),
+            ("CN", (39.47, 75.99), (45.75, 126.65)),
+            ("IN", (23.03, 72.58), (26.14, 91.74)),
+            ("ID", (5.55, 95.32), (-2.57, 140.67)),
+            ("PL", (53.43, 14.55), (50.04, 22.00)),
+            ("CZ", (50.08, 12.37), (49.82, 18.26)),
         ]
         for anchor in anchors {
             let content = ScratchPosterContent.make(title: anchor.code, places: [], scope: .country(anchor.code))

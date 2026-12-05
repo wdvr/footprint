@@ -452,6 +452,14 @@ struct TimeZoneLocalStats {
         // Rest of Brazil is UTC-3
     ]
 
+    // Indonesian province timezones: WITA (UTC+8) and WIT (UTC+9)
+    static let indonesianTimeZones: [String: Int] = [
+        "BA": 8, "NB": 8, "NT": 8, "KS": 8, "KI": 8, "KU": 8,
+        "SA": 8, "GO": 8, "ST": 8, "SR": 8, "SN": 8, "SG": 8,
+        "MA": 9, "MU": 9, "PA": 9, "PB": 9, "PD": 9, "PE": 9, "PS": 9, "PT": 9,
+        // Rest of Indonesia (Sumatra, Java, West and Central Kalimantan) is WIB, UTC+7
+    ]
+
     static func calculate(visitedCountries: [String], visitedStates: [(String, String)] = []) -> TimeZoneLocalStats {
         var zones: Set<Int> = []
 
@@ -462,6 +470,7 @@ struct TimeZoneLocalStats {
         var visitedAustralianStates: Set<String> = []
         var visitedMexicanStates: Set<String> = []
         var visitedBrazilianStates: Set<String> = []
+        var visitedIndonesianProvinces: Set<String> = []
 
         for (regionType, code) in visitedStates {
             switch regionType {
@@ -477,6 +486,8 @@ struct TimeZoneLocalStats {
                 visitedMexicanStates.insert(code)
             case VisitedPlace.RegionType.brazilianState.rawValue:
                 visitedBrazilianStates.insert(code)
+            case VisitedPlace.RegionType.indonesianProvince.rawValue:
+                visitedIndonesianProvinces.insert(code)
             default:
                 break
             }
@@ -524,8 +535,14 @@ struct TimeZoneLocalStats {
                     // China uses single timezone officially
                     zones.insert(8)
                 case "ID":
-                    // Indonesia - default to Jakarta timezone
-                    zones.insert(7)
+                    if visitedIndonesianProvinces.isEmpty {
+                        // Default to Jakarta timezone if no specific provinces visited
+                        zones.insert(7)
+                    } else {
+                        for province in visitedIndonesianProvinces {
+                            zones.insert(indonesianTimeZones[province] ?? 7)
+                        }
+                    }
                 default:
                     break
                 }
