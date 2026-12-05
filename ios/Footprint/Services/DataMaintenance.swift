@@ -37,18 +37,21 @@ struct MaintenanceReport: Codable, Equatable, Sendable {
 /// second pass over a repaired store changes nothing.
 @MainActor
 enum DataMaintenance {
-    static let lastReportDefaultsKey = "dataMaintenance.lastReport"
+    nonisolated static let lastReportDefaultsKey = "dataMaintenance.lastReport"
 
     @discardableResult
     static func run(
         in context: ModelContext,
         now: Date = Date(),
-        rank: (String) -> Int = { MedalService.shared.catalog?.rank(of: $0) ?? 0 },
+        rank: ((String) -> Int)? = nil,
         defaults: UserDefaults = .standard
     ) -> MaintenanceReport {
+        let catalog = MedalService.shared.catalog
+        let rank = rank ?? { catalog?.rank(of: $0) ?? 0 }
         var report = MaintenanceReport(ranAt: now)
         report.appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         dedupePlaces(in: context, now: now, report: &report)
+        try? context.save()
         repairPlaces(in: context, now: now, report: &report)
         dedupeVisits(in: context, now: now, defaults: defaults, report: &report)
         dedupeMedals(in: context, now: now, rank: rank, report: &report)
@@ -62,7 +65,7 @@ enum DataMaintenance {
         return report
     }
 
-    static func lastReport(_ defaults: UserDefaults = .standard) -> MaintenanceReport? {
+    nonisolated static func lastReport(_ defaults: UserDefaults = .standard) -> MaintenanceReport? {
         defaults.data(forKey: lastReportDefaultsKey).flatMap { try? JSONDecoder().decode(MaintenanceReport.self, from: $0) }
     }
 
@@ -73,14 +76,19 @@ enum DataMaintenance {
     /// deleted: sync keys places by (type, code), so a soft-deleted duplicate would delete the
     /// survivor on the server.
     private static func dedupePlaces(in context: ModelContext, now: Date, report: inout MaintenanceReport) {
-        let places = (try? context.fetch(FetchDescriptor<VisitedPlace>(sortBy: [SortDescriptor(\.markedAt)]))) ?? []
-        report.placesChecked = places.count
-        let groups = Dictionary(grouping: places) { "\($0.regionType)|\($0.regionCode)" }
+        // Read deletion state through store predicates: `isDeleted` collides with
+        // `PersistentModel.isDeleted`, which reads false on saved rows.
+        let byDate = [SortDescriptor(\VisitedPlace.markedAt)]
+        let liveRows = (try? context.fetch(FetchDescriptor<VisitedPlace>(predicate: #Predicate { !$0.isDeleted }, sortBy: byDate))) ?? []
+        let deletedRows = (try? context.fetch(FetchDescriptor<VisitedPlace>(predicate: #Predicate { $0.isDeleted }, sortBy: byDate))) ?? []
+        let tombstoneIDs = Set(deletedRows.map(\.persistentModelID))
+        report.placesChecked = liveRows.count + deletedRows.count
+        let groups = Dictionary(grouping: liveRows + deletedRows) { "\($0.regionType)|\($0.regionCode)" }
         for (_, rows) in groups where rows.count > 1 {
-            let live = rows.filter { !$0.isDeleted }
+            let live = rows.filter { !tombstoneIDs.contains($0.persistentModelID) }
             guard let survivor = live.first ?? rows.max(by: { $0.lastModifiedAt < $1.lastModifiedAt }) else { continue }
             for other in rows where other !== survivor {
-                if other.isDeleted {
+                if tombstoneIDs.contains(other.persistentModelID) {
                     report.placeTombstonesPurged += 1
                 } else {
                     merge(other, into: survivor)
@@ -114,8 +122,8 @@ enum DataMaintenance {
     }
 
     private static func repairPlaces(in context: ModelContext, now: Date, report: inout MaintenanceReport) {
-        let places = (try? context.fetch(FetchDescriptor<VisitedPlace>())) ?? []
-        for place in places where !place.isDeleted {
+        let places = (try? context.fetch(FetchDescriptor<VisitedPlace>(predicate: #Predicate { !$0.isDeleted }))) ?? []
+        for place in places {
             var repaired = false
             if place.visitCount < 1 {
                 place.visitCount = 1

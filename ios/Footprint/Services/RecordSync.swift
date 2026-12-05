@@ -147,14 +147,14 @@ enum RecordSync {
         let cutoff = since ?? .distantPast
         let visits = ((try? context.fetch(FetchDescriptor<Visit>())) ?? [])
             .filter { isSyncable($0) && !$0.isSyncedCopy && (since == nil || $0.lastModifiedAt > cutoff) }
-            .map(record)
+            .map { record($0) }
         let tombstones = pendingVisitTombstones(defaults).map { id in
             VisitRecord(recordId: id, level: "", kind: "", source: "", evidence: "", arrivedAt: 0,
                         isDeleted: true, lastModifiedAt: now.timeIntervalSinceReferenceDate)
         }
         let medals = ((try? context.fetch(FetchDescriptor<EarnedMedal>())) ?? [])
             .filter { since == nil || $0.lastModifiedAt > cutoff }
-            .map(record)
+            .map { record($0) }
         return Request(lastSyncAt: since?.timeIntervalSinceReferenceDate, visits: visits + tombstones, medals: medals)
     }
 
