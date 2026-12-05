@@ -26,6 +26,7 @@ import json
 from pathlib import Path
 
 import shapefile
+import shapely
 from shapely.geometry import mapping, shape
 from shapely.ops import unary_union
 
@@ -33,6 +34,8 @@ ROOT = Path(__file__).resolve().parent.parent
 GEO_DIR = ROOT / "ios/Footprint/Resources/GeoData"
 MAX_BYTES = 230_000
 SMALL_SUBDIVISION_AREA = 0.5  # square degrees
+MAX_MIN_AREA = 0.002  # square degrees
+GRID = 1e-4  # matches round_coords(places=4)
 
 TR = {
     "01": "Adana",
@@ -420,8 +423,8 @@ def to_geometry(geom):
 
 
 def encode(cc, features, tolerance, min_area):
-    out = []
-    for code, ((_, name), kind, geom) in sorted(features.items()):
+    simplified = {}
+    for code, (_, _, geom) in features.items():
         if geom.area < SMALL_SUBDIVISION_AREA:
             # Island and enclave subdivisions (Lakshadweep, Puducherry, Daman and Diu) keep every
             # polygon at a finer tolerance so their capitals and enclaves stay matchable.
@@ -433,6 +436,28 @@ def encode(cc, features, tolerance, min_area):
                 if not keep:
                     keep = [max(simple.geoms, key=lambda p: p.area)]
                 simple = unary_union(keep)
+        simplified[code] = shapely.set_precision(simple, GRID)
+    # Each feature is simplified on its own, so neighbours can overlap along shared borders.
+    # Subtract already-placed features (smallest first) so every point maps to one subdivision.
+    placed = None
+    for code in sorted(simplified, key=lambda c: features[c][2].area):
+        geom = simplified[code]
+        if placed is not None:
+            geom = shapely.set_precision(geom.difference(placed), GRID)
+            if geom.geom_type == "GeometryCollection":
+                geom = unary_union(
+                    [
+                        g
+                        for g in geom.geoms
+                        if g.geom_type in ("Polygon", "MultiPolygon")
+                    ]
+                )
+            if geom.geom_type == "MultiPolygon":
+                geom = unary_union([p for p in geom.geoms if p.area >= 1e-7])
+        simplified[code] = geom
+        placed = simplified[code] if placed is None else placed.union(simplified[code])
+    out = []
+    for code, ((_, name), kind, _) in sorted(features.items()):
         out.append(
             {
                 "type": "Feature",
@@ -442,7 +467,7 @@ def encode(cc, features, tolerance, min_area):
                     "country_code": cc,
                     "type": kind,
                 },
-                "geometry": to_geometry(simple),
+                "geometry": to_geometry(simplified[code]),
             }
         )
     return json.dumps(
@@ -459,7 +484,8 @@ def write(cc, features):
         if len(text.encode()) <= MAX_BYTES:
             break
         tolerance *= 1.25
-        min_area *= 1.25
+        # Cap the island cutoff so inhabited islands (e.g. Lembeh, North Sulawesi) survive.
+        min_area = min(min_area * 1.25, MAX_MIN_AREA)
     path = GEO_DIR / f"{cc}_states.geojson"
     path.write_text(text + "\n", encoding="utf-8")
     print(
