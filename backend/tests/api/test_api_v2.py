@@ -86,8 +86,6 @@ def test_handler_serves_v2_under_prod_stage(monkeypatch):
 
     handler_module = importlib.reload(src.handler)
 
-    response = handler_module.handler(
-        _http_api_event("/prod/v2/health", "prod"), None
-    )
+    response = handler_module.handler(_http_api_event("/prod/v2/health", "prod"), None)
 
     assert response["statusCode"] == 200
