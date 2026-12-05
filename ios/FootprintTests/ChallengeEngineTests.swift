@@ -268,4 +268,15 @@ final class ChallengeEngineTests: XCTestCase {
         XCTAssertEqual(summary.completedCount, 0)
         XCTAssertTrue(summary.challenges.allSatisfy { $0.value == 0 })
     }
+
+    func testQuarterNeverSpillsIntoNextYearOnThirteenMonthCalendar() throws {
+        var hebrew = Calendar(identifier: .hebrew)
+        hebrew.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        // Elul is month 13 in Foundation's Hebrew calendar; the year ends with it.
+        let elul = try XCTUnwrap(hebrew.date(from: DateComponents(year: 5786, month: 13, day: 10)))
+        let quarter = try XCTUnwrap(ChallengeEngine.interval(.quarter, containing: elul, calendar: hebrew))
+        let year = try XCTUnwrap(hebrew.dateInterval(of: .year, for: elul))
+        XCTAssertTrue(quarter.contains(elul))
+        XCTAssertEqual(quarter.end, year.end)
+    }
 }

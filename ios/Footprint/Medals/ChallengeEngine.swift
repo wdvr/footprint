@@ -167,9 +167,11 @@ enum ChallengeEngine {
             let parts = calendar.dateComponents([.year, .month], from: date)
             guard let year = parts.year, let month = parts.month,
                   let start = calendar.date(from: DateComponents(year: year, month: (month - 1) / 3 * 3 + 1, day: 1)),
-                  let end = calendar.date(byAdding: .month, value: 3, to: start)
+                  let threeMonths = calendar.date(byAdding: .month, value: 3, to: start),
+                  let year = calendar.dateInterval(of: .year, for: date)
             else { return nil }
-            return DateInterval(start: start, end: end)
+            // Calendars with 13 months (Hebrew) leave a short last quarter rather than spilling into the next year.
+            return DateInterval(start: start, end: min(threeMonths, year.end))
         }
     }
 }
