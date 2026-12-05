@@ -244,16 +244,10 @@ enum TripBuilder {
         return selected
     }
 
-    /// Convert country code to flag emoji
+    /// Convert country code to flag emoji (the shared, canonicalizing
+    /// builder; see CountryFlag, Dec 1 2026).
     private static func flagEmoji(for countryCode: String) -> String {
-        let base: UInt32 = 127397
-        var flag = ""
-        for scalar in countryCode.uppercased().unicodeScalars {
-            if let unicode = UnicodeScalar(base + scalar.value) {
-                flag.append(String(unicode))
-            }
-        }
-        return flag
+        CountryFlag.emoji(for: countryCode)
     }
 }
 

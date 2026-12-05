@@ -166,14 +166,24 @@ final class PlaybackRound4Tests: XCTestCase {
 
     func testSelectorEuropeTrioStandsAloneAtFarFraming() {
         // The August 2011 owner screenshot: Big Ben, Atomium and the Eiffel
-        // Tower stacked on top of each other. At a far framing the tier gate
-        // keeps city icons away entirely; at a regional one they must still be
-        // screen-separated.
+        // Tower stacked on top of each other. They must never stack; at a
+        // regional framing they must be screen-separated.
+        // Fix round 2 (Nov 29 2026) changed the far-framing half of this
+        // test: it used to assert NO glyphs at all at far framing ("the
+        // tier gate keeps city icons away entirely"), which is the rule
+        // the owner overruled when he reported landmarks disappearing.
+        // All three are capital representatives, glyph-eligible at every
+        // gate now; at this span every pair crowds, so exactly one stands
+        // as a glyph and the other two stand as dots.
         let trio = Landmark.catalog.filter { ["bigben", "atomium", "eiffel"].contains($0.id) }
         XCTAssertEqual(trio.count, 3)
-        let far = LandmarkDisplaySelector.select(trio, center: GeoPoint(latitude: 50, longitude: 15),
-                                                 latitudeDelta: 55, longitudeDelta: 90)
-        XCTAssertTrue(far.isEmpty)
+        let far = LandmarkDisplaySelector.selection(trio, center: GeoPoint(latitude: 50, longitude: 15),
+                                                    latitudeDelta: 55, longitudeDelta: 90)
+        XCTAssertEqual(far.glyphs.count, 1,
+                       "exactly one of the trio can stand as a glyph at far framing: \(far.glyphs.map(\.id))")
+        XCTAssertEqual(Set(far.dots.map(\.id)),
+                       Set(trio.map(\.id)).subtracting(far.glyphs.map(\.id)),
+                       "the other two must stand as dots, not vanish")
         let regional = LandmarkDisplaySelector.select(trio, center: GeoPoint(latitude: 50.5, longitude: 2),
                                                       latitudeDelta: 9, longitudeDelta: 13)
         assertSeparated(regional, latitudeDelta: 9, longitudeDelta: 13)
