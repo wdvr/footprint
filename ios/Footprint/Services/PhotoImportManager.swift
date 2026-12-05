@@ -323,26 +323,35 @@ final class PhotoImportManager: NSObject {
         isObservingPhotoLibrary = false
     }
 
-    /// Check how many new photos have been added since last scan
+    /// Check how many new photos have been added since last scan.
+    /// The fetch and the per-asset location scan run detached: done on
+    /// this main-actor class's executor they blocked the first frames
+    /// after launch for seconds on a large library (app hang reported
+    /// on build 2825, Nov 29 2026, seconds after launch). Only the
+    /// count comes back to the main actor.
     func checkForNewPhotos() async {
         guard authorizationStatus == .authorized || authorizationStatus == .limited else { return }
 
-        let fetchOptions = PHFetchOptions()
+        let lastDate = lastScannedPhotoDate
+        let count = await Task.detached(priority: .utility) { () -> Int in
+            let fetchOptions = PHFetchOptions()
 
-        // Only fetch photos newer than last scan
-        if let lastDate = lastScannedPhotoDate {
-            fetchOptions.predicate = NSPredicate(format: "creationDate > %@", lastDate as NSDate)
-        }
-
-        let assets = PHAsset.fetchAssets(with: .image, options: fetchOptions)
-
-        // Count only photos with location data
-        var count = 0
-        assets.enumerateObjects { asset, _, _ in
-            if asset.location != nil {
-                count += 1
+            // Only fetch photos newer than last scan
+            if let lastDate {
+                fetchOptions.predicate = NSPredicate(format: "creationDate > %@", lastDate as NSDate)
             }
-        }
+
+            let assets = PHAsset.fetchAssets(with: .image, options: fetchOptions)
+
+            // Count only photos with location data
+            var count = 0
+            assets.enumerateObjects { asset, _, _ in
+                if asset.location != nil {
+                    count += 1
+                }
+            }
+            return count
+        }.value
 
         newPhotosAvailable = count
         Log.photoImport.debug("Found \(count) new photos with location since last scan")
@@ -361,18 +370,21 @@ final class PhotoImportManager: NSObject {
     /// Register background task handler - call from app delegate
     static func registerBackgroundTask() {
         #if !targetEnvironment(macCatalyst)
+        // The handler must not be a closure written here: this type is
+        // @MainActor, so it would inherit main-actor isolation and trap when
+        // the system calls it off the main queue (Dec 5 2026 background
+        // crash, see BackgroundTaskLaunch).
         BGTaskScheduler.shared.register(
             forTaskWithIdentifier: backgroundTaskIdentifier,
-            using: nil
-        ) { task in
-            Task { @MainActor in
+            using: BackgroundTaskLaunch.launchQueue,
+            launchHandler: BackgroundTaskLaunch.onMainActor { task in
                 guard let processingTask = task as? BGProcessingTask else {
                     task.setTaskCompleted(success: false)
                     return
                 }
-                await PhotoImportManager.handleBackgroundTask(processingTask)
+                Task { await PhotoImportManager.handleBackgroundTask(processingTask) }
             }
-        }
+        )
         #endif
     }
 
@@ -381,7 +393,7 @@ final class PhotoImportManager: NSObject {
     private static func handleBackgroundTask(_ task: BGProcessingTask) async {
         let manager = PhotoImportManager()
 
-        task.expirationHandler = {
+        task.expirationHandler = BackgroundTaskLaunch.onMainActor {
             manager.currentScanTask?.cancel()
         }
 
@@ -1056,8 +1068,12 @@ final class PhotoImportManager: NSObject {
         let concurrencyLimit = geocodingConcurrencyLimit
         Log.photoImport.debug("Using parallel geocoding with concurrency limit: \(concurrencyLimit)")
 
-        // Pre-load GeoJSON boundaries to avoid cold-load bottleneck during parallel geocoding
-        GeoLocationMatcher.shared.loadBoundariesIfNeeded()
+        // Pre-load GeoJSON boundaries to avoid cold-load bottleneck during parallel
+        // geocoding. The cold parse builds every boundary polygon and renderer and
+        // takes seconds, so it must not run on this (main) actor: load detached.
+        await Task.detached(priority: .userInitiated) {
+            GeoLocationMatcher.preloadBoundaries()
+        }.value
 
         // Store task for cancellation support
         currentScanTask = Task {

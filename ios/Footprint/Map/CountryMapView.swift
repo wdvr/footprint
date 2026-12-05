@@ -526,28 +526,59 @@ enum JourneyLineStyle {
     }
 }
 
-/// Which of the earned, revealed landmarks stand on the map at a given framing.
-/// Pure, so the density rules are testable without a map:
-/// - Tier gate by span: past `countryOnlySpan` degrees only country icons show;
-///   past `subdivisionSpan`, country + subdivision; closer in, all tiers.
-/// - Only landmarks inside the visible region (plus a small margin) are candidates.
-/// - At most one icon per city: landmarks that carry a city share its slot
+/// Which of the earned, revealed landmarks stand on the map at a given framing,
+/// and in which form. Pure, so the density rules are testable without a map:
+/// - Every earned landmark inside the visible region (plus a small margin)
+///   stands on the map in SOME form (fix round 2, Nov 29 2026, owner: icons
+///   must not disappear at normal zooms). What the zoom decides is only the
+///   FORM: a pictorial glyph for the landmarks that earn one here, a
+///   minimal dot for the rest.
+/// - Tier gate by span for glyphs: past `countryOnlySpan` degrees only
+///   country-tier glyphs; past `subdivisionSpan`, country + subdivision;
+///   closer in, all tiers. Landmarks past their gate stand as dots.
+/// - At most one glyph per city: landmarks that carry a city share its slot
 ///   (the highest-priority one represents it); landmarks without a city
 ///   (national parks, areal sights) are each their own place (owner,
-///   Nov 28 2026: "one per city, not 20 in St. Petersburg").
-/// - Representatives are promoted one gate early and seated first: a capital
-///   city's representative (so a capital is never crowded out) and, in the
-///   big countries of `subdivisionSpreadCountries`, one representative per
-///   subdivision (so the US spreads across states instead of showing one
-///   country landmark).
+///   Nov 28 2026: "one per city, not 20 in St. Petersburg"). The city's
+///   other landmarks stand as dots.
+/// - Representatives are glyph-eligible at EVERY gate and seated first: a
+///   capital city's representative (so a capital is never crowded out) and,
+///   in the big countries of `subdivisionSpreadCountries`, one
+///   representative per subdivision (so the US spreads across states
+///   instead of showing one country landmark). Before fix round 2 the
+///   promotion stopped at the widest gate, which is why Mount Rushmore,
+///   South Dakota's representative, vanished from the full-US view.
 /// - Priority otherwise is tier first (country before subdivision before
-///   city), then nearest the view center; a greedy spacing pass drops any
-///   icon that would land within the icon's own footprint of an accepted one,
-///   and the total is capped at `maxShown`, so icons never pile up.
+///   city), then CATALOG ORDER; a greedy spacing pass drops any icon that
+///   would land within the icon's own footprint of an accepted one, and the
+///   total is capped at `maxShown`, so icons never pile up.
+/// - Priority deliberately does NOT involve the view center (feedback round,
+///   Nov 28 2026: "icons flip back and forth"). It used to break ties by
+///   nearest-the-center, so as the follow camera glided, the representative
+///   chosen for a city or subdivision swapped back and forth and the spacing
+///   pass re-seated the whole set every frame: icons visibly flipped and
+///   re-popped. With a center-independent order, the selection for a given
+///   landmark set and span is a pure function of the set: a place's
+///   representative cannot change unless the set itself changes.
 enum LandmarkDisplaySelector {
     static let countryOnlySpan = 30.0
     static let subdivisionSpan = 9.0
     static let maxShown = 40
+    /// Glyph edge length in points for a framing span. Landmark icons
+    /// used to be a fixed 56 pt at every zoom: a screen-fixed size spans
+    /// more ground the further out the map is, so at the continental
+    /// framing a handful of glyphs covered whole states (owner, Nov 29
+    /// 2026: "still lots of mountains", the peak triangles huge over the
+    /// Pacific Northwest, California and the Rockies). The wide gates
+    /// shrink the glyph instead; the bands align with the tier gates
+    /// above, so a size change and a selection change land together and
+    /// the selection quantizer already forces a recompute at exactly
+    /// these boundaries. Pure, so the bands are testable without a map.
+    static func glyphSize(latitudeDelta: Double) -> CGFloat {
+        if latitudeDelta > countryOnlySpan { return 30 }
+        if latitudeDelta > subdivisionSpan { return 42 }
+        return 56
+    }
     /// Icon separation as fractions of the visible span, per axis. Landmark
     /// icons are 56 pt square: on a phone-sized map (about 400 x 850 pt),
     /// 0.15 of the width is ~60 pt and 0.075 of the height ~64 pt, so two
@@ -558,6 +589,18 @@ enum LandmarkDisplaySelector {
     /// overlapped (round 4).
     static let spacingXFraction = 0.15
     static let spacingYFraction = 0.075
+    /// Cap on dot markers per framing: generous (dots are cheap, quiet
+    /// markers), but bounded so a fully-earned world cannot flood the map
+    /// with annotations. Dots are seated by the standing priority.
+    static let maxDots = 160
+
+    /// The display decision for one framing: which landmarks stand as
+    /// pictorial glyphs, and which as minimal dots. Every landmark in the
+    /// region is in exactly one of the two lists.
+    struct Selection: Equatable {
+        var glyphs: [Landmark] = []
+        var dots: [Landmark] = []
+    }
 
     /// Countries large enough that one country landmark cannot stand for the
     /// whole place: at regional zooms their earned landmarks are represented
@@ -566,9 +609,23 @@ enum LandmarkDisplaySelector {
     /// obelisk for the whole country (owner, Nov 28 2026).
     static let subdivisionSpreadCountries: Set<String> = ["US", "CA", "AU", "RU", "CN", "BR", "IN"]
 
+    /// The glyph selection alone (the form most callers and tests want).
     static func select(_ landmarks: [Landmark], center: GeoPoint,
-                       latitudeDelta: Double, longitudeDelta: Double) -> [Landmark] {
-        guard latitudeDelta > 0, longitudeDelta > 0 else { return [] }
+                       latitudeDelta: Double, longitudeDelta: Double,
+                       promoted: Set<String> = []) -> [Landmark] {
+        selection(landmarks, center: center, latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta,
+                  promoted: promoted).glyphs
+    }
+
+    /// `promoted` landmarks (playback only, Dec 1 2026) stand as glyphs
+    /// at any zoom and seat before everything else: they are the sights
+    /// at the place the journey is currently visiting, and the playback
+    /// camera's 10 degree floor would otherwise keep every city-tier
+    /// sight a dot for the whole show.
+    static func selection(_ landmarks: [Landmark], center: GeoPoint,
+                          latitudeDelta: Double, longitudeDelta: Double,
+                          promoted: Set<String> = []) -> Selection {
+        guard latitudeDelta > 0, longitudeDelta > 0 else { return Selection() }
         let maxTier: Landmark.Tier = latitudeDelta > countryOnlySpan ? .country
             : (latitudeDelta > subdivisionSpan ? .subdivision : .city)
         let halfLat = latitudeDelta * 0.6
@@ -578,10 +635,15 @@ enum LandmarkDisplaySelector {
                 && longitudeDistance(landmark.coordinate.longitude, center.longitude) <= halfLon
         }
         /// The standing priority: tier first (country before subdivision
-        /// before city), then nearest the view center.
+        /// before city), then catalog order (position in the input, which the
+        /// caller passes in catalog order). Stable across region changes by
+        /// design; see the type doc for the flipping bug this fixes.
+        let catalogOrder = Dictionary(uniqueKeysWithValues: landmarks.enumerated().map { ($0.element.id, $0.offset) })
         func priority(_ a: Landmark, _ b: Landmark) -> Bool {
+            let aPromoted = promoted.contains(a.id), bPromoted = promoted.contains(b.id)
+            if aPromoted != bPromoted { return aPromoted }
             if a.tier != b.tier { return a.tier < b.tier }
-            return a.coordinate.distanceMeters(to: center) < b.coordinate.distanceMeters(to: center)
+            return (catalogOrder[a.id] ?? 0) < (catalogOrder[b.id] ?? 0)
         }
         /// One display slot per city: landmarks that carry a city share its
         /// key; landmarks without one (national parks, areal sights) are each
@@ -602,15 +664,15 @@ enum LandmarkDisplaySelector {
             if let current = subdivisionReps[key], !priority(landmark, current) { continue }
             subdivisionReps[key] = landmark
         }
-        // Representatives stay eligible one tier gate earlier than their own
-        // tier (regional zooms and closer): a capital's representative is its
-        // country's face there, and a big country's subdivision
-        // representative is its state's face there. At the country-only gate
-        // the country tier still carries the view alone.
-        let representativesPromoted = maxTier >= .subdivision
+        // Representatives are glyph-eligible at EVERY tier gate (fix round
+        // 2): a capital's representative is its country's face at any zoom,
+        // and a big country's subdivision representative is its state's
+        // face at any zoom. Before, the promotion stopped at the widest
+        // gate, so at the full-US view every state representative (Mount
+        // Rushmore among them) vanished and only country-tier icons stood.
         func eligible(_ landmark: Landmark) -> Bool {
+            if promoted.contains(landmark.id) { return true }
             if landmark.tier <= maxTier { return true }
-            guard representativesPromoted else { return false }
             if landmark.isCapitalCity, cityReps[cityKey(landmark)]?.id == landmark.id { return true }
             if let sub = landmark.subdivisionCode,
                subdivisionSpreadCountries.contains(landmark.countryCode),
@@ -631,29 +693,65 @@ enum LandmarkDisplaySelector {
             accepted.append(landmark)
             if landmark.cityName != nil { usedCities.insert(cityKey(landmark)) }
         }
-        if representativesPromoted {
-            // Pass 1: capital cities, so a capital is never crowded out by
-            // non-capital landmarks through the cap or the spacing pass.
-            for landmark in candidates.filter({ $0.isCapitalCity }).sorted(by: priority) {
-                accept(landmark)
-            }
-            // Pass 2: big-country subdivision representatives, so the spread
-            // is seated before any single landmark can monopolize the view.
-            let repIDs = Set(subdivisionReps.values.map(\.id))
-            for landmark in candidates.filter({ repIDs.contains($0.id) }).sorted(by: priority) {
-                accept(landmark)
-            }
+        // Pass 1: capital cities, so a capital is never crowded out by
+        // non-capital landmarks through the cap or the spacing pass.
+        for landmark in candidates.filter({ $0.isCapitalCity }).sorted(by: priority) {
+            accept(landmark)
+        }
+        // Pass 2: big-country subdivision representatives, so the spread
+        // is seated before any single landmark can monopolize the view.
+        let repIDs = Set(subdivisionReps.values.map(\.id))
+        for landmark in candidates.filter({ repIDs.contains($0.id) }).sorted(by: priority) {
+            accept(landmark)
         }
         // Pass 3: everything else, by the standing priority.
         for landmark in candidates.sorted(by: priority) {
             accept(landmark)
         }
-        return accepted
+        // Everything earned in the region that did not earn a glyph stands
+        // as a dot: icons persist at every zoom (owner, Nov 29 2026), and
+        // the pictorial glyphs stop repeating as wallpaper because a
+        // category's minor entries are dots, not more copies of the glyph.
+        let glyphIDs = Set(accepted.map(\.id))
+        let dots = inRegion
+            .filter { !glyphIDs.contains($0.id) }
+            .sorted(by: priority)
+            .prefix(maxDots)
+        return Selection(glyphs: accepted, dots: Array(dots))
     }
 
     private static func longitudeDistance(_ a: Double, _ b: Double) -> Double {
         let d = abs(a - b)
         return min(d, 360 - d)
+    }
+}
+
+/// Whether a cached landmark selection must be recomputed for a new map
+/// region. The coordinator re-runs `LandmarkDisplaySelector.select` only
+/// when the answer is yes (feedback round, Nov 28 2026): during playback the
+/// map updates every ~33 ms and the follow camera glides a fraction of a
+/// degree per frame, so re-selecting every frame churned the annotation set
+/// (icons swapping and re-popping: the owner's "icons flip back and forth")
+/// and burned the frame budget on a full catalog pass. A cached selection
+/// stands until the framing changes materially: a different tier gate, the
+/// center moved more than a quarter of the span, or the span changed by
+/// more than a fifth. Pure, so the rule is testable without a map.
+enum LandmarkSelectionQuantizer {
+    static func tierGate(forLatitudeDelta delta: Double) -> Int {
+        delta > LandmarkDisplaySelector.countryOnlySpan ? 0
+            : (delta > LandmarkDisplaySelector.subdivisionSpan ? 1 : 2)
+    }
+
+    static func shouldRecompute(cachedCenter: GeoPoint, cachedLatitudeDelta: Double, cachedLongitudeDelta: Double,
+                                center: GeoPoint, latitudeDelta: Double, longitudeDelta: Double) -> Bool {
+        guard cachedLatitudeDelta > 0, cachedLongitudeDelta > 0, latitudeDelta > 0, longitudeDelta > 0 else { return true }
+        if tierGate(forLatitudeDelta: cachedLatitudeDelta) != tierGate(forLatitudeDelta: latitudeDelta) { return true }
+        if abs(latitudeDelta - cachedLatitudeDelta) > cachedLatitudeDelta * 0.2 { return true }
+        if abs(longitudeDelta - cachedLongitudeDelta) > cachedLongitudeDelta * 0.2 { return true }
+        if abs(center.latitude - cachedCenter.latitude) > cachedLatitudeDelta * 0.25 { return true }
+        let dLon = abs(center.longitude - cachedCenter.longitude)
+        if min(dLon, 360 - dLon) > cachedLongitudeDelta * 0.25 { return true }
+        return false
     }
 }
 
@@ -691,6 +789,169 @@ enum OverlayColorChanges {
 }
 
 /// A map view that displays country boundaries with visited status highlighting
+extension JourneyCamera {
+    /// The MapKit region showing this framing.
+    var coordinateRegion: MKCoordinateRegion {
+        MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude),
+            span: MKCoordinateSpan(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta)
+        )
+    }
+
+    init(region: MKCoordinateRegion) {
+        self.init(
+            center: GeoPoint(latitude: region.center.latitude, longitude: region.center.longitude),
+            latitudeDelta: region.span.latitudeDelta,
+            longitudeDelta: region.span.longitudeDelta
+        )
+    }
+}
+
+/// The journey follow camera's state machine, extracted from the map
+/// coordinator (playback round 3, Nov 29 2026) so the follow, takeover
+/// and recenter rules are testable without a map. The thresholds are the
+/// ones the coordinator has always used: the user has taken over when
+/// the live region's center is more than 0.2 degrees, or its span more
+/// than 5% + 0.01 degrees, from the region the follow last applied; a
+/// step whose eased camera is within 0.02 degrees and 0.5% of the
+/// applied one is converged and not re-applied (re-applying it kept
+/// MapKit re-rasterizing through every dwell, fix round 2).
+struct JourneyFollowState: Equatable {
+    /// The camera the follow is currently easing toward the target with.
+    var camera: JourneyCamera?
+    /// The framing read back from the map after the last apply: the
+    /// takeover baseline.
+    var baseline: JourneyCamera?
+    /// The last camera actually applied to the map.
+    var applied: JourneyCamera?
+    /// True once the user has taken the map over; following stays off
+    /// until a recenter (or a new journey, which resets the state).
+    var disabled = false
+
+    enum Step: Equatable {
+        /// No journey to follow (empty path): the state was reset.
+        case reset
+        /// Following is disabled (the user has the map).
+        case disabled
+        /// The live region no longer matches the baseline: the user
+        /// took over with this step, and following just turned off.
+        case tookOver
+        /// The eased camera has effectively arrived; do not re-apply.
+        case converged
+        /// Apply this camera to the map, then report the read-back
+        /// region through `didApply`.
+        case apply(JourneyCamera)
+    }
+
+    /// One follow step toward `target`, comparing the map's live region
+    /// against the baseline. `factor` is the easing factor for this
+    /// step (0.3 at the standard 30 Hz tick).
+    mutating func step(target: JourneyCamera?, live: JourneyCamera, factor: Double) -> Step {
+        guard let target else {
+            camera = nil
+            baseline = nil
+            applied = nil
+            disabled = false
+            return .reset
+        }
+        if disabled { return .disabled }
+        if let baseline {
+            let centerMoved = abs(live.center.latitude - baseline.center.latitude) > 0.2
+                || Self.longitudeDistance(live.center.longitude, baseline.center.longitude) > 0.2
+            let spanMoved = abs(live.latitudeDelta - baseline.latitudeDelta) > baseline.latitudeDelta * 0.05 + 0.01
+                || abs(live.longitudeDelta - baseline.longitudeDelta) > baseline.longitudeDelta * 0.05 + 0.01
+            if centerMoved || spanMoved {
+                disabled = true
+                return .tookOver
+            }
+        }
+        let next = camera.map { $0.eased(toward: target, factor: factor) } ?? target
+        camera = next
+        if let applied,
+           abs(next.center.latitude - applied.center.latitude) < 0.02,
+           Self.longitudeDistance(next.center.longitude, applied.center.longitude) < 0.02,
+           abs(next.latitudeDelta - applied.latitudeDelta) < applied.latitudeDelta * 0.005,
+           abs(next.longitudeDelta - applied.longitudeDelta) < applied.longitudeDelta * 0.005 {
+            return .converged
+        }
+        applied = next
+        return .apply(next)
+    }
+
+    /// Record the region read back from the map after an apply.
+    mutating func didApply(readBack: JourneyCamera) {
+        baseline = readBack
+    }
+
+    /// Re-engage following on `target` (the recenter button, Play, a
+    /// scrub release, a rewind). A short hop glides: the easing state is
+    /// seeded from the live region and the baseline is cleared, so the
+    /// next step cannot mistake the glide's own first frame for a user
+    /// takeover. A long jump (or an unanimated recenter) snaps: the
+    /// caller applies the target and reports the read-back, and the
+    /// state is already consistent with it.
+    mutating func recenter(live: JourneyCamera, target: JourneyCamera, animated: Bool) -> Step {
+        disabled = false
+        if !animated || live.angularDistance(to: target) > 60 {
+            camera = target
+            applied = target
+            baseline = nil
+            return .apply(target)
+        }
+        camera = live
+        applied = nil
+        baseline = nil
+        return .apply(live)
+    }
+
+    static func longitudeDistance(_ a: Double, _ b: Double) -> Double {
+        let d = abs(a - b)
+        return min(d, 360 - d)
+    }
+}
+
+/// Arrival choreography timing (playback round 3): when a stop lands,
+/// its entry flag pops first, then its landmarks stagger in, capitals
+/// first. Pure values, so the timing is testable without a map.
+enum ArrivalChoreography {
+    static let flagDelay: TimeInterval = 0.12
+    static func landmarkDelay(index: Int) -> TimeInterval {
+        0.24 + 0.08 * Double(min(index, 5))
+    }
+}
+
+/// The playback view's handle on the map's follow state (playback round
+/// 3): whether the camera is following, whether the opening framing has
+/// rendered, and the recenter action. Owned by the playback view as a
+/// `@StateObject`; the map coordinator drives it.
+@MainActor
+final class JourneyMapControl: ObservableObject {
+    /// True while the follow camera is engaged. Published only on
+    /// transitions (the setter hops to the main queue, so a change
+    /// detected inside a map update never publishes mid-render).
+    @Published fileprivate(set) var isFollowing = true
+    /// True once the map reports its first fully rendered frame with
+    /// the opening framing applied: the pre-roll's readiness signal and
+    /// the gate for the playback map's opacity.
+    @Published var hasRenderedInitialFraming = false
+    /// The coordinator currently rendering the journey (weak: the view
+    /// owns the map, the map owns the coordinator).
+    weak var coordinator: CountryMapView.Coordinator?
+
+    fileprivate func setFollowing(_ following: Bool) {
+        guard following != isFollowing else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.isFollowing = following
+        }
+    }
+
+    /// Return the camera to the current playback framing and resume
+    /// following.
+    func recenter(animated: Bool = true) {
+        coordinator?.recenterJourney(animated: animated)
+    }
+}
+
 struct CountryMapView: UIViewRepresentable {
     let visitedCountryCodes: Set<String>
     let bucketListCountryCodes: Set<String>
@@ -710,20 +971,58 @@ struct CountryMapView: UIViewRepresentable {
     var journeyTip: GeoPoint? = nil
     /// Timeline playback: landmarks to stand on the map.
     var landmarks: [Landmark] = []
+    /// Timeline playback: landmarks promoted to full glyphs regardless
+    /// of the zoom tier gates (the sights near the stop the journey is
+    /// visiting; see LandmarkDisplaySelector). Only the playback view
+    /// passes any; the main map leaves it empty and behaves as before.
+    var promotedLandmarkIDs: Set<String> = []
     /// Timeline playback: entry flags for the timeline entries revealed so far.
     var entryFlags: [EntryFlag] = []
     /// Timeline playback: whether the settled trail keeps full strength or
     /// older legs fade (a user setting; defaults to keep).
     var journeyTrailMode: AppSettings.PlaybackTrailMode = .keep
     var cityPins: [CityMapPin] = []
+    /// Called once with the map view when it is created. The playback view
+    /// uses it to capture the live map's rendered frames for video export
+    /// (fix round 2: export reuses the render the user just watched).
+    var onMapViewReady: ((MKMapView) -> Void)? = nil
+    /// Playback round 3: the follow/recenter control for the journey
+    /// camera. Only the playback view passes one; the main map leaves it
+    /// nil and behaves exactly as before.
+    var journeyControl: JourneyMapControl? = nil
+    /// Playback round 3: the region the map opens on, when the caller
+    /// knows it up front (the playback's opening framing). The first
+    /// layout applies it instead of the world rect, so the first painted
+    /// frame is already at the journey's start, never at 0,0.
+    var initialRegion: MKCoordinateRegion? = nil
+    /// Playback round 3: the playback clock (model seconds) at the
+    /// position currently shown, so the follow camera's easing factor is
+    /// keyed to playback time and a stall cannot become a camera leap.
+    /// Nil outside playback (the fixed 0.3 factor applies).
+    var journeyClock: Double? = nil
 
     func makeUIView(context: Context) -> MKMapView {
         let mapView = MKMapView()
         mapView.delegate = context.coordinator
+        context.coordinator.mapView = mapView
+        context.coordinator.journeyControl = journeyControl
         mapView.showsCompass = true
         mapView.showsScale = true
         mapView.mapType = .mutedStandard
         mapView.showsUserLocation = showUserLocation
+        onMapViewReady?(mapView)
+
+        // Playback round 3: start the camera at the opening framing when
+        // the caller supplied one, so even the frames before the first
+        // layout are at the journey's start instead of wherever MapKit
+        // defaults (the world, centered on 0,0).
+        if let initialRegion {
+            mapView.camera = MKMapCamera(
+                lookingAtCenter: initialRegion.center,
+                fromDistance: max(1_000, initialRegion.span.latitudeDelta * 111_320 * 1.2),
+                pitch: 0, heading: 0
+            )
+        }
 
         // Allow zooming all the way out to see the full world
         mapView.cameraZoomRange = MKMapView.CameraZoomRange(minCenterCoordinateDistance: 1000, maxCenterCoordinateDistance: 50_000_000)
@@ -742,12 +1041,18 @@ struct CountryMapView: UIViewRepresentable {
     }
 
     func updateUIView(_ mapView: MKMapView, context: Context) {
-        // Set initial region to show the full world on first layout
+        // Set initial region on first layout: the caller's opening
+        // framing when it supplied one (playback round 3), otherwise the
+        // full world, as before.
         if !context.coordinator.hasSetInitialRegion && mapView.bounds.width > 0 {
             context.coordinator.hasSetInitialRegion = true
-            mapView.setVisibleMapRect(MKMapRect.world,
-                                      edgePadding: UIEdgeInsets(top: 20, left: 0, bottom: 20, right: 0),
-                                      animated: false)
+            if let initialRegion {
+                mapView.setRegion(initialRegion, animated: false)
+            } else {
+                mapView.setVisibleMapRect(MKMapRect.world,
+                                          edgePadding: UIEdgeInsets(top: 20, left: 0, bottom: 20, right: 0),
+                                          animated: false)
+            }
         }
 
         // Re-render the boundary overlays only when their colors can have changed: playback
@@ -806,6 +1111,8 @@ struct CountryMapView: UIViewRepresentable {
         }
 
         context.coordinator.journeyTrailMode = journeyTrailMode
+        context.coordinator.journeyControl = journeyControl
+        context.coordinator.journeyClock = journeyClock
         context.coordinator.updateJourney(trail: journeyTrail, tip: journeyTip, in: mapView)
         context.coordinator.updateLandmarks(landmarks, in: mapView)
         context.coordinator.updateEntryFlags(entryFlags, in: mapView)
@@ -817,6 +1124,10 @@ struct CountryMapView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
+    }
+
+    static func dismantleUIView(_ mapView: MKMapView, coordinator: Coordinator) {
+        coordinator.stopRecenterDriver()
     }
 
     class Coordinator: NSObject, MKMapViewDelegate {
@@ -842,13 +1153,35 @@ struct CountryMapView: UIViewRepresentable {
         private var journeyLegOverlay: JourneyLegOverlay?
         private var journeyHead: JourneyHeadAnnotation?
         private var shownJourneyTrail: [GeoPoint] = []
-        /// The camera framing last eased toward, and the region read back after applying it.
-        private var journeyCamera: JourneyCamera?
-        private var journeyRegion: MKCoordinateRegion?
-        /// True once the user moves the map themselves; following resumes on a new journey.
-        private var journeyFollowDisabled = false
+        /// The follow camera's state machine (playback round 3; see
+        /// `JourneyFollowState` for the rules and thresholds).
+        private var followState = JourneyFollowState()
+        /// The playback view's follow/recenter control, when this map is
+        /// a playback map. Wiring it also registers this coordinator as
+        /// the control's recenter target.
+        var journeyControl: JourneyMapControl? {
+            didSet { journeyControl?.coordinator = self }
+        }
+        /// The playback clock at the previous camera update, for the
+        /// playback-time-keyed easing factor.
+        var journeyClock: Double?
+        private var lastJourneyClock: Double?
+        /// The current journey path's planner target, kept so a recenter
+        /// (and its paused-case driver) can step toward it without a
+        /// fresh model pass.
+        private var lastJourneyTarget: JourneyCamera?
+        /// Drives recenter steps while playback is paused (no per-frame
+        /// updates arrive to step the follow state then).
+        private var recenterLink: CADisplayLink?
+        private var recenterDeadline: CFTimeInterval = 0
+        private var lastFollowStepAt: CFTimeInterval = 0
         private var landmarkAnnotations: [String: LandmarkAnnotation] = [:]
         private var entryFlagAnnotations: [Int: EntryFlagAnnotation] = [:]
+        /// The last landmark selection and the inputs it was computed from;
+        /// see `LandmarkSelectionQuantizer` for when it is recomputed.
+        private var landmarkSelectionCache: (inputIDs: [String], promotedIDs: Set<String>, center: GeoPoint,
+                                             latitudeDelta: Double, longitudeDelta: Double,
+                                             selection: LandmarkDisplaySelector.Selection)?
 
         init(_ parent: CountryMapView) {
             self.parent = parent
@@ -927,6 +1260,13 @@ struct CountryMapView: UIViewRepresentable {
                     }
                 }
             }
+
+            // Playback round 3: in playback, a map tap does nothing at
+            // all. The country tap's zoom below used to read as a user
+            // takeover and kill camera following mid-playback (and a tap
+            // that hit no country silently deselected); the playback map
+            // is not an explorer.
+            if journeyControl != nil { return }
 
             let tapCoordinate = mapView.convert(tapPoint, toCoordinateFrom: mapView)
             let mapPoint = MKMapPoint(tapCoordinate)
@@ -1155,10 +1495,25 @@ struct CountryMapView: UIViewRepresentable {
                 let coordinates = legPoints.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
                 if let journeyLegOverlay {
                     let dirty = journeyLegOverlay.update(points: coordinates)
-                    mapView.renderer(for: journeyLegOverlay)?.setNeedsDisplay(dirty)
+                    // The leg gets the trail's extent treatment (round 5,
+                    // applied to the leg Dec 1 2026): MapKit builds tile
+                    // coverage from the rect reported when the overlay was
+                    // added, and the leg is added with its first frame's
+                    // points, a tiny extent around the departure point. The
+                    // head then travels far past that coverage, where the
+                    // line is never rasterized: it trailed the head and
+                    // only caught up when the leg settled into the trail.
+                    // Re-registering on escape keeps the drawn line at the
+                    // head; after a re-register the fresh renderer redraws
+                    // the whole leg as its tiles load, so the dirty-rect
+                    // pass is skipped.
+                    if !reregisterIfExtentEscaped(journeyLegOverlay, in: mapView) {
+                        mapView.renderer(for: journeyLegOverlay)?.setNeedsDisplay(dirty)
+                    }
                 } else {
                     let overlay = JourneyLegOverlay()
                     _ = overlay.update(points: coordinates)
+                    overlay.registeredExtent = Self.registeredExtent(for: overlay.pointsExtent)
                     journeyLegOverlay = overlay
                     mapView.addOverlay(overlay, level: .aboveLabels)
                 }
@@ -1189,82 +1544,245 @@ struct CountryMapView: UIViewRepresentable {
         /// Follows the journey with the camera, eased toward the planner's framing for the
         /// path so far. If the visible region stops matching what the camera last applied,
         /// the user has taken the map over (pan, zoom, a tap that zooms), and following
-        /// stops until the journey restarts.
+        /// stops until the journey restarts or the user recenters. The rules
+        /// live in `JourneyFollowState`; this is only the MapKit plumbing.
         private func updateJourneyCamera(_ path: [GeoPoint], in mapView: MKMapView) {
-            guard let target = JourneyCameraPlanner.camera(for: path) else {
-                journeyCamera = nil
-                journeyRegion = nil
-                journeyFollowDisabled = false
-                return
+            let target = JourneyCameraPlanner.camera(for: path)
+            lastJourneyTarget = target
+            let live = JourneyCamera(region: mapView.region)
+            switch followState.step(target: target, live: live, factor: journeyEasingFactor()) {
+            case .reset:
+                journeyControl?.setFollowing(true)
+            case .disabled:
+                break
+            case .tookOver:
+                journeyControl?.setFollowing(false)
+            case .converged:
+                break
+            case .apply(let camera):
+                mapView.setRegion(camera.coordinateRegion, animated: false)
+                followState.didApply(readBack: JourneyCamera(region: mapView.region))
+                lastFollowStepAt = CACurrentMediaTime()
             }
-            guard !journeyFollowDisabled else { return }
-            if let applied = journeyRegion {
-                let current = mapView.region
-                let centerMoved = abs(current.center.latitude - applied.center.latitude) > 0.2
-                    || Self.longitudeDistance(current.center.longitude, applied.center.longitude) > 0.2
-                let spanMoved = abs(current.span.latitudeDelta - applied.span.latitudeDelta) > applied.span.latitudeDelta * 0.05 + 0.01
-                    || abs(current.span.longitudeDelta - applied.span.longitudeDelta) > applied.span.longitudeDelta * 0.05 + 0.01
-                if centerMoved || spanMoved {
-                    journeyFollowDisabled = true
-                    return
-                }
-            }
-            let next = journeyCamera.map { $0.eased(toward: target, factor: 0.3) } ?? target
-            journeyCamera = next
-            mapView.setRegion(MKCoordinateRegion(
-                center: CLLocationCoordinate2D(latitude: next.center.latitude, longitude: next.center.longitude),
-                span: MKCoordinateSpan(latitudeDelta: next.latitudeDelta, longitudeDelta: next.longitudeDelta)
-            ), animated: false)
-            journeyRegion = mapView.region
         }
 
-        private static func longitudeDistance(_ a: Double, _ b: Double) -> Double {
-            let d = abs(a - b)
-            return min(d, 360 - d)
+        /// The easing factor for this step, keyed to the playback clock
+        /// (playback round 3): exactly the historical 0.3 for a 30 Hz
+        /// step at 1x, proportionally stronger for a longer step, so a
+        /// stall or a speed change cannot turn into a camera leap. The
+        /// fixed 0.3 applies when no clock is supplied (the export map).
+        private func journeyEasingFactor() -> Double {
+            guard let clock = journeyClock, let last = lastJourneyClock else {
+                lastJourneyClock = journeyClock
+                return 0.3
+            }
+            lastJourneyClock = clock
+            let steps = abs(clock - last) / (1.0 / 30.0)
+            return min(1, max(0, 1 - pow(0.7, steps)))
+        }
+
+        /// Recenter the journey camera on the current playback framing
+        /// and resume following (the playback view's recenter button,
+        /// Play, scrub release and rewind all funnel here). Snaps when
+        /// unanimated or far; otherwise glides, driven by the playback's
+        /// own per-frame updates while playing and by a short display
+        /// link while paused.
+        /// The framing a recenter heads for: the follow's current target,
+        /// or, right after a rewind (when the path is empty and the
+        /// follow state has reset), the map's opening framing.
+        private var recenterTarget: JourneyCamera? {
+            lastJourneyTarget ?? parent.initialRegion.map(JourneyCamera.init(region:))
+        }
+
+        func recenterJourney(animated: Bool) {
+            guard let mapView, let target = recenterTarget else { return }
+            let live = JourneyCamera(region: mapView.region)
+            switch followState.recenter(live: live, target: target, animated: animated) {
+            case .apply(let camera):
+                mapView.setRegion(camera.coordinateRegion, animated: false)
+                followState.didApply(readBack: JourneyCamera(region: mapView.region))
+                lastFollowStepAt = CACurrentMediaTime()
+            default:
+                break
+            }
+            journeyControl?.setFollowing(true)
+            if animated {
+                startRecenterDriver()
+            }
+        }
+
+        private func startRecenterDriver() {
+            stopRecenterDriver()
+            recenterDeadline = CACurrentMediaTime() + 1.0
+            let link = CADisplayLink(target: self, selector: #selector(recenterDriverTick))
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+            link.add(to: .main, forMode: .common)
+            recenterLink = link
+        }
+
+        func stopRecenterDriver() {
+            recenterLink?.invalidate()
+            recenterLink = nil
+        }
+
+        @objc private func recenterDriverTick() {
+            guard let mapView, let target = recenterTarget else {
+                stopRecenterDriver()
+                return
+            }
+            // Playback's own updates are stepping the follow state:
+            // stand down and let them drive.
+            if CACurrentMediaTime() - lastFollowStepAt < 0.025 {
+                stopRecenterDriver()
+                return
+            }
+            let live = JourneyCamera(region: mapView.region)
+            switch followState.step(target: target, live: live, factor: 0.3) {
+            case .apply(let camera):
+                mapView.setRegion(camera.coordinateRegion, animated: false)
+                followState.didApply(readBack: JourneyCamera(region: mapView.region))
+                lastFollowStepAt = CACurrentMediaTime()
+            case .converged, .tookOver, .disabled, .reset:
+                stopRecenterDriver()
+            }
+            if CACurrentMediaTime() > recenterDeadline {
+                stopRecenterDriver()
+            }
+        }
+
+        /// The opening framing has rendered: release the pre-roll (and
+        /// let the playback map fade in) exactly when MapKit says the
+        /// frame is complete, not on a timer.
+        func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {
+            if fullyRendered {
+                journeyControl?.hasRenderedInitialFraming = true
+            }
         }
 
         func updateLandmarks(_ landmarks: [Landmark], in mapView: MKMapView) {
-            // Density gate: which of the earned landmarks stand at the current
-            // framing (tier by zoom, spacing, cap), so the map never piles up.
+            // Display gate: which of the earned landmarks stand as pictorial
+            // glyphs at the current framing (tier by zoom, spacing, cap) and
+            // which stand as dots, so the map never piles up and no earned
+            // landmark ever vanishes. The selection is cached and only
+            // recomputed when the revealed set changes or the framing moves
+            // materially (see LandmarkSelectionQuantizer): re-running it
+            // against the live region on every playback frame churned the
+            // annotations and was a standing per-frame cost over the whole
+            // revealed set.
             let region = mapView.region
-            let landmarks = LandmarkDisplaySelector.select(
-                landmarks,
-                center: GeoPoint(latitude: region.center.latitude, longitude: region.center.longitude),
-                latitudeDelta: region.span.latitudeDelta,
-                longitudeDelta: region.span.longitudeDelta
-            )
-            let wanted = Set(landmarks.map(\.id))
-            let stale = landmarkAnnotations.filter { !wanted.contains($0.key) }
+            let center = GeoPoint(latitude: region.center.latitude, longitude: region.center.longitude)
+            let inputIDs = landmarks.map(\.id)
+            let promotedIDs = parent.promotedLandmarkIDs
+            let selection: LandmarkDisplaySelector.Selection
+            if let cache = landmarkSelectionCache, cache.inputIDs == inputIDs,
+               cache.promotedIDs == promotedIDs,
+               !LandmarkSelectionQuantizer.shouldRecompute(
+                    cachedCenter: cache.center, cachedLatitudeDelta: cache.latitudeDelta,
+                    cachedLongitudeDelta: cache.longitudeDelta, center: center,
+                    latitudeDelta: region.span.latitudeDelta, longitudeDelta: region.span.longitudeDelta) {
+                selection = cache.selection
+            } else {
+                let tx = PerfTrace.start(name: "footprint.map.landmarkSelection", operation: "map.selection")
+                selection = LandmarkDisplaySelector.selection(
+                    landmarks,
+                    center: center,
+                    latitudeDelta: region.span.latitudeDelta,
+                    longitudeDelta: region.span.longitudeDelta,
+                    promoted: promotedIDs
+                )
+                landmarkSelectionCache = (inputIDs, promotedIDs, center, region.span.latitudeDelta,
+                                          region.span.longitudeDelta, selection)
+                tx?.set("candidates", landmarks.count)
+                tx?.set("shown", selection.glyphs.count)
+                tx?.set("dots", selection.dots.count)
+                tx?.set("span", region.span.latitudeDelta)
+                tx?.finish()
+            }
+            // The wanted display form per landmark id: glyph or dot.
+            var wanted: [String: Bool] = [:]
+            for landmark in selection.glyphs { wanted[landmark.id] = false }
+            for landmark in selection.dots { wanted[landmark.id] = true }
+            let stale = landmarkAnnotations.filter { wanted[$0.key] == nil }
             if !stale.isEmpty {
                 mapView.removeAnnotations(Array(stale.values))
                 stale.keys.forEach { landmarkAnnotations[$0] = nil }
             }
-            let added = landmarks.filter { landmarkAnnotations[$0.id] == nil }.map(LandmarkAnnotation.init)
+            // A landmark whose form flipped with the zoom (glyph to dot or
+            // back) swaps its image in place instead of being torn down and
+            // re-added: the pin never leaves the map. The same in-place
+            // refresh carries a glyph-size change when the framing crosses
+            // a size band (see `glyphSize`).
+            let glyphSize = LandmarkDisplaySelector.glyphSize(latitudeDelta: region.span.latitudeDelta)
+            for (id, isDot) in wanted {
+                guard let annotation = landmarkAnnotations[id] else { continue }
+                var flipped = false
+                if annotation.isDot != isDot {
+                    annotation.isDot = isDot
+                    flipped = true
+                }
+                if annotation.glyphSize != glyphSize {
+                    annotation.glyphSize = glyphSize
+                    flipped = true
+                }
+                if flipped {
+                    (mapView.view(for: annotation) as? LandmarkAnnotationView)?.applyDisplayMode()
+                }
+            }
+            let byID = Dictionary(uniqueKeysWithValues: landmarks.map { ($0.id, $0) })
+            let added = wanted.compactMap { (id, isDot) -> LandmarkAnnotation? in
+                guard landmarkAnnotations[id] == nil, let landmark = byID[id] else { return nil }
+                let annotation = LandmarkAnnotation(landmark)
+                annotation.isDot = isDot
+                annotation.glyphSize = glyphSize
+                return annotation
+            }
             guard !added.isEmpty else { return }
+            // Arrival choreography (playback round 3): glyphs stagger in
+            // after the stop's flag, country-tier landmarks first, then
+            // catalog order; dots never pop (see LandmarkAnnotationView).
+            let inputOrder = Dictionary(uniqueKeysWithValues: landmarks.enumerated().map { ($0.element.id, $0.offset) })
+            let glyphs = added.filter { !$0.isDot }.sorted { a, b in
+                if a.landmark.isCapitalCity != b.landmark.isCapitalCity { return a.landmark.isCapitalCity }
+                if a.landmark.tier != b.landmark.tier { return a.landmark.tier < b.landmark.tier }
+                return (inputOrder[a.landmark.id] ?? 0) < (inputOrder[b.landmark.id] ?? 0)
+            }
+            for (index, annotation) in glyphs.enumerated() {
+                annotation.popInDelay = ArrivalChoreography.landmarkDelay(index: index)
+            }
             added.forEach { landmarkAnnotations[$0.landmark.id] = $0 }
             mapView.addAnnotations(added)
         }
 
         func updateEntryFlags(_ flags: [EntryFlag], in mapView: MKMapView) {
+            // Flags never leave the map and never shrink (owner, Nov 29
+            // 2026); the only zoom-driven change is the date label, which
+            // drops when zoomed far out and returns when zooming back in.
+            let showsLabel = EntryFlagPresentation.showsDateLabel(
+                latitudeDelta: mapView.region.span.latitudeDelta)
             let wanted = Set(flags.map(\.stopIndex))
             let stale = entryFlagAnnotations.filter { !wanted.contains($0.key) }
             if !stale.isEmpty {
                 mapView.removeAnnotations(Array(stale.values))
                 stale.keys.forEach { entryFlagAnnotations[$0] = nil }
             }
-            // Flags already on the map whose form changed (a flag settling
-            // into its dot, or un-settling when the user scrubs back) update
-            // in place instead of being torn down and re-added.
+            // Flags already on the map update in place: a changed flag
+            // value, or the label flipping with the zoom.
             for flag in flags {
-                guard let annotation = entryFlagAnnotations[flag.stopIndex], annotation.flag != flag else { continue }
-                let wasSettled = annotation.flag.settled
-                annotation.flag = flag
-                if wasSettled != flag.settled,
-                   let view = mapView.view(for: annotation) as? EntryFlagAnnotationView {
-                    view.applySettled(flag.settled)
+                guard let annotation = entryFlagAnnotations[flag.stopIndex] else { continue }
+                if annotation.flag != flag { annotation.flag = flag }
+                if annotation.showsLabel != showsLabel {
+                    annotation.showsLabel = showsLabel
+                    (mapView.view(for: annotation) as? EntryFlagAnnotationView)?.applyLabelVisibility()
                 }
             }
-            let added = flags.filter { entryFlagAnnotations[$0.stopIndex] == nil }.map(EntryFlagAnnotation.init)
+            let added = flags.filter { entryFlagAnnotations[$0.stopIndex] == nil }.map { flag in
+                let annotation = EntryFlagAnnotation(flag)
+                annotation.showsLabel = showsLabel
+                // The flag lands first in the arrival choreography
+                // (playback round 3); its stop's landmarks follow.
+                annotation.popInDelay = ArrivalChoreography.flagDelay
+                return annotation
+            }
             guard !added.isEmpty else { return }
             added.forEach { entryFlagAnnotations[$0.flag.stopIndex] = $0 }
             mapView.addAnnotations(added)
@@ -1488,8 +2006,16 @@ struct CountryMapView: UIViewRepresentable {
 
         func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
             for view in views {
-                (view as? LandmarkAnnotationView)?.popIn()
-                (view as? EntryFlagAnnotationView)?.popIn()
+                // Arrival choreography (playback round 3): the flag
+                // lands first, then the stop's landmarks stagger in;
+                // the delays were assigned when the annotations were
+                // created (see updateLandmarks / updateEntryFlags).
+                if let landmarkView = view as? LandmarkAnnotationView {
+                    landmarkView.popIn(delay: (view.annotation as? LandmarkAnnotation)?.popInDelay ?? 0)
+                }
+                if let flagView = view as? EntryFlagAnnotationView {
+                    flagView.popIn(delay: (view.annotation as? EntryFlagAnnotation)?.popInDelay ?? 0)
+                }
             }
         }
 

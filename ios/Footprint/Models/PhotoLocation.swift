@@ -113,7 +113,15 @@ class PhotoLocationStore {
         else {
             return []
         }
-        return locations
+        // Clusters stored before Dec 1 2026 can carry the boundary
+        // dataset's composite codes ("CN-TW"); consumers speak the
+        // canonical code ("TW", see CountryCode), so normalize on the
+        // way out (the next save persists the canonical form).
+        return locations.map { location in
+            var location = location
+            location.countryCode = location.countryCode.map(CountryCode.canonical)
+            return location
+        }
     }
 
     /// Get photo location by grid key
