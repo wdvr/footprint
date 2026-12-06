@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail、カレンダー、写真";
 "import.photo_limit" = "写真の上限";
 "import.photo_limit_none" = "なし";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "Google マップ タイムライン";
+"import.timeline.sources_footer" = "タイムラインのエクスポートから何年分もの旅行履歴を読み込みます。ファイルはこのデバイス上でのみ読み取られます。";
+"import.timeline.last_imported" = "最終読み込み %@";
+"import.timeline.not_imported" = "まだ読み込んでいません";
+"import.timeline.import_action" = "読み込む";
+"import.timeline.choose_file" = "エクスポートファイルを選択";
+"import.timeline.intro_body" = "Footprint は Google マップのタイムラインのエクスポートを読み取り、訪れた国・地域・都市を日付とともに追加します。";
+"import.timeline.how_to_title" = "エクスポート方法";
+"import.timeline.how_to_android" = "Android：設定 > 位置情報 > 位置情報サービス > タイムライン > タイムライン データをエクスポート";
+"import.timeline.how_to_ios" = "iPhone：Google マップ > タイムライン > その他 > 位置情報とプライバシーの設定 > タイムライン データをエクスポート";
+"import.timeline.how_to_takeout" = "以前の Google データエクスポート（Semantic Location History、Records.json）にも対応しています。複数のファイルを一度に選択できます。";
+"import.timeline.privacy" = "ファイルはこのデバイス上でのみ読み取られます。生の位置情報履歴がアップロードまたは保存されることはなく、訪れた場所と日付だけが保存されます。";
+"import.timeline.reading" = "タイムラインを読み取り中…";
+"import.timeline.importing" = "読み込み中…";
+"import.timeline.new_places" = "新しい場所";
+"import.timeline.already_visited" = "すでに Footprint にある場所：%d（訪問履歴を統合します）";
+"import.timeline.skipped_entries" = "読み取れずスキップした項目：%d";
+"import.timeline.failed_files" = "読み取れなかったファイル：%d";
+"import.timeline.layover" = "乗り継ぎ";
+"import.timeline.first_visit" = "初訪問 %@";
+"import.timeline.section_countries" = "国";
+"import.timeline.section_regions" = "地域";
+"import.timeline.section_counties" = "郡";
+"import.timeline.section_cities" = "都市";
+"import.timeline.import_button" = "読み込む（%d）";
+"import.timeline.select_all" = "すべて選択";
+"import.timeline.deselect_all" = "すべて解除";
+"import.timeline.nothing_new" = "新しい場所は見つかりませんでした";
+"import.timeline.done_title" = "読み込み完了";
+"import.timeline.done_places" = "追加した場所：%d";
+"import.timeline.done_cities" = "追加した都市：%d";
+"import.timeline.done_medals" = "新しいメダル：%d";
+"import.timeline.error_title" = "読み込めませんでした";
+"import.timeline.error_not_json" = "このファイルは有効な JSON ではありません。不完全な可能性があります。もう一度エクスポートしてください。";
+"import.timeline.error_format" = "Google マップのタイムラインのエクスポートではないようです。";
+"import.timeline.error_no_data" = "このエクスポートには位置情報が含まれていません。";
+"import.timeline.error_read" = "ファイルを開けませんでした。";
+"import.timeline.try_again" = "別のファイルを選択";
 
 // MARK: - Data Management
 "data.backup" = "データをバックアップ";

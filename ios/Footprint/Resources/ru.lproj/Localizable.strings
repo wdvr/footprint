@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail, Calendar, Photos";
 "import.photo_limit" = "Photo limit";
 "import.photo_limit_none" = "None";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "Хронология Google Карт";
+"import.timeline.sources_footer" = "Импортируйте многолетнюю историю поездок из экспорта Хронологии. Файл читается только на этом устройстве.";
+"import.timeline.last_imported" = "Последний импорт %@";
+"import.timeline.not_imported" = "Ещё не импортировано";
+"import.timeline.import_action" = "Импорт";
+"import.timeline.choose_file" = "Выбрать файл экспорта";
+"import.timeline.intro_body" = "Footprint читает экспорт вашей Хронологии Google Карт и добавляет посещённые страны, регионы и города с датами.";
+"import.timeline.how_to_title" = "Как экспортировать";
+"import.timeline.how_to_android" = "Android: Настройки > Местоположение > Службы геолокации > Хронология > Экспортировать данные Хронологии";
+"import.timeline.how_to_ios" = "iPhone: Google Карты > Ваша хронология > Ещё > Настройки местоположения и конфиденциальности > Экспортировать данные Хронологии";
+"import.timeline.how_to_takeout" = "Старые файлы Google Takeout (Semantic Location History, Records.json) тоже подходят. Можно выбрать несколько файлов сразу.";
+"import.timeline.privacy" = "Файл читается только на этом устройстве. Исходная история местоположений никогда не загружается и не хранится; сохраняются только посещённые места и даты.";
+"import.timeline.reading" = "Чтение Хронологии…";
+"import.timeline.importing" = "Импорт…";
+"import.timeline.new_places" = "Новые места";
+"import.timeline.already_visited" = "Уже в вашем footprint: %d (история посещений будет объединена)";
+"import.timeline.skipped_entries" = "Пропущено нечитаемых записей: %d";
+"import.timeline.failed_files" = "Не удалось прочитать файлов: %d";
+"import.timeline.layover" = "Пересадка";
+"import.timeline.first_visit" = "Первое посещение %@";
+"import.timeline.section_countries" = "Страны";
+"import.timeline.section_regions" = "Регионы";
+"import.timeline.section_counties" = "Округа";
+"import.timeline.section_cities" = "Города";
+"import.timeline.import_button" = "Импортировать (%d)";
+"import.timeline.select_all" = "Выбрать все";
+"import.timeline.deselect_all" = "Снять выбор";
+"import.timeline.nothing_new" = "Новых мест не найдено";
+"import.timeline.done_title" = "Импорт завершён";
+"import.timeline.done_places" = "Добавлено мест: %d";
+"import.timeline.done_cities" = "Добавлено городов: %d";
+"import.timeline.done_medals" = "Новые медали: %d";
+"import.timeline.error_title" = "Не удалось импортировать";
+"import.timeline.error_not_json" = "Файл не является корректным JSON. Возможно, он неполный; попробуйте экспортировать заново.";
+"import.timeline.error_format" = "Это не похоже на экспорт Хронологии Google Карт.";
+"import.timeline.error_no_data" = "В этом экспорте нет местоположений.";
+"import.timeline.error_read" = "Не удалось открыть файл.";
+"import.timeline.try_again" = "Выбрать другой файл";
 
 // MARK: - Data Management
 "data.backup" = "Backup Data";

@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail, Calendar, Photos";
 "import.photo_limit" = "Photo limit";
 "import.photo_limit_none" = "None";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "Google Maps Tidslinje";
+"import.timeline.sources_footer" = "Importera flera års resehistorik från en export av Tidslinje. Filen läses bara på den här enheten.";
+"import.timeline.last_imported" = "Senast importerad %@";
+"import.timeline.not_imported" = "Inte importerad än";
+"import.timeline.import_action" = "Importera";
+"import.timeline.choose_file" = "Välj exportfil";
+"import.timeline.intro_body" = "Footprint läser din Google Maps Tidslinje-export och lägger till länderna, regionerna och städerna du besökt, med datum.";
+"import.timeline.how_to_title" = "Så exporterar du";
+"import.timeline.how_to_android" = "Android: Inställningar > Plats > Platstjänster > Tidslinje > Exportera tidslinjedata";
+"import.timeline.how_to_ios" = "iPhone: Google Maps > Din tidslinje > Mer > Inställningar för plats och integritet > Exportera tidslinjedata";
+"import.timeline.how_to_takeout" = "Äldre Google Takeout-filer (Semantic Location History, Records.json) fungerar också. Du kan välja flera filer samtidigt.";
+"import.timeline.privacy" = "Filen läses bara på den här enheten. Rå platshistorik laddas aldrig upp eller sparas; bara platserna du besökt och deras datum sparas.";
+"import.timeline.reading" = "Läser din tidslinje…";
+"import.timeline.importing" = "Importerar…";
+"import.timeline.new_places" = "Nya platser";
+"import.timeline.already_visited" = "Redan i ditt footprint: %d (besökshistoriken slås ihop)";
+"import.timeline.skipped_entries" = "Oläsliga poster hoppades över: %d";
+"import.timeline.failed_files" = "Filer som inte kunde läsas: %d";
+"import.timeline.layover" = "Mellanlandning";
+"import.timeline.first_visit" = "Första besök %@";
+"import.timeline.section_countries" = "Länder";
+"import.timeline.section_regions" = "Regioner";
+"import.timeline.section_counties" = "Counties";
+"import.timeline.section_cities" = "Städer";
+"import.timeline.import_button" = "Importera (%d)";
+"import.timeline.select_all" = "Markera alla";
+"import.timeline.deselect_all" = "Avmarkera alla";
+"import.timeline.nothing_new" = "Inga nya platser hittades";
+"import.timeline.done_title" = "Importen är klar";
+"import.timeline.done_places" = "Platser tillagda: %d";
+"import.timeline.done_cities" = "Städer tillagda: %d";
+"import.timeline.done_medals" = "Nya medaljer: %d";
+"import.timeline.error_title" = "Det gick inte att importera";
+"import.timeline.error_not_json" = "Filen är inte giltig JSON. Den kan vara ofullständig; försök exportera igen.";
+"import.timeline.error_format" = "Det här ser inte ut som en Google Maps Tidslinje-export.";
+"import.timeline.error_no_data" = "Exporten innehåller inga platser.";
+"import.timeline.error_read" = "Filen kunde inte öppnas.";
+"import.timeline.try_again" = "Välj en annan fil";
 
 // MARK: - Data Management
 "data.backup" = "Backup Data";

@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail, Calendar, Photos";
 "import.photo_limit" = "Photo limit";
 "import.photo_limit_none" = "None";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "المخطط الزمني في خرائط Google";
+"import.timeline.sources_footer" = "استورد سنوات من سجل السفر من ملف تصدير المخطط الزمني. تتم قراءة الملف على هذا الجهاز فقط.";
+"import.timeline.last_imported" = "آخر استيراد %@";
+"import.timeline.not_imported" = "لم يتم الاستيراد بعد";
+"import.timeline.import_action" = "استيراد";
+"import.timeline.choose_file" = "اختيار ملف التصدير";
+"import.timeline.intro_body" = "يقرأ Footprint ملف تصدير المخطط الزمني من خرائط Google ويضيف البلدان والمناطق والمدن التي زرتها مع تواريخها.";
+"import.timeline.how_to_title" = "طريقة التصدير";
+"import.timeline.how_to_android" = "Android: الإعدادات > الموقع > خدمات الموقع > المخطط الزمني > تصدير بيانات المخطط الزمني";
+"import.timeline.how_to_ios" = "iPhone: خرائط Google > مخططك الزمني > المزيد > إعدادات الموقع والخصوصية > تصدير بيانات المخطط الزمني";
+"import.timeline.how_to_takeout" = "تعمل أيضًا ملفات Google Takeout القديمة (Semantic Location History وRecords.json). يمكنك اختيار عدة ملفات معًا.";
+"import.timeline.privacy" = "تتم قراءة ملفك على هذا الجهاز فقط. لا يتم أبدًا رفع سجل المواقع الخام أو تخزينه؛ يتم حفظ الأماكن التي زرتها وتواريخها فقط.";
+"import.timeline.reading" = "جارٍ قراءة المخطط الزمني…";
+"import.timeline.importing" = "جارٍ الاستيراد…";
+"import.timeline.new_places" = "أماكن جديدة";
+"import.timeline.already_visited" = "موجودة بالفعل في Footprint: %d (سيتم دمج سجل الزيارات)";
+"import.timeline.skipped_entries" = "إدخالات غير مقروءة تم تخطيها: %d";
+"import.timeline.failed_files" = "ملفات تعذرت قراءتها: %d";
+"import.timeline.layover" = "توقف عابر";
+"import.timeline.first_visit" = "أول زيارة %@";
+"import.timeline.section_countries" = "البلدان";
+"import.timeline.section_regions" = "المناطق";
+"import.timeline.section_counties" = "المقاطعات";
+"import.timeline.section_cities" = "المدن";
+"import.timeline.import_button" = "استيراد (%d)";
+"import.timeline.select_all" = "تحديد الكل";
+"import.timeline.deselect_all" = "إلغاء تحديد الكل";
+"import.timeline.nothing_new" = "لم يتم العثور على أماكن جديدة";
+"import.timeline.done_title" = "اكتمل الاستيراد";
+"import.timeline.done_places" = "أماكن مضافة: %d";
+"import.timeline.done_cities" = "مدن مضافة: %d";
+"import.timeline.done_medals" = "ميداليات جديدة: %d";
+"import.timeline.error_title" = "تعذر الاستيراد";
+"import.timeline.error_not_json" = "هذا الملف ليس JSON صالحًا. قد يكون غير مكتمل؛ حاول التصدير مرة أخرى.";
+"import.timeline.error_format" = "لا يبدو هذا ملف تصدير للمخطط الزمني من خرائط Google.";
+"import.timeline.error_no_data" = "لا يحتوي ملف التصدير هذا على أي مواقع.";
+"import.timeline.error_read" = "تعذر فتح الملف.";
+"import.timeline.try_again" = "اختيار ملف آخر";
 
 // MARK: - Data Management
 "data.backup" = "Backup Data";

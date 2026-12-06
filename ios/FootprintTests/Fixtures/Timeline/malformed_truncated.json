@@ -1,0 +1,26 @@
+{
+  "semanticSegments": [
+    {
+      "startTime": "2024-06-01T18:02:11.000+02:00",
+      "endTime": "2024-06-05T07:41:30.000+02:00",
+      "startTimeTimezoneUtcOffsetMinutes": 120,
+      "endTimeTimezoneUtcOffsetMinutes": 120,
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.9300000071525574,
+        "topCandidate": {
+          "placeId": "ChIJ6xQ0WrlxwkcRbYEUPxIQBd0",
+          "semanticType": "HOME",
+          "probability": 0.8826711177825928,
+          "placeLocation": { "latLng": "51.0543422°, 3.7174243°" }
+        }
+      }
+    },
+    {
+      "startTime": "2024-06-05T07:41:30.000+02:00",
+      "endTime": "2024-06-05T10:12:04.000+02:00",
+      "startTimeTimezoneUtcOffsetMinutes": 120,
+      "endTimeTimezoneUtcOffsetMinutes": 120,
+      "activity": {
+        "start": { "latLng": "51.0543422°, 3.7174243°" },
+        "end": { "latLng": "48.8809940°, 2.355308

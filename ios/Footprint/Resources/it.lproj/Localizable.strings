@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail, Calendario, Foto";
 "import.photo_limit" = "Limite foto";
 "import.photo_limit_none" = "Nessuno";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "Spostamenti di Google Maps";
+"import.timeline.sources_footer" = "Importa anni di cronologia di viaggio da un'esportazione degli Spostamenti. Il file viene letto solo su questo dispositivo.";
+"import.timeline.last_imported" = "Ultima importazione %@";
+"import.timeline.not_imported" = "Non ancora importato";
+"import.timeline.import_action" = "Importa";
+"import.timeline.choose_file" = "Scegli file di esportazione";
+"import.timeline.intro_body" = "Footprint legge l'esportazione degli Spostamenti di Google Maps e aggiunge paesi, regioni e città visitati, con le date.";
+"import.timeline.how_to_title" = "Come esportare";
+"import.timeline.how_to_android" = "Android: Impostazioni > Posizione > Servizi di localizzazione > Spostamenti > Esporta dati Spostamenti";
+"import.timeline.how_to_ios" = "iPhone: Google Maps > I tuoi spostamenti > Altro > Impostazioni di posizione e privacy > Esporta dati Spostamenti";
+"import.timeline.how_to_takeout" = "Funzionano anche i vecchi file di Google Takeout (Semantic Location History, Records.json). Puoi selezionare più file insieme.";
+"import.timeline.privacy" = "Il file viene letto solo su questo dispositivo. La cronologia delle posizioni grezza non viene mai caricata né conservata; vengono salvati solo i luoghi visitati e le date.";
+"import.timeline.reading" = "Lettura degli spostamenti…";
+"import.timeline.importing" = "Importazione…";
+"import.timeline.new_places" = "Nuovi luoghi";
+"import.timeline.already_visited" = "Già nel tuo footprint: %d (la cronologia delle visite verrà unita)";
+"import.timeline.skipped_entries" = "Voci illeggibili saltate: %d";
+"import.timeline.failed_files" = "File non leggibili: %d";
+"import.timeline.layover" = "Scalo";
+"import.timeline.first_visit" = "Prima visita %@";
+"import.timeline.section_countries" = "Paesi";
+"import.timeline.section_regions" = "Regioni";
+"import.timeline.section_counties" = "Contee";
+"import.timeline.section_cities" = "Città";
+"import.timeline.import_button" = "Importa (%d)";
+"import.timeline.select_all" = "Seleziona tutto";
+"import.timeline.deselect_all" = "Deseleziona tutto";
+"import.timeline.nothing_new" = "Nessun nuovo luogo trovato";
+"import.timeline.done_title" = "Importazione completata";
+"import.timeline.done_places" = "Luoghi aggiunti: %d";
+"import.timeline.done_cities" = "Città aggiunte: %d";
+"import.timeline.done_medals" = "Nuove medaglie: %d";
+"import.timeline.error_title" = "Importazione non riuscita";
+"import.timeline.error_not_json" = "Questo file non è un JSON valido. Potrebbe essere incompleto; prova a esportarlo di nuovo.";
+"import.timeline.error_format" = "Non sembra un'esportazione degli Spostamenti di Google Maps.";
+"import.timeline.error_no_data" = "Questa esportazione non contiene posizioni.";
+"import.timeline.error_read" = "Impossibile aprire il file.";
+"import.timeline.try_again" = "Scegli un altro file";
 
 // MARK: - Data Management
 "data.backup" = "Backup Dati";

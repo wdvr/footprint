@@ -5,6 +5,8 @@ enum SampleSource: String, Codable, Sendable, CaseIterable {
     case gps
     case photo
     case manual
+    /// An imported Google Maps Timeline export; parsed on device, never stored as samples.
+    case timeline
 }
 
 /// All visit-detection thresholds (§3.3) in one place, so field tuning changes constants, not logic.
@@ -33,6 +35,9 @@ struct VisitDetectionConfig: Sendable, Equatable {
     /// a flight and is still open at the arrival point is held back until it moves on, closes, or
     /// exceeds this, since an outbound flight could still turn it into a layover.
     var maxLayover: TimeInterval = 12 * 3600
+    /// Live tracking holds back an open post-flight stay (above). Imported history has explicit
+    /// departures and no future evidence, so it classifies the final stay instead.
+    var holdsBackOpenArrivals = true
     /// Owner ruling on spec Open Question 5: a ground pass-through (e.g. a highway drive-through)
     /// counts as a full visit, not transit. `false` restores the spec's transit default.
     var passThroughCountsAsVisit = true
@@ -305,7 +310,7 @@ enum VisitDetector {
         let stillAtArrivalPoint = runSamples.allSatisfy {
             GeoMath.distanceMeters(runSamples[0], $0) <= config.stayRadiusMeters
         }
-        if arrivedByAir, isOpen, stillAtArrivalPoint, span <= config.maxLayover {
+        if config.holdsBackOpenArrivals, arrivedByAir, isOpen, stillAtArrivalPoint, span <= config.maxLayover {
             heldBackSince = min(heldBackSince ?? arrivedAt, arrivedAt)
             return nil
         }

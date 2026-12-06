@@ -61,6 +61,65 @@ enum L10n {
         static let sourcesDescription = NSLocalizedString("import.sources_description", comment: "Import sources description")
         static let photoLimit = NSLocalizedString("import.photo_limit", comment: "Photo limit title")
         static let photoLimitNone = NSLocalizedString("import.photo_limit_none", comment: "No photo limit")
+
+        enum Timeline {
+            static let title = NSLocalizedString("import.timeline.title", comment: "Google Maps Timeline import title")
+            static let sourcesFooter = NSLocalizedString("import.timeline.sources_footer", comment: "Import sources footer for Timeline import")
+            static func lastImported(_ date: String) -> String {
+                String(format: NSLocalizedString("import.timeline.last_imported", comment: "Last Timeline import date"), date)
+            }
+            static let notImported = NSLocalizedString("import.timeline.not_imported", comment: "Timeline never imported")
+            static let importAction = NSLocalizedString("import.timeline.import_action", comment: "Start Timeline import")
+            static let chooseFile = NSLocalizedString("import.timeline.choose_file", comment: "Pick a Timeline export file")
+            static let introBody = NSLocalizedString("import.timeline.intro_body", comment: "Timeline import explanation")
+            static let howToTitle = NSLocalizedString("import.timeline.how_to_title", comment: "How to export header")
+            static let howToAndroid = NSLocalizedString("import.timeline.how_to_android", comment: "Android export steps")
+            static let howToIOS = NSLocalizedString("import.timeline.how_to_ios", comment: "iPhone export steps")
+            static let howToTakeout = NSLocalizedString("import.timeline.how_to_takeout", comment: "Legacy Takeout files note")
+            static let privacy = NSLocalizedString("import.timeline.privacy", comment: "On-device privacy note")
+            static let reading = NSLocalizedString("import.timeline.reading", comment: "Parsing the export")
+            static let importing = NSLocalizedString("import.timeline.importing", comment: "Writing imported visits")
+            static let newPlaces = NSLocalizedString("import.timeline.new_places", comment: "New places header")
+            static func alreadyVisited(_ count: Int) -> String {
+                String(format: NSLocalizedString("import.timeline.already_visited", comment: "Places already visited"), count)
+            }
+            static func skippedEntries(_ count: Int) -> String {
+                String(format: NSLocalizedString("import.timeline.skipped_entries", comment: "Unreadable entries"), count)
+            }
+            static func failedFiles(_ count: Int) -> String {
+                String(format: NSLocalizedString("import.timeline.failed_files", comment: "Unreadable files"), count)
+            }
+            static let layover = NSLocalizedString("import.timeline.layover", comment: "Transit-only place badge")
+            static func firstVisit(_ date: String) -> String {
+                String(format: NSLocalizedString("import.timeline.first_visit", comment: "First visit date"), date)
+            }
+            static let sectionCountries = NSLocalizedString("import.timeline.section_countries", comment: "Countries section")
+            static let sectionRegions = NSLocalizedString("import.timeline.section_regions", comment: "Regions section")
+            static let sectionCounties = NSLocalizedString("import.timeline.section_counties", comment: "Counties section")
+            static let sectionCities = NSLocalizedString("import.timeline.section_cities", comment: "Cities section")
+            static func importButton(_ count: Int) -> String {
+                String(format: NSLocalizedString("import.timeline.import_button", comment: "Import selected places"), count)
+            }
+            static let selectAll = NSLocalizedString("import.timeline.select_all", comment: "Select all places")
+            static let deselectAll = NSLocalizedString("import.timeline.deselect_all", comment: "Deselect all places")
+            static let nothingNew = NSLocalizedString("import.timeline.nothing_new", comment: "No new places")
+            static let doneTitle = NSLocalizedString("import.timeline.done_title", comment: "Import finished")
+            static func donePlaces(_ count: Int) -> String {
+                String(format: NSLocalizedString("import.timeline.done_places", comment: "Places added"), count)
+            }
+            static func doneCities(_ count: Int) -> String {
+                String(format: NSLocalizedString("import.timeline.done_cities", comment: "Cities added"), count)
+            }
+            static func doneMedals(_ count: Int) -> String {
+                String(format: NSLocalizedString("import.timeline.done_medals", comment: "Medals earned"), count)
+            }
+            static let errorTitle = NSLocalizedString("import.timeline.error_title", comment: "Import failed")
+            static let errorNotJSON = NSLocalizedString("import.timeline.error_not_json", comment: "File is not JSON")
+            static let errorFormat = NSLocalizedString("import.timeline.error_format", comment: "File is not a Timeline export")
+            static let errorNoData = NSLocalizedString("import.timeline.error_no_data", comment: "Export has no locations")
+            static let errorRead = NSLocalizedString("import.timeline.error_read", comment: "File could not be opened")
+            static let tryAgain = NSLocalizedString("import.timeline.try_again", comment: "Pick another file")
+        }
     }
     
     // MARK: - Data Management

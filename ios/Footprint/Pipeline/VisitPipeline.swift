@@ -149,6 +149,31 @@ final class VisitPipeline {
         return newPlaces
     }
 
+    /// Records visits derived from imported history (a Google Timeline export) through the same
+    /// upserts as live detection, so re-importing a file, or importing history the phone already
+    /// recorded, extends the overlapping rows instead of counting a second visit. The imported
+    /// samples themselves are never stored.
+    @discardableResult
+    func importVisits(
+        _ visits: [DetectedVisit],
+        cityVisits: [DetectedCityVisit],
+        now: Date = Date()
+    ) -> (places: [NewPlace], cityIds: [String]) {
+        guard let context = container?.mainContext else { return ([], []) }
+        let arrivals = visits.map(\.arrivedAt) + cityVisits.map(\.arrivedAt)
+        guard let first = arrivals.min() else { return ([], []) }
+        let places = upsert(visits.sorted { $0.arrivedAt < $1.arrivedAt }, windowStart: first, in: context, now: now)
+        var cityIds: [String] = []
+        if !cityVisits.isEmpty, let gazetteer = cityLayer.resolvedGazetteer {
+            cityIds = CityVisitRecorder.upsert(
+                cityVisits.sorted { $0.arrivedAt < $1.arrivedAt }, gazetteer: gazetteer,
+                windowStart: first, in: context, now: now
+            )
+        }
+        try? context.save()
+        return (places, cityIds)
+    }
+
     func status() -> Status {
         guard let context = container?.mainContext else { return Status() }
         return Status(
@@ -209,16 +234,23 @@ final class VisitPipeline {
 
         for visit in detected {
             if let row = existing.first(where: { overlaps($0, visit) }) {
+                let previousArrival = row.arrivedAt
                 row.arrivedAt = min(row.arrivedAt, visit.arrivedAt)
                 row.departedAt = max(row.departedAt ?? visit.departedAt, visit.departedAt)
                 row.sampleCount = max(row.sampleCount, visit.sampleCount)
-                row.centroidLat = visit.centroidLatitude
-                row.centroidLon = visit.centroidLongitude
-                if visit.kind == .visited, row.kind == .transit {
+                // A GPS row's centroid feeds the GPS-only distance; other evidence never moves it.
+                if visit.source == .gps || row.source != .gps {
+                    row.centroidLat = visit.centroidLatitude
+                    row.centroidLon = visit.centroidLongitude
+                }
+                let upgraded = visit.kind == .visited && row.kind == .transit
+                if upgraded {
                     row.kindRaw = DetectedVisitKind.visited.rawValue
-                    if let place = upsertPlace(for: visit, isNewVisit: false, in: context, now: now) {
-                        newPlaces.append(place)
-                    }
+                }
+                // Evidence that moved the arrival earlier (e.g. imported history) backdates the place.
+                if upgraded || row.arrivedAt < previousArrival,
+                   let place = upsertPlace(for: visit, isNewVisit: false, backdateOnly: !upgraded, in: context, now: now) {
+                    newPlaces.append(place)
                 }
             } else {
                 let row = Visit(visit)
@@ -242,8 +274,11 @@ final class VisitPipeline {
             && (row.departedAt ?? row.arrivedAt) >= visit.arrivedAt
     }
 
-    /// Returns the place if this visit newly marks it visited.
-    private func upsertPlace(for visit: DetectedVisit, isNewVisit: Bool, in context: ModelContext, now: Date) -> NewPlace? {
+    /// Returns the place if this visit newly marks it visited. `backdateOnly`: earlier evidence of a
+    /// recorded visit, which may only move an already-visited place's date.
+    private func upsertPlace(
+        for visit: DetectedVisit, isNewVisit: Bool, backdateOnly: Bool = false, in context: ModelContext, now: Date
+    ) -> NewPlace? {
         let regionType: VisitedPlace.RegionType
         let regionCode: String
         let regionName: String
@@ -297,6 +332,9 @@ final class VisitPipeline {
                 place.lastModifiedAt = now
                 place.isSynced = false
             }
+            return nil
+        }
+        if backdateOnly {
             return nil
         }
 

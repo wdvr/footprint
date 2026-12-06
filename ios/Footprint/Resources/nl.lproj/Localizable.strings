@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail, Calendar, Photos";
 "import.photo_limit" = "Photo limit";
 "import.photo_limit_none" = "None";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "Google Maps Tijdlijn";
+"import.timeline.sources_footer" = "Importeer jaren reisgeschiedenis uit een Tijdlijn-export. Het bestand wordt alleen op dit apparaat gelezen.";
+"import.timeline.last_imported" = "Laatst geïmporteerd %@";
+"import.timeline.not_imported" = "Nog niet geïmporteerd";
+"import.timeline.import_action" = "Importeren";
+"import.timeline.choose_file" = "Exportbestand kiezen";
+"import.timeline.intro_body" = "Footprint leest je Google Maps Tijdlijn-export en voegt de landen, regio's en steden die je bezocht toe, met hun data.";
+"import.timeline.how_to_title" = "Zo exporteer je";
+"import.timeline.how_to_android" = "Android: Instellingen > Locatie > Locatieservices > Tijdlijn > Tijdlijngegevens exporteren";
+"import.timeline.how_to_ios" = "iPhone: Google Maps > Je tijdlijn > Meer > Locatie- en privacyinstellingen > Tijdlijngegevens exporteren";
+"import.timeline.how_to_takeout" = "Oudere Google Takeout-bestanden (Semantic Location History, Records.json) werken ook. Je kunt meerdere bestanden tegelijk kiezen.";
+"import.timeline.privacy" = "Je bestand wordt alleen op dit apparaat gelezen. Ruwe locatiegeschiedenis wordt nooit geüpload of bewaard; alleen de plaatsen die je bezocht en hun data worden opgeslagen.";
+"import.timeline.reading" = "Je tijdlijn lezen…";
+"import.timeline.importing" = "Importeren…";
+"import.timeline.new_places" = "Nieuwe plaatsen";
+"import.timeline.already_visited" = "Al in je footprint: %d (bezoekgeschiedenis wordt samengevoegd)";
+"import.timeline.skipped_entries" = "Onleesbare items overgeslagen: %d";
+"import.timeline.failed_files" = "Bestanden die niet gelezen konden worden: %d";
+"import.timeline.layover" = "Tussenstop";
+"import.timeline.first_visit" = "Eerste bezoek %@";
+"import.timeline.section_countries" = "Landen";
+"import.timeline.section_regions" = "Regio's";
+"import.timeline.section_counties" = "County's";
+"import.timeline.section_cities" = "Steden";
+"import.timeline.import_button" = "Importeren (%d)";
+"import.timeline.select_all" = "Alles selecteren";
+"import.timeline.deselect_all" = "Alles deselecteren";
+"import.timeline.nothing_new" = "Geen nieuwe plaatsen gevonden";
+"import.timeline.done_title" = "Import voltooid";
+"import.timeline.done_places" = "Plaatsen toegevoegd: %d";
+"import.timeline.done_cities" = "Steden toegevoegd: %d";
+"import.timeline.done_medals" = "Nieuwe medailles: %d";
+"import.timeline.error_title" = "Importeren mislukt";
+"import.timeline.error_not_json" = "Dit bestand is geen geldige JSON. Het is mogelijk onvolledig; probeer opnieuw te exporteren.";
+"import.timeline.error_format" = "Dit lijkt geen Google Maps Tijdlijn-export.";
+"import.timeline.error_no_data" = "Deze Tijdlijn-export bevat geen locaties.";
+"import.timeline.error_read" = "Het bestand kon niet worden geopend.";
+"import.timeline.try_again" = "Ander bestand kiezen";
 
 // MARK: - Data Management
 "data.backup" = "Backup Data";

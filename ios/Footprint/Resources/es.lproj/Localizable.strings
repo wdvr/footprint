@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail, Calendario, Fotos";
 "import.photo_limit" = "Límite de fotos";
 "import.photo_limit_none" = "Ninguno";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "Cronología de Google Maps";
+"import.timeline.sources_footer" = "Importa años de historial de viajes desde una exportación de tu cronología. El archivo solo se lee en este dispositivo.";
+"import.timeline.last_imported" = "Última importación %@";
+"import.timeline.not_imported" = "Aún no importado";
+"import.timeline.import_action" = "Importar";
+"import.timeline.choose_file" = "Elegir archivo de exportación";
+"import.timeline.intro_body" = "Footprint lee tu exportación de la cronología de Google Maps y añade los países, regiones y ciudades que visitaste, con sus fechas.";
+"import.timeline.how_to_title" = "Cómo exportar";
+"import.timeline.how_to_android" = "Android: Ajustes > Ubicación > Servicios de ubicación > Cronología > Exportar datos de Cronología";
+"import.timeline.how_to_ios" = "iPhone: Google Maps > Tu cronología > Más > Configuración de ubicación y privacidad > Exportar datos de Cronología";
+"import.timeline.how_to_takeout" = "Los archivos antiguos de Google Takeout (Semantic Location History, Records.json) también funcionan. Puedes elegir varios archivos a la vez.";
+"import.timeline.privacy" = "Tu archivo solo se lee en este dispositivo. El historial de ubicaciones sin procesar nunca se sube ni se guarda; solo se guardan los lugares visitados y sus fechas.";
+"import.timeline.reading" = "Leyendo tu cronología…";
+"import.timeline.importing" = "Importando…";
+"import.timeline.new_places" = "Lugares nuevos";
+"import.timeline.already_visited" = "Ya en tu footprint: %d (se combinará el historial de visitas)";
+"import.timeline.skipped_entries" = "Entradas ilegibles omitidas: %d";
+"import.timeline.failed_files" = "Archivos que no se pudieron leer: %d";
+"import.timeline.layover" = "Escala";
+"import.timeline.first_visit" = "Primera visita %@";
+"import.timeline.section_countries" = "Países";
+"import.timeline.section_regions" = "Regiones";
+"import.timeline.section_counties" = "Condados";
+"import.timeline.section_cities" = "Ciudades";
+"import.timeline.import_button" = "Importar (%d)";
+"import.timeline.select_all" = "Seleccionar todo";
+"import.timeline.deselect_all" = "Deseleccionar todo";
+"import.timeline.nothing_new" = "No se encontraron lugares nuevos";
+"import.timeline.done_title" = "Importación completada";
+"import.timeline.done_places" = "Lugares añadidos: %d";
+"import.timeline.done_cities" = "Ciudades añadidas: %d";
+"import.timeline.done_medals" = "Medallas nuevas: %d";
+"import.timeline.error_title" = "No se pudo importar";
+"import.timeline.error_not_json" = "Este archivo no es un JSON válido. Puede estar incompleto; vuelve a exportarlo.";
+"import.timeline.error_format" = "Esto no parece una exportación de la cronología de Google Maps.";
+"import.timeline.error_no_data" = "Esta exportación no contiene ubicaciones.";
+"import.timeline.error_read" = "No se pudo abrir el archivo.";
+"import.timeline.try_again" = "Elegir otro archivo";
 
 // MARK: - Data Management
 "data.backup" = "Respaldar datos";

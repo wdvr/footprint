@@ -40,6 +40,45 @@
 "import.sources_description" = "Gmail, Calendrier, Photos";
 "import.photo_limit" = "Limite de photos";
 "import.photo_limit_none" = "Aucune";
+// MARK: - Google Timeline Import
+"import.timeline.title" = "Vos trajets Google Maps";
+"import.timeline.sources_footer" = "Importez des années d'historique de voyage depuis un export de vos trajets. Le fichier est lu uniquement sur cet appareil.";
+"import.timeline.last_imported" = "Dernière importation %@";
+"import.timeline.not_imported" = "Pas encore importé";
+"import.timeline.import_action" = "Importer";
+"import.timeline.choose_file" = "Choisir le fichier d'export";
+"import.timeline.intro_body" = "Footprint lit l'export de vos trajets Google Maps et ajoute les pays, régions et villes visités, avec leurs dates.";
+"import.timeline.how_to_title" = "Comment exporter";
+"import.timeline.how_to_android" = "Android : Paramètres > Localisation > Services de localisation > Vos trajets > Exporter les données";
+"import.timeline.how_to_ios" = "iPhone : Google Maps > Vos trajets > Plus > Paramètres de localisation et de confidentialité > Exporter les données";
+"import.timeline.how_to_takeout" = "Les anciens fichiers Google Takeout (Semantic Location History, Records.json) fonctionnent aussi. Vous pouvez sélectionner plusieurs fichiers.";
+"import.timeline.privacy" = "Votre fichier est lu uniquement sur cet appareil. L'historique brut des positions n'est jamais envoyé ni conservé ; seuls les lieux visités et leurs dates sont enregistrés.";
+"import.timeline.reading" = "Lecture de vos trajets…";
+"import.timeline.importing" = "Importation…";
+"import.timeline.new_places" = "Nouveaux lieux";
+"import.timeline.already_visited" = "Déjà dans votre footprint : %d (l'historique des visites sera fusionné)";
+"import.timeline.skipped_entries" = "Entrées illisibles ignorées : %d";
+"import.timeline.failed_files" = "Fichiers illisibles : %d";
+"import.timeline.layover" = "Escale";
+"import.timeline.first_visit" = "Première visite %@";
+"import.timeline.section_countries" = "Pays";
+"import.timeline.section_regions" = "Régions";
+"import.timeline.section_counties" = "Comtés";
+"import.timeline.section_cities" = "Villes";
+"import.timeline.import_button" = "Importer (%d)";
+"import.timeline.select_all" = "Tout sélectionner";
+"import.timeline.deselect_all" = "Tout désélectionner";
+"import.timeline.nothing_new" = "Aucun nouveau lieu trouvé";
+"import.timeline.done_title" = "Importation terminée";
+"import.timeline.done_places" = "Lieux ajoutés : %d";
+"import.timeline.done_cities" = "Villes ajoutées : %d";
+"import.timeline.done_medals" = "Nouvelles médailles : %d";
+"import.timeline.error_title" = "Importation impossible";
+"import.timeline.error_not_json" = "Ce fichier n'est pas un JSON valide. Il est peut-être incomplet ; exportez-le à nouveau.";
+"import.timeline.error_format" = "Ce fichier ne ressemble pas à un export de vos trajets Google Maps.";
+"import.timeline.error_no_data" = "Cet export ne contient aucune position.";
+"import.timeline.error_read" = "Impossible d'ouvrir le fichier.";
+"import.timeline.try_again" = "Choisir un autre fichier";
 
 // MARK: - Data Management
 "data.backup" = "Sauvegarder les données";
