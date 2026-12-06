@@ -21,6 +21,7 @@ enum CityVisitBackfill {
     static func run(
         in context: ModelContext,
         gazetteer: CityGazetteer? = nil,
+        defaults: UserDefaults = .standard,
         now: Date = Date()
     ) -> [String] {
         guard let gazetteer = gazetteer ?? CityLayer().resolvedGazetteer else { return [] }
@@ -31,6 +32,7 @@ enum CityVisitBackfill {
         ))) ?? []
 
         let matcher = CityMatcher(gazetteer: gazetteer)
+        let excludedFromImport = TimelineImporter.excludedCityIds(defaults)
         var visits: [DetectedCityVisit] = []
         for row in rows {
             // City evidence rows are this derivation's own output; grandfathered
@@ -44,7 +46,8 @@ enum CityVisitBackfill {
                 subdivisionCode: row.subdivisionCode,
                 countyFips: row.countyFips
             )
-            guard let city = matcher.match(latitude: row.centroidLat, longitude: row.centroidLon, context: place)
+            guard let city = matcher.match(latitude: row.centroidLat, longitude: row.centroidLon, context: place),
+                  !(row.source == .timeline && excludedFromImport.contains(city.id))
             else { continue }
             visits.append(DetectedCityVisit(
                 cityId: city.id,

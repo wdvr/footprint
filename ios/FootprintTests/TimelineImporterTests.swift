@@ -183,10 +183,16 @@ final class TimelineImporterTests: XCTestCase {
         let selected = TimelineImporter.filter(belgiumTrip, excluding: [ghentCandidate.id], gazetteer: gazetteer)
 
         TimelineImporter.commit(selected, excludedCities: [ghentCandidate], pipeline: pipeline, defaults: defaults)
-        CityVisitBackfill.run(in: context, gazetteer: gazetteer)
+        CityVisitBackfill.run(in: context, gazetteer: gazetteer, defaults: defaults)
 
-        XCTAssertFalse(try places().contains { $0.regionType == "city" })
+        // Kept out without a deletion that would sync and remove the city on other devices.
+        XCTAssertFalse(try context.fetch(FetchDescriptor<VisitedPlace>()).contains { $0.regionType == "city" })
         XCTAssertTrue(try places().contains { $0.regionType == "country" && $0.regionCode == "BE" })
+
+        // Ticking it in a later import brings it back.
+        TimelineImporter.commit(belgiumTrip, pipeline: pipeline, defaults: defaults)
+        XCTAssertTrue(try places().contains { $0.regionType == "city" && $0.regionCode == "be-ghent" })
+        XCTAssertTrue(TimelineImporter.excludedCityIds(defaults).isEmpty)
     }
 
     // MARK: - Commit

@@ -61,6 +61,12 @@ struct TimelineImportSummary: Sendable, Equatable {
 /// written. Raw points are never stored and never leave the device; places sync as keys + dates.
 enum TimelineImporter {
     static let lastImportDefaultsKey = "lastTimelineImport"
+    static let excludedCitiesDefaultsKey = "timelineImport.excludedCityIds"
+
+    /// Cities the user left out of a Timeline import; imported stays never re-derive them.
+    static func excludedCityIds(_ defaults: UserDefaults = .standard) -> Set<String> {
+        Set(defaults.stringArray(forKey: excludedCitiesDefaultsKey) ?? [])
+    }
 
     static func key(_ regionType: String, _ regionCode: String) -> String { regionType + ":" + regionCode }
 
@@ -253,8 +259,8 @@ enum TimelineImporter {
     // MARK: - Commit
 
     /// `excludedCities`: cities the user unticked while keeping the country around them. They are
-    /// recorded as removed, like a city the user deleted, so `CityVisitBackfill` does not re-derive
-    /// them from the imported country and region stays; a later stay still brings them back.
+    /// remembered on this device only, so `CityVisitBackfill` does not re-derive them from the
+    /// imported country and region stays. Nothing is deleted or synced; a real stay still counts.
     @MainActor
     @discardableResult
     static func commit(
@@ -264,20 +270,11 @@ enum TimelineImporter {
         defaults: UserDefaults = .standard,
         now: Date = Date()
     ) -> TimelineImportSummary {
-        if let context = pipeline.container?.mainContext {
-            for city in excludedCities where city.category == .city {
-                let type = city.regionType
-                let code = city.regionCode
-                let existing = (try? context.fetchCount(FetchDescriptor<VisitedPlace>(
-                    predicate: #Predicate { $0.regionType == type && $0.regionCode == code }
-                ))) ?? 0
-                guard existing == 0 else { continue }
-                context.insert(VisitedPlace(
-                    regionType: .city, regionCode: code, regionName: city.name,
-                    markedAt: now, lastModifiedAt: now, isDeleted: true
-                ))
-            }
-        }
+        let imported = Set(analysis.cityVisits.map(\.cityId))
+        let excluded = excludedCityIds(defaults)
+            .union(excludedCities.filter { $0.category == .city }.map(\.regionCode))
+            .subtracting(imported)
+        defaults.set(excluded.sorted(), forKey: excludedCitiesDefaultsKey)
         let result = pipeline.importVisits(analysis.visits, cityVisits: analysis.cityVisits, now: now)
         defaults.set(now, forKey: lastImportDefaultsKey)
         return TimelineImportSummary(
