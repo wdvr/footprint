@@ -189,10 +189,14 @@ final class TimelineImporterTests: XCTestCase {
         XCTAssertFalse(try context.fetch(FetchDescriptor<VisitedPlace>()).contains { $0.regionType == "city" })
         XCTAssertTrue(try places().contains { $0.regionType == "country" && $0.regionCode == "BE" })
 
-        // Ticking it in a later import brings it back.
-        TimelineImporter.commit(belgiumTrip, pipeline: pipeline, defaults: defaults)
-        XCTAssertTrue(try places().contains { $0.regionType == "city" && $0.regionCode == "be-ghent" })
-        XCTAssertTrue(TimelineImporter.excludedCityIds(defaults).isEmpty)
+        // A later import with a different stay ticked records that stay only.
+        let laterTrip = TimelineImportAnalysis(cityVisits: [cityVisit(from: "2021-07-01T08:00:00Z", to: "2021-07-02T18:00:00Z")])
+        TimelineImporter.commit(laterTrip, pipeline: pipeline, defaults: defaults)
+        CityVisitBackfill.run(in: context, gazetteer: gazetteer, defaults: defaults)
+        let ghent = try XCTUnwrap(try places().first { $0.regionType == "city" && $0.regionCode == "be-ghent" })
+        XCTAssertEqual(ghent.visitCount, 1)
+        XCTAssertEqual(ghent.visitedDate, date("2021-07-01T08:00:00Z"))
+        XCTAssertEqual(TimelineImporter.excludedCityIds(defaults), ["be-ghent"])
     }
 
     // MARK: - Commit

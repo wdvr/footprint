@@ -260,7 +260,8 @@ enum TimelineImporter {
 
     /// `excludedCities`: cities the user unticked while keeping the country around them. They are
     /// remembered on this device only, so `CityVisitBackfill` does not re-derive them from the
-    /// imported country and region stays. Nothing is deleted or synced; a real stay still counts.
+    /// imported country and region stays. Nothing is deleted or synced; a stay imported with the
+    /// city ticked, or tracked live, still counts.
     @MainActor
     @discardableResult
     static func commit(
@@ -270,10 +271,10 @@ enum TimelineImporter {
         defaults: UserDefaults = .standard,
         now: Date = Date()
     ) -> TimelineImportSummary {
-        let imported = Set(analysis.cityVisits.map(\.cityId))
+        // Never cleared by a later import: that one records its own city stays directly, and the
+        // backfill must still not turn the stays left out here into city visits.
         let excluded = excludedCityIds(defaults)
             .union(excludedCities.filter { $0.category == .city }.map(\.regionCode))
-            .subtracting(imported)
         defaults.set(excluded.sorted(), forKey: excludedCitiesDefaultsKey)
         let result = pipeline.importVisits(analysis.visits, cityVisits: analysis.cityVisits, now: now)
         defaults.set(now, forKey: lastImportDefaultsKey)
